@@ -10,7 +10,7 @@ status_date: 2026-12-05
 - The performance tradeoff of connection-based execution is accepted.
 - Widgets can be updated independently.
 - Agreed direction 2026-12-05: the runtime is a reconciler. A pure plan compares desired state (approved releases, catalog) with observed state (owned containers, probes); an executor applies it. ~~Evaluate `podman kube play` or Quadlet-style units as executor before building more.~~ Decided 2026-12-05: no spike. Use a direct Podman adapter behind a container-runtime port. Today's flow needs archive load and re-tag, a random published port read back, a per-container shell origin and fine-grained cleanup. Quadlet also needs systemd, which this Windows/WSL host doesn't reliably provide. A `kube play` adapter can replace the direct one later without touching `Plan`. See [[Prior Art]].
-- Developed 2026-12-05, not yet wired in: `Reconciler.Plan` in `src/Runtime.Domain`.
+- Developed 2026-12-05: `Reconciler.Plan` in `src/Runtime.Domain`. ~~Not yet wired in.~~ Wired in 2026-12-05 by the executor below.
   - It reproduces only today's folder rules:
     - withdraw folders that disappeared, and mark their widgets removing;
     - wait while a folder's cleanup runs;
@@ -21,19 +21,42 @@ status_date: 2026-12-05
     tracking plus its widgets. The catalog and owned-container observation join with
     restart reconciliation, which has its own acceptance scenarios.
   - Example and CsCheck property tests cover it; 6 hand-made mutants were all
-    killed. The executor replaces `ReleaseMonitor` in alignment step 6.
+    killed. ~~The executor replaces `ReleaseMonitor` in alignment step 6.~~ Done 2026-12-05.
 - Developed 2026-12-05, no behaviour change: ports in `Runtime.Domain`
   (`IContainerRuntime`, `IWidgetProbe`, `IReleaseSource`, `IReleaseVerifier`,
-  `IArtifactStaging`) with adapters in `src/Runtime.Infrastructure`:
-  - the Podman CLI;
+  ~~`IArtifactStaging`~~ `IReleaseCache`, `IInstallationCatalog`) with adapters in
+  `src/Runtime.Infrastructure`:
+  - the Podman CLI, including ownership labels, inspect and labelled listing;
   - HTTP probing;
   - the approved folder;
   - SHA-256 verification (the seam for signed releases);
-  - cache staging.
+  - ~~cache staging~~ a durable per-installation release cache (archive plus
+    declaration, kept until uninstall);
+  - the SQLite installation catalog (see [[Widget Distribution]]).
 
   Activation, health and removal orchestration is tested with fakes in
   `ContainerOrchestrationTests`, without Podman. Real-Podman tests remain at the
   adapter boundary.
+- Developed 2026-12-05: the executor `RuntimeAgent` replaces `ReleaseMonitor`.
+  - Each tick applies `Plan` to the approved folder. Installation allocates an
+    opaque installation id, caches and re-verifies the release, records it, then
+    activates it.
+  - Start-up reconciliation runs in this order:
+    1. remove orphan containers labelled with this runtime's identity;
+    2. uninstall installations whose approved folder is gone, or whose uninstall was
+       interrupted;
+    3. adopt an existing owned container without restarting it (a stopped one stays
+       unavailable);
+    4. recreate a missing container only from a cache that matches the installation
+       and passes SHA-256; otherwise fail visibly, without retrying;
+    5. fail an installation whose stored container name belongs to a container
+       without this runtime's label, and leave that container untouched.
+  - Ownership is proved only by the `io.myshell.runtime` label, never by a name.
+  - RH05–RH09 (16 Reqnroll scenarios) pass against real SQLite, real folders and a
+    simulated container runtime. Three hand-made mutants (adopt unowned, skip cache
+    verify, remove all owned) were each killed.
+  - Still open: duplicate widget ids across two folders (AC-20), and the push
+    change feed and filesystem notifications (step 7).
 - Known quirk, preserved: a release published without `image.tar` fails to install,
   and on the next scan it is also reported as "files missing; running widget
   retained", although nothing is running. Changing the message needs a decision.

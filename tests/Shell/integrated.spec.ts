@@ -64,7 +64,8 @@ test('real HTTPS shell installs calculates and uninstalls a container widget', a
     const popupPromise = page.waitForEvent('popup');
     await page.getByRole('button', { name: 'Pop out' }).click();
     const popup = await popupPromise;
-    await expect(popup.getByText(`${id}-calculator`, { exact: true })).toBeVisible();
+    // Runtime resources are named {prefix}-{opaque installation id}; the widget id never appears in them.
+    await expect(popup.getByText(new RegExp(`^${id}-i[0-9a-f]{16}$`))).toBeVisible();
     await page.screenshot({ path: join(directory, 'shell.png'), fullPage: true });
     await popup.screenshot({ path: join(directory, 'developer-tools.png'), fullPage: true });
     await popup.getByRole('button', { name: 'Dock' }).click();
@@ -72,12 +73,18 @@ test('real HTTPS shell installs calculates and uninstalls a container widget', a
     await expect(page.getByText('No widgets installed')).toBeVisible({ timeout: 7000 });
     await expect(entry).toHaveCount(0);
     await expect(page.getByRole('complementary', { name: 'Developer tools' })).toContainText('cleanup complete', { timeout: 15_000 });
-    expect(cli('ps', '--all', '--filter', `name=${id}-calculator`, '--format', '{{.Names}}').trim()).toBe('');
-    expect(cli('images', '--format', '{{.Repository}}:{{.Tag}}').split('\n')).not.toContain(`localhost/${id}-calculator:installed`);
+    expect(cli('ps', '--all', '--filter', `name=^${id}-i`, '--format', '{{.Names}}').trim()).toBe('');
+    expect(cli('images', '--filter', `reference=localhost/${id}-i*:installed`, '--format', '{{.Repository}}:{{.Tag}}').trim()).toBe('');
   } finally {
     runtime?.kill();
     if (runtime && runtime.exitCode === null) await new Promise<void>(resolve => { runtime!.once('exit', () => resolve()); setTimeout(resolve, 5000); });
-    for (const args of [['rm', '--force', '--ignore', `${id}-calculator`], ['rmi', '--ignore', `localhost/${id}-calculator:installed`], ['rmi', '--ignore', image]]) {
+    // Only this run's resources: its unique prefix scopes the owned containers and image tags.
+    const list = (...args: string[]) => { try { return cli(...args).split('\n').map(line => line.trim()).filter(Boolean); } catch { return []; } };
+    const leftovers = [
+      ...list('ps', '--all', '--filter', `name=^${id}-i`, '--format', '{{.Names}}').map(name => ['rm', '--force', '--ignore', name]),
+      ...list('images', '--filter', `reference=localhost/${id}-i*:installed`, '--format', '{{.Repository}}:{{.Tag}}').map(tag => ['rmi', '--ignore', tag]),
+      ['rmi', '--ignore', image]];
+    for (const args of leftovers) {
       try { cli(...args); } catch { /* Missing owned resources are expected after uninstall. */ }
     }
     await writeFile(join(directory, 'runtime.log'), output);

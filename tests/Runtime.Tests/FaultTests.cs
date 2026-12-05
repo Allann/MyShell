@@ -37,13 +37,14 @@ public class FaultTests
             Assert.Equal(unhealthy ? "failed" : "ready", widget?["state"]?.GetValue<string>());
             if (unhealthy)
             {
-                Assert.NotEqual(0, (await PodmanFixture.Run("container", "exists", run + "-calculator")).Code);
-                Assert.NotEqual(0, (await PodmanFixture.Run("image", "exists", "localhost/" + run + "-calculator:installed")).Code);
+                Assert.Empty(await PodmanFixture.OwnedContainers(run));
+                Assert.Empty(await PodmanFixture.OwnedImages(run));
                 await Task.Delay(300);
-                Assert.Empty(Directory.GetDirectories(Path.Combine(root, "cache")));
+                Assert.Empty(Directory.GetDirectories(Path.Combine(root, "cache", "releases")));
                 return;
             }
-            var address = (await PodmanFixture.Run("port", run + "-calculator", "8080/tcp")).Output.Trim();
+            var container = await PodmanFixture.OwnedContainer(run);
+            var address = (await PodmanFixture.Run("port", container, "8080/tcp")).Output.Trim();
             using var probe = new HttpClient { BaseAddress = new Uri("http://" + address) };
             var result = await http.PostAsync("/api/widgets/calculator/capabilities/effect", null);
             Assert.Equal(HttpStatusCode.GatewayTimeout, result.StatusCode);
@@ -56,16 +57,15 @@ public class FaultTests
             var observed = await probe.GetFromJsonAsync<JsonObject>("/effects");
             Assert.Equal(2, observed!["effects"]!.GetValue<int>());
             Assert.True(observed["cancellations"]!.GetValue<int>() >= 2, "HTTP disconnect cancellation must reach the widget");
-            await PodmanFixture.Require("stop", "--time", "1", run + "-calculator");
+            await PodmanFixture.Require("stop", "--time", "1", container);
             Assert.Equal(HttpStatusCode.Conflict, (await http.PostAsync("/api/widgets/calculator/capabilities/effect", null)).StatusCode);
-            await PodmanFixture.Require("start", run + "-calculator");
+            await PodmanFixture.Require("start", container);
             await Task.Delay(3500);
             Assert.Equal(0, (await probe.GetFromJsonAsync<JsonObject>("/effects"))!["effects"]!.GetValue<int>());
         }
         finally
         {
-            await PodmanFixture.Run("rm", "--force", run + "-calculator");
-            await PodmanFixture.Run("rmi", "localhost/" + run + "-calculator:installed");
+            await PodmanFixture.RemoveOwned(run);
             await PodmanFixture.Run("rmi", image);
         }
     }

@@ -27,6 +27,27 @@ internal static class PodmanFixture
         Xunit.Assert.True(result.Code == 0, result.Output);
     }
 
+    /// <summary>
+    /// Containers the runtime created for a test run. Runtime resources are named {prefix}-{installation id}, and each
+    /// test uses a unique prefix, so this sees only that test's own resources.
+    /// </summary>
+    internal static async Task<string[]> OwnedContainers(string prefix) =>
+        (await Run("ps", "--all", "--filter", "name=^" + prefix + "-i[0-9a-f]{16}$", "--format", "{{.Names}}")).Output
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    internal static async Task<string> OwnedContainer(string prefix) => Xunit.Assert.Single(await OwnedContainers(prefix));
+
+    internal static async Task<string[]> OwnedImages(string prefix) =>
+        (await Run("images", "--filter", "reference=localhost/" + prefix + "-i*:installed", "--format", "{{.Repository}}:{{.Tag}}")).Output
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    /// <summary>Removes only the test run's own containers and owned image tags.</summary>
+    internal static async Task RemoveOwned(string prefix)
+    {
+        foreach (var container in await OwnedContainers(prefix)) await Run("rm", "--force", "--ignore", container);
+        foreach (var image in await OwnedImages(prefix)) await Run("rmi", "--ignore", image);
+    }
+
     internal static string Workspace => Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../"));
 
     internal sealed record Declaration(WidgetManifest Manifest, WidgetHosting Hosting);

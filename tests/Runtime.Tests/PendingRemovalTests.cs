@@ -36,13 +36,12 @@ public class PendingRemovalTests
             var state = (await http.GetFromJsonAsync<JsonArray>("/api/widgets"))!.Single()!["state"]!.GetValue<string>();
             Assert.Contains(state, new[] { "removing", "removed" });
             await Task.Delay(2500);
-            Assert.NotEqual(0, (await PodmanFixture.Run("container", "exists", run + "-calculator")).Code);
+            Assert.Empty(await PodmanFixture.OwnedContainers(run));
             Assert.Contains("removed", await http.GetStringAsync("/api/widgets"));
         }
         finally
         {
-            await PodmanFixture.Run("rm", "--force", run + "-calculator");
-            await PodmanFixture.Run("rmi", "localhost/" + run + "-calculator:installed");
+            await PodmanFixture.RemoveOwned(run);
             await PodmanFixture.Run("rmi", image);
         }
     }

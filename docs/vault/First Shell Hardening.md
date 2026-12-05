@@ -94,8 +94,13 @@ as the first full-gauntlet stage; implementation and gates remain incomplete.
 - 2026-12-05: alignment step 5a is developed: ports, adapters and fake-based
   orchestration tests. Next is 5b, the SQLite catalog, allocation and ownership,
   delivered through the agreed RH05–RH09 scenarios.
+- 2026-12-05: alignment step 5b, together with step 6, is developed. It adds opaque
+  installation ids and allocated origins, the SQLite catalog, ownership labels, and
+  the `RuntimeAgent` executor with start-up reconciliation, replacing
+  `ReleaseMonitor`. All 16 RH05–RH09 scenarios pass (see [[Widget Execution]]).
+  Next is step 7: change feed, ingress slice and thin host.
 
-- 2026-12-05: remaining steps resequenced around the runtime reconciler and [[Prior Art]] seams (widget SDK, single contract source, central enablement) in the [refactor prompt](../prompts/prior-art-alignment-refactor.md). ~~Proposed sequence; not started.~~ Agreed and in progress (steps 1–4a developed). Behaviour-preserving only.
+- 2026-12-05: remaining steps resequenced around the runtime reconciler and [[Prior Art]] seams (widget SDK, single contract source, central enablement) in the [refactor prompt](../prompts/prior-art-alignment-refactor.md). ~~Proposed sequence; not started.~~ Agreed and in progress (steps 1–6 developed). Behaviour-preserving only.
 
 [Hardening prompt](../prompts/first-shell-hardening.md) ·
 [Feature agreement](../features/first-shell-scenario.md) ·

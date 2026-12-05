@@ -64,13 +64,18 @@ public interface IReleaseVerifier
     Task<bool> Matches(string archive, string sha256, CancellationToken token);
 }
 
-public interface IStagedArchive : IDisposable
-{
-    string Path { get; }
-}
+/// <summary>A cached release: its archive path and the declaration stored beside it (null when missing or unreadable).</summary>
+public sealed record CachedRelease(string Archive, WidgetRelease? Release);
 
-/// <summary>Copies an approved archive to runtime-owned storage so it cannot change while it is verified and imported.</summary>
-public interface IArtifactStaging
+/// <summary>
+/// Runtime-owned copy of each approved release, kept until uninstall. Imports use it so the approved folder
+/// cannot change an archive while it is verified, and a missing container can be recreated from it.
+/// </summary>
+public interface IReleaseCache
 {
-    Task<IStagedArchive> Stage(string archive, CancellationToken token);
+    /// <summary>Copies the archive and writes the declaration; returns the cached archive path.</summary>
+    Task<string> Store(InstallationId installation, string archive, WidgetRelease release, CancellationToken token);
+    /// <summary>Null when nothing is cached for the installation.</summary>
+    CachedRelease? Find(InstallationId installation);
+    void Delete(InstallationId installation);
 }

@@ -7,23 +7,29 @@ namespace MyShell.Runtime;
 /// <summary>Activates, probes and removes widget containers through the container-runtime and probe ports, and relays capability calls.</summary>
 public sealed class Containers(IConfiguration configuration, Registry registry, IContainerRuntime runtime, IWidgetProbe probe) : IDisposable
 {
-    private sealed record Endpoint(string Address, WidgetHosting Hosting);
+    /// <summary>
+    /// How to reach a widget's container. <see cref="Address"/> is null until resolved (a stopped container has no
+    /// published port, and a restarted one may get a new one); <see cref="Verified"/> records that the container
+    /// served the approved manifest.
+    /// </summary>
+    private sealed record Endpoint(string Container, string? Address, WidgetHosting Hosting, WidgetManifest Declared, bool Verified);
     private readonly ConcurrentDictionary<string, Endpoint> _endpoints = new();
     // Capability relay only; probes go through IWidgetProbe.
     private readonly HttpClient _http = new(new SocketsHttpHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(1) };
-    private string Prefix => configuration["Shell:ResourcePrefix"] ?? "myshell-local";
     public string? Address(string id) => _endpoints.GetValueOrDefault(id)?.Address;
     private string ShellOrigin => configuration["Shell:Origin"] ?? "https://shell.dev.localhost:7443";
 
-    public async Task Activate(InstalledWidget widget, WidgetRelease release, string archive, CancellationToken token)
+    /// <summary>Imports the archive under the installation's owned tag, starts its labelled container and waits until it serves the approved manifest.</summary>
+    public async Task Activate(InstalledWidget widget, InstallationRecord installation, RuntimeIdentity owner, string archive, CancellationToken token)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(TimeSpan.FromSeconds(50));
         var ct = deadline.Token;
+        var release = installation.Release;
         var declared = release.Manifest;
         var hosting = release.Hosting;
-        var container = Prefix + "-" + declared.Id;
-        var ownedImage = "localhost/" + Prefix + "-" + declared.Id + ":installed";
+        var container = installation.Container;
+        var ownedImage = installation.OwnedImage;
         var deployment = new Deployment(container, ownedImage);
         widget = widget with { Lifecycle = new WidgetLifecycle.Importing(deployment) };
         registry.Put(widget);
@@ -34,39 +40,56 @@ public sealed class Containers(IConfiguration configuration, Registry registry, 
             await runtime.TagImage(release.Image, ownedImage, ct);
             // The widget accepts presentation commands only from this shell origin.
             await runtime.StartContainer(new ContainerSpec(container, ownedImage, hosting.ContainerPort,
-                new Dictionary<string, string> { ["MYSHELL_SHELL_ORIGIN"] = ShellOrigin }, new Dictionary<string, string>()), ct);
+                new Dictionary<string, string> { ["MYSHELL_SHELL_ORIGIN"] = ShellOrigin }, OwnershipLabels.For(owner, installation.Id)), ct);
             registry.Put(widget = widget with { Lifecycle = new WidgetLifecycle.Starting(deployment) });
             registry.Log(widget.Id, "Container started; waiting for readiness");
-            var endpoint = new Endpoint(await runtime.PublishedAddress(container, hosting.ContainerPort, ct), hosting);
-            await WaitReady(endpoint, ct);
-            var served = await probe.ReadManifest(endpoint.Address, hosting.ManifestPath, ct);
+            var address = await runtime.PublishedAddress(container, hosting.ContainerPort, ct);
+            await WaitReady(address, hosting.HealthPath, ct);
+            var served = await probe.ReadManifest(address, hosting.ManifestPath, ct);
             if (!WidgetContractJson.SameManifest(declared, served))
                 throw new InvalidDataException("Served manifest does not match approved release.");
             ct.ThrowIfCancellationRequested();
-            _endpoints[widget.Id] = endpoint;
-            var shell = new Uri(ShellOrigin);
-            var origin = new UriBuilder(shell.Scheme, widget.Id + ".dev.localhost", shell.Port).Uri.GetLeftPart(UriPartial.Authority);
-            registry.Put(widget with { Lifecycle = new WidgetLifecycle.Ready(deployment, new Serving(origin, declared)) });
+            _endpoints[widget.Id] = new(container, address, hosting, declared, Verified: true);
+            registry.Put(widget with { Lifecycle = new WidgetLifecycle.Ready(deployment, new Serving(installation.Origin, declared)) });
             registry.Log(widget.Id, "Widget ready");
         }
         catch
         {
             using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-            await TryCleanup(() => runtime.RemoveContainer(container, cleanup.Token));
+            // Never remove a container this runtime does not own, even one with the allocated name.
+            await TryCleanup(async () =>
+            {
+                var existing = await runtime.Inspect(container, cleanup.Token);
+                if (existing is not null && OwnershipLabels.OwnedBy(existing, owner)) await runtime.RemoveContainer(container, cleanup.Token);
+            });
             await TryCleanup(() => runtime.RemoveImage(ownedImage, cleanup.Token));
             registry.Log(widget.Id, "Failed installation cleanup attempted");
             throw;
         }
     }
 
-    private async Task WaitReady(Endpoint endpoint, CancellationToken token)
+    private async Task WaitReady(string address, string healthPath, CancellationToken token)
     {
         while (true)
         {
             token.ThrowIfCancellationRequested();
-            if (await probe.IsHealthy(endpoint.Address, endpoint.Hosting.HealthPath, token)) return;
+            if (await probe.IsHealthy(address, healthPath, token)) return;
             await Task.Delay(200, token);
         }
+    }
+
+    /// <summary>
+    /// Takes over an existing owned container after a restart without restarting or replacing it. The widget is
+    /// unavailable until a probe finds it healthy and serving the approved manifest.
+    /// </summary>
+    public async Task Adopt(InstalledWidget widget, InstallationRecord installation, CancellationToken token)
+    {
+        var deployment = new Deployment(installation.Container, installation.OwnedImage);
+        var adopted = widget with { Lifecycle = new WidgetLifecycle.Unavailable(deployment, new Serving(installation.Origin, installation.Release.Manifest)) };
+        _endpoints[widget.Id] = new(installation.Container, null, installation.Release.Hosting, installation.Release.Manifest, Verified: false);
+        registry.Put(adopted);
+        registry.Log(widget.Id, "Existing owned container adopted; probing");
+        await Refresh(adopted, token);
     }
 
     public async Task Remove(InstalledWidget widget, CancellationToken token)
@@ -88,7 +111,7 @@ public sealed class Containers(IConfiguration configuration, Registry registry, 
         if (widget.Lifecycle is not WidgetLifecycle.Ready ready || !_endpoints.TryGetValue(id, out var endpoint)) return Results.Conflict();
         var capability = ready.Serving.Manifest.Capabilities.SingleOrDefault(c => c.Id == capabilityId);
         if (capability is null) return Results.NotFound();
-        if (!await Healthy(endpoint, token)) return Results.Conflict();
+        if (endpoint.Address is null || !await probe.IsHealthy(endpoint.Address, endpoint.Hosting.HealthPath, token)) return Results.Conflict();
         using var body = new MemoryStream();
         await request.Body.CopyToAsync(body, token);
         registry.Log(id, "Capability invoked: " + capabilityId);
@@ -112,13 +135,31 @@ public sealed class Containers(IConfiguration configuration, Registry registry, 
     public async Task Refresh(InstalledWidget widget, CancellationToken token)
     {
         if (widget.Lifecycle is not (WidgetLifecycle.Ready or WidgetLifecycle.Unavailable) || !_endpoints.TryGetValue(widget.Id, out var endpoint)) return;
-        var next = WidgetLifecycle.Refresh(widget.Lifecycle, await Healthy(endpoint, token));
+        var next = WidgetLifecycle.Refresh(widget.Lifecycle, await Healthy(widget.Id, endpoint, token));
         if (ReferenceEquals(next, widget.Lifecycle)) return;
         registry.Put(widget with { Lifecycle = next });
         registry.Log(widget.Id, "Widget " + WidgetLifecycle.StateName(next));
     }
 
-    private Task<bool> Healthy(Endpoint endpoint, CancellationToken token) => probe.IsHealthy(endpoint.Address, endpoint.Hosting.HealthPath, token);
+    /// <summary>
+    /// Healthy when the container's published port answers its health path and, once per adoption, serves the
+    /// approved manifest. An unreachable container's address is forgotten so a restarted container is found again.
+    /// </summary>
+    private async Task<bool> Healthy(string id, Endpoint endpoint, CancellationToken token)
+    {
+        var address = endpoint.Address;
+        try { address ??= await runtime.PublishedAddress(endpoint.Container, endpoint.Hosting.ContainerPort, token); }
+        catch (InvalidOperationException) { return false; }
+        var healthy = await probe.IsHealthy(address, endpoint.Hosting.HealthPath, token);
+        if (healthy && !endpoint.Verified)
+        {
+            healthy = WidgetContractJson.SameManifest(endpoint.Declared, await probe.ReadManifest(address, endpoint.Hosting.ManifestPath, token));
+            if (!healthy) registry.Log(id, "Served manifest does not match approved release.");
+        }
+        // TryUpdate: a removal that ran meanwhile must not be undone.
+        _endpoints.TryUpdate(id, endpoint with { Address = healthy ? address : null, Verified = endpoint.Verified || healthy }, endpoint);
+        return healthy;
+    }
 
     private async Task TryCleanup(Func<Task> cleanup)
     {

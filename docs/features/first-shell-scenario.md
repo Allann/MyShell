@@ -157,8 +157,10 @@ not a claim that the owner individually confirmed every implementation choice.
 
 Hardening persistence decision, 2026-12-05: SQLite stores runtime installation,
 container ownership and address metadata. Widget/user-data persistence remains
-undecided. Startup reconciliation policy is still under discovery; new stable
-criteria will be added after the consolidated hardening agreement.
+undecided. ~~Startup reconciliation policy is still under discovery; new stable
+criteria will be added after the consolidated hardening agreement.~~ The policy is
+recorded in the [hardening design](../decisions/first-shell-hardening.md) and
+specified by `Reconciliation.feature` (RH05–RH09); developed 2026-12-05.
 
 Calculator public HTTP interface headless; runtime public HTTP/SSE with real
 release folder/Podman; shell browser UI with stub runtime including pop-out and
@@ -273,10 +275,36 @@ it and update usage. Compilation/setup failures are not red steps.
     orchestration were each killed.
   - Results: runtime suite 25, including real Podman; calculator HTTP 12; contracts 46; domain 37;
     integrated Chrome/HTTPS/Podman 1.
-- Remaining (alignment steps 5b–8): the
-  the SQLite catalog with allocation; an executor replacing `ReleaseMonitor` and
-  `Containers`; push change feed, ingress slice and thin host; Reqnroll bindings
-  and aln gates. Limitation: the shell origin is fixed per container at creation.
+- Prior-art alignment steps 5b and 6: catalog, allocation, ownership and executor
+  (2026-12-05).
+  - Opaque `InstallationId`s with allocated origins, container names and image tags.
+  - `SqliteInstallationCatalog`, tested by reopening the database file.
+  - Podman ownership labels with inspect and labelled listing, tested against real
+    containers, including an unlabelled look-alike.
+  - The `RuntimeAgent` executor wires in `Plan`, replaces `ReleaseMonitor` and
+    reconciles at start-up.
+  - The Reqnroll RH05–RH09 bindings (`Reconciliation.feature`, 16 scenarios) were
+    all red against an empty agent, then green.
+  - 1 ordering defect was found and fixed: a withdrawal finished before its widget
+    was marked removing.
+  - Mutants killed: 3 in the agent and 1 orchestration case (no removal of an
+    unowned container).
+  - Results (`TestResults/2026-12-05/refactor-step5b`):
+    - domain 47;
+    - infrastructure 6;
+    - contracts 46;
+    - calculator HTTP 12;
+    - acceptance (reconciliation) 16;
+    - runtime 27, including real Podman;
+    - unit 26;
+    - shell browser 10;
+    - calculator browser 4;
+    - integrated Chrome/HTTPS/Podman 1, now on an opaque origin.
+  - Not covered: restart against real Podman; duplicate widget ids across folders
+    (AC-20). The other acceptance features are still unbound.
+- Remaining (alignment steps 7–8): push change feed, ingress slice and thin host;
+  the remaining Reqnroll bindings and aln gates. ~~Limitation: the shell origin is
+  fixed per container at creation.~~ This limitation still holds.
 
 ### Baseline before hardening — 2026-12-05
 

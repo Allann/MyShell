@@ -13,13 +13,27 @@ public class ContainerOrchestrationTests
     {
         public List<string> Calls { get; } = [];
         public ContainerSpec? Started { get; private set; }
+        /// <summary>A container that already exists under some name, as Podman would report it.</summary>
+        public ContainerObservation? Existing { get; set; }
         public Task LoadImage(string archive, CancellationToken token) { Calls.Add("load " + archive); return Task.CompletedTask; }
         public Task TagImage(string source, string target, CancellationToken token) { Calls.Add($"tag {source} {target}"); return Task.CompletedTask; }
-        public Task StartContainer(ContainerSpec spec, CancellationToken token) { Calls.Add("start " + spec.Name); Started = spec; return Task.CompletedTask; }
+        public Task StartContainer(ContainerSpec spec, CancellationToken token)
+        {
+            Calls.Add("start " + spec.Name);
+            if (Existing?.Name == spec.Name) throw new InvalidOperationException("Podman run: name in use " + spec.Name);
+            Started = spec;
+            Existing = new(spec.Name, true, spec.Labels);
+            return Task.CompletedTask;
+        }
         public Task<string> PublishedAddress(string container, int containerPort, CancellationToken token) { Calls.Add($"port {container} {containerPort}"); return Task.FromResult("http://127.0.0.1:41000"); }
-        public Task<ContainerObservation?> Inspect(string container, CancellationToken token) => Task.FromResult<ContainerObservation?>(null);
+        public Task<ContainerObservation?> Inspect(string container, CancellationToken token) => Task.FromResult(Existing?.Name == container ? Existing : null);
         public Task<IReadOnlyList<ContainerObservation>> ListLabelled(string label, string value, CancellationToken token) => Task.FromResult<IReadOnlyList<ContainerObservation>>([]);
-        public Task RemoveContainer(string container, CancellationToken token) { Calls.Add("rm " + container); return Task.CompletedTask; }
+        public Task RemoveContainer(string container, CancellationToken token)
+        {
+            Calls.Add("rm " + container);
+            if (Existing?.Name == container) Existing = null;
+            return Task.CompletedTask;
+        }
         public Task RemoveImage(string image, CancellationToken token) { Calls.Add("rmi " + image); return Task.CompletedTask; }
     }
 
@@ -33,6 +47,10 @@ public class ContainerOrchestrationTests
     private static readonly WidgetManifest Manifest = new(1, "calc", "Calc", "1.0.0", [new WidgetView("main", "Calc", "/", [])], []);
     private static readonly WidgetRelease Release = new(1, Manifest, new WidgetHosting(9090, "/ready", "/manifest"), "localhost/calc:1.0.0", new string('A', 64));
     private static readonly InstalledWidget Verified = new("calc", "Calc", "1.0.0", "C:/approved/calc", Release.Image, new WidgetLifecycle.Starting(null));
+    private static readonly RuntimeIdentity Owner = new("r00000000000000aa");
+    private static readonly InstallationId Id = new("i0000000000000001");
+    private static readonly InstallationRecord Installation = new(Id, "C:/approved/calc", Release, "C:/cache/image.tar",
+        "https://i0000000000000001.dev.localhost:7443", "test-i0000000000000001", "localhost/test-i0000000000000001:installed", InstallationPhase.Installing);
 
     private static (Containers Containers, Registry Registry, FakeRuntime Runtime, FakeProbe Probe) Create(WidgetManifest? served)
     {
@@ -47,15 +65,16 @@ public class ContainerOrchestrationTests
     }
 
     [Fact]
-    public async Task ActivationImportsTagsStartsOnTheDeclaredPortAndBecomesReadyAtItsOrigin()
+    public async Task ActivationImportsTagsStartsOnTheDeclaredPortAndBecomesReadyAtItsAllocatedOrigin()
     {
         var (containers, registry, runtime, _) = Create(Manifest);
-        await containers.Activate(Verified, Release, "C:/cache/image.tar", CancellationToken.None);
-        Assert.Equal(["load C:/cache/image.tar", "tag localhost/calc:1.0.0 localhost/test-calc:installed", "start test-calc", "port test-calc 9090"], runtime.Calls);
-        Assert.Equal(new ContainerSpec("test-calc", "localhost/test-calc:installed", 9090, runtime.Started!.Environment, runtime.Started.Labels), runtime.Started);
+        await containers.Activate(Verified, Installation, Owner, "C:/cache/image.tar", CancellationToken.None);
+        Assert.Equal(["load C:/cache/image.tar", "tag localhost/calc:1.0.0 localhost/test-i0000000000000001:installed", "start test-i0000000000000001", "port test-i0000000000000001 9090"], runtime.Calls);
+        Assert.Equal(new ContainerSpec("test-i0000000000000001", "localhost/test-i0000000000000001:installed", 9090, runtime.Started!.Environment, runtime.Started.Labels), runtime.Started);
         Assert.Equal("https://shell.dev.localhost:7443", runtime.Started.Environment["MYSHELL_SHELL_ORIGIN"]);
+        Assert.Equal(OwnershipLabels.For(Owner, Id), runtime.Started.Labels);
         var status = registry.Read().Widgets.Single().ToStatus();
-        Assert.Equal(("ready", "https://calc.dev.localhost:7443", "test-calc"), (status.State, status.Origin, status.Container));
+        Assert.Equal(("ready", Installation.Origin, "test-i0000000000000001"), (status.State, status.Origin, status.Container));
         Assert.Equal("http://127.0.0.1:41000", containers.Address("calc"));
     }
 
@@ -63,17 +82,27 @@ public class ContainerOrchestrationTests
     public async Task AServedManifestThatDiffersFromTheReleaseRemovesOnlyTheAttemptsOwnResources()
     {
         var (containers, registry, runtime, _) = Create(Manifest with { Title = "Impostor" });
-        await Assert.ThrowsAsync<InvalidDataException>(() => containers.Activate(Verified, Release, "C:/cache/image.tar", CancellationToken.None));
-        Assert.Equal(["rm test-calc", "rmi localhost/test-calc:installed"], runtime.Calls.TakeLast(2));
+        await Assert.ThrowsAsync<InvalidDataException>(() => containers.Activate(Verified, Installation, Owner, "C:/cache/image.tar", CancellationToken.None));
+        Assert.Equal(["rm test-i0000000000000001", "rmi localhost/test-i0000000000000001:installed"], runtime.Calls.TakeLast(2));
         Assert.DoesNotContain(registry.Read().Widgets, widget => widget.Lifecycle is WidgetLifecycle.Ready);
         Assert.Null(containers.Address("calc"));
+    }
+
+    [Fact]
+    public async Task AFailedActivationNeverRemovesAContainerItDoesNotOwn()
+    {
+        var (containers, _, runtime, _) = Create(Manifest);
+        runtime.Existing = new(Installation.Container, true, new Dictionary<string, string>());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => containers.Activate(Verified, Installation, Owner, "C:/cache/image.tar", CancellationToken.None));
+        Assert.DoesNotContain("rm " + Installation.Container, runtime.Calls);
+        Assert.NotNull(runtime.Existing);
     }
 
     [Fact]
     public async Task HealthLossAndRecoveryMoveBetweenUnavailableAndReady()
     {
         var (containers, registry, _, probe) = Create(Manifest);
-        await containers.Activate(Verified, Release, "C:/cache/image.tar", CancellationToken.None);
+        await containers.Activate(Verified, Installation, Owner, "C:/cache/image.tar", CancellationToken.None);
         probe.Healthy = false;
         await containers.Refresh(registry.Read().Widgets.Single(), CancellationToken.None);
         Assert.IsType<WidgetLifecycle.Unavailable>(registry.Read().Widgets.Single().Lifecycle);
@@ -86,10 +115,10 @@ public class ContainerOrchestrationTests
     public async Task RemovalCleansUpTheDeploymentAndLeavesNoOrigin()
     {
         var (containers, registry, runtime, _) = Create(Manifest);
-        await containers.Activate(Verified, Release, "C:/cache/image.tar", CancellationToken.None);
+        await containers.Activate(Verified, Installation, Owner, "C:/cache/image.tar", CancellationToken.None);
         var widget = registry.Read().Widgets.Single();
         await containers.Remove(widget with { Lifecycle = WidgetLifecycle.BeginRemoval(widget.Lifecycle) }, CancellationToken.None);
-        Assert.Equal(["rm test-calc", "rmi localhost/test-calc:installed"], runtime.Calls.TakeLast(2));
+        Assert.Equal(["rm test-i0000000000000001", "rmi localhost/test-i0000000000000001:installed"], runtime.Calls.TakeLast(2));
         var status = registry.Read().Widgets.Single().ToStatus();
         Assert.Equal(("removed", null), (status.State, status.Origin));
         Assert.Null(containers.Address("calc"));

@@ -42,12 +42,21 @@ Agreed 2026-12-05 during [[First Shell Hardening]]: use runtime-owned SQLite for
 installation records, container ownership and allocated addresses, so startup can
 reconcile durable records with actual execution. This is operational metadata;
 it does not choose storage for widget/user data or pre-empt that separate decision.
-Schema/migration maintenance is an accepted cost. Implementation and reconciliation
-policy are still pending.
+Schema/migration maintenance is an accepted cost. ~~Implementation and reconciliation
+policy are still pending.~~ Developed 2026-12-05. `SqliteInstallationCatalog` stores
+the following in `{CacheFolder}/runtime.db`:
+- the runtime identity;
+- each installation's opaque id, approved folder, release, cached archive path,
+  origin, owned container and image names, and phase.
+
+Origins, containers and images are unique. Cached releases live in
+`{CacheFolder}/releases/{installation}` until uninstall. Restart reconciliation is
+described in [[Widget Execution]].
 
 Verified proof: descriptor-last publication, SHA-256 checked image archives,
 local copy/import, unattended activation, data preservation and failed-readiness
 rollback. Repeated scans retain working versions. Production package/update
-policy and agent restart reconciliation remain open. See [[Validation Spike Usage]].
+policy ~~and agent restart reconciliation~~ remain open; restart reconciliation was
+developed in the first shell (2026-12-05). See [[Validation Spike Usage]].
 
 [[Ecosystem Map]] · [[Shell]] · [[Local and Shared Hosting]] · [[Compilation and Updates]]

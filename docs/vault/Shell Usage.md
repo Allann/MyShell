@@ -120,7 +120,11 @@ allow-list. The runtime imports an owned image tag and automatically starts a
 container. The source build-image tag remains the publisher's responsibility.
 
 Expect Starting/Importing, then an enabled **Calculator** sidebar entry within
-60 seconds with Podman running. Select it and press `2`, `+`, `3`, `=`: display
+60 seconds with Podman running. Each installation gets an opaque id such as
+`i3f9c…` (16 hex digits). The id names its container `{prefix}-{id}` and its owned
+image tag `localhost/{prefix}-{id}:installed`, and it gives the widget its origin
+`https://{id}.dev.localhost:7443`. The widget id appears in none of these. Verified
+2026-12-05. Select it and press `2`, `+`, `3`, `=`: display
 **5**. ~~**Clear calculator** in the shell and **C** in the keypad reset the same
 backend memory.~~ Division by zero shows an error; **C** recovers. No expressions
 or disk persistence.
@@ -176,11 +180,19 @@ runtime when following this walkthrough.
 
 ## Limits and checks
 
-Installed-version updates, crash/restart reconciliation, production identity/TLS,
+Installed-version updates, ~~crash/restart reconciliation,~~ production identity/TLS,
 remote shells, widget sharing/events, Electron, logon startup and Aspire development
-hosting are outside this slice. After an interrupted runtime, inspect its owned
-containers in Podman and remove/republish the release for recovery; no unrelated
-resources should be pruned. Full Windows/browser support beyond this machine's
+hosting are outside this slice. ~~After an interrupted runtime, inspect its owned
+containers in Podman and remove/republish the release for recovery.~~
+
+Restarting the runtime with the same `--Shell:CacheFolder` reconciles automatically.
+It keeps each installation's id and origin, and reuses its running container. A
+stopped container stays stopped and unavailable until you start it. A missing
+container is recreated from the verified cache. A release folder deleted while the
+runtime was stopped is uninstalled. Containers without this runtime's ownership
+label are never touched, so no unrelated resources are pruned. This is verified by
+acceptance scenarios with a simulated container runtime; restart against real Podman
+is not yet covered by an automated test. Full Windows/browser support beyond this machine's
 verified Chrome/Podman setup is not claimed.
 
 ```powershell

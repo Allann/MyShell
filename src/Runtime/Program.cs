@@ -26,9 +26,17 @@ public class Program
         builder.Services.AddSingleton<IWidgetProbe, HttpWidgetProbe>();
         builder.Services.AddSingleton<IReleaseSource>(services => new FolderReleaseSource(services.GetRequiredService<IConfiguration>()["Shell:ApprovedFolder"] ?? "artifacts/approved"));
         builder.Services.AddSingleton<IReleaseVerifier, Sha256ReleaseVerifier>();
-        builder.Services.AddSingleton<IArtifactStaging>(services => new CacheArtifactStaging(services.GetRequiredService<IConfiguration>()["Shell:CacheFolder"] ?? "artifacts/cache"));
+        // The cache folder holds the runtime's catalog and its cached releases; both are runtime-owned.
+        builder.Services.AddSingleton<IReleaseCache>(services => new FolderReleaseCache(Path.Combine(CacheFolder(services), "releases")));
+        builder.Services.AddSingleton<IInstallationCatalog>(services => new SqliteInstallationCatalog(Path.Combine(CacheFolder(services), "runtime.db")));
+        builder.Services.AddSingleton(services =>
+        {
+            var configuration = services.GetRequiredService<IConfiguration>();
+            return new AllocationSettings(new Uri(configuration["Shell:Origin"] ?? "https://shell.dev.localhost:7443"), configuration["Shell:ResourcePrefix"] ?? "myshell-local");
+        });
         builder.Services.AddSingleton<Containers>();
-        builder.Services.AddHostedService<ReleaseMonitor>();
+        builder.Services.AddSingleton<RuntimeAgent>();
+        builder.Services.AddHostedService<RuntimeAgentService>();
         builder.Services.AddHttpForwarder();
         builder.Services.AddSingleton(_ => new HttpMessageInvoker(new SocketsHttpHandler { UseProxy = false, UseCookies = false, AllowAutoRedirect = false }));
         var app = builder.Build();
@@ -73,4 +81,6 @@ public class Program
                 "MyShell launch URL: " + origin.TrimEnd('/') + "/#token=" + Uri.EscapeDataString(token)));
         app.Run();
     }
+
+    private static string CacheFolder(IServiceProvider services) => services.GetRequiredService<IConfiguration>()["Shell:CacheFolder"] ?? "artifacts/cache";
 }

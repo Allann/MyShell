@@ -54,11 +54,14 @@ public class InstallationTests
             Assert.Equal(System.Net.HttpStatusCode.BadRequest, problem.StatusCode);
             Assert.Equal("divide_by_zero", (await problem.Content.ReadFromJsonAsync<JsonObject>())!["code"]!.GetValue<string>());
             Assert.Equal(System.Net.HttpStatusCode.NotFound, (await http.PostAsync("/api/widgets/calculator/capabilities/undeclared", null)).StatusCode);
-            await PodmanFixture.Require("stop", "--time", "1", run + "-calculator");
+            var container = await PodmanFixture.OwnedContainer(run);
+            Assert.Equal(container, ready["container"]!.GetValue<string>());
+            Assert.DoesNotContain("calculator", new Uri(ready["origin"]!.GetValue<string>()).Host);
+            await PodmanFixture.Require("stop", "--time", "1", container);
             for (var i = 0; i < 70 && !(await http.GetStringAsync("/api/widgets")).Contains("unavailable"); i++) await Task.Delay(100);
             Assert.Contains("unavailable", await http.GetStringAsync("/api/widgets"));
             Assert.Equal(System.Net.HttpStatusCode.Conflict, (await http.PostAsJsonAsync("/api/widgets/calculator/capabilities/evaluate", new { left = "2", @operator = "+", right = "3" })).StatusCode);
-            await PodmanFixture.Require("start", run + "-calculator");
+            await PodmanFixture.Require("start", container);
             for (var i = 0; i < 70 && !(await http.GetStringAsync("/api/widgets")).Contains("ready"); i++) await Task.Delay(100);
             Assert.Contains("ready", await http.GetStringAsync("/api/widgets"));
             var folder = Path.Combine(approved, "calculator");
@@ -76,15 +79,14 @@ public class InstallationTests
             }
             var removed = await http.GetFromJsonAsync<JsonArray>("/api/widgets");
             Assert.All(removed!, w => Assert.Contains(w!["state"]!.GetValue<string>(), new[] { "removing", "removed" }));
-            for (var i = 0; i < 100 && (await PodmanFixture.Run("container", "exists", run + "-calculator")).Code == 0; i++)
+            for (var i = 0; i < 100 && (await PodmanFixture.Run("container", "exists", container)).Code == 0; i++)
                 await Task.Delay(100);
-            Assert.NotEqual(0, (await PodmanFixture.Run("container", "exists", run + "-calculator")).Code);
-            Assert.NotEqual(0, (await PodmanFixture.Run("image", "exists", "localhost/" + run + "-calculator:installed")).Code);
+            Assert.NotEqual(0, (await PodmanFixture.Run("container", "exists", container)).Code);
+            Assert.Empty(await PodmanFixture.OwnedImages(run));
         }
         finally
         {
-            await PodmanFixture.Run("rm", "--force", run + "-calculator");
-            await PodmanFixture.Run("rmi", "localhost/" + run + "-calculator:installed");
+            await PodmanFixture.RemoveOwned(run);
             await PodmanFixture.Run("rmi", image);
         }
     }
