@@ -1,0 +1,14 @@
+:root { font-family: Segoe UI, sans-serif; color: #203e35; background: #f8faf5; }
+body { margin: 0; }
+main { max-width: 340px; margin: 12px auto; padding: 16px; }
+.eyebrow { font-size: 10px; letter-spacing: 2px; color: #68846a; margin: 4px 0; }
+h1 { font-size: 24px; font-weight: 550; margin: 8px 0 16px; }
+output { display: block; text-align: right; font-size: 32px; min-height: 44px; padding: 10px; background: #e7eee0; border-radius: 10px; overflow-wrap: anywhere; }
+.keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+button { font: inherit; font-size: 19px; border: 1px solid #ccd6c7; border-radius: 10px; background: white; padding: 10px; cursor: pointer; }
+button:hover { background: #e9f0e2; }
+button:focus-visible { outline: 3px solid #be873e; }
+button:disabled { opacity: .5; }
+.equals { grid-column: 1/-1; background: #1d5140; color: white; }
+.equals:hover { background: #28694f; }
+[role=alert] { min-height: 18px; color: #a34125; font-size: 13px; margin: 8px 0; }

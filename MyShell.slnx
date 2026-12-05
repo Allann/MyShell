@@ -1,0 +1,28 @@
+<Solution>
+  <Folder Name="/spikes/">
+    <Project Path="spikes/Podman.Runtime/Podman.Runtime.csproj" />
+    <Project Path="spikes/Ecosystem.Spikes.Tests/Ecosystem.Spikes.Tests.csproj" />
+    <Project Path="spikes/Event.Widget/Event.Widget.csproj" />
+    <Project Path="spikes/Grpc.Probe/Grpc.Probe.csproj" />
+    <Project Path="spikes/Podman.Runtime.Tests/Podman.Runtime.Tests.csproj" />
+    <Project Path="spikes/Podman.Widget/Podman.Widget.csproj" />
+    <Project Path="spikes/Browser.Runtime/Browser.Runtime.csproj" />
+    <Project Path="spikes/Browser.Runtime.Tests/Browser.Runtime.Tests.csproj" />
+    <Project Path="spikes/Release.Agent/Release.Agent.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/Calculator.Domain/Calculator.Domain.csproj" />
+    <Project Path="src/Calculator/Calculator.csproj" />
+    <Project Path="src/Runtime/Runtime.csproj" />
+    <Project Path="src/Widget.Contracts/Widget.Contracts.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Calculator.Tests/Calculator.Tests.csproj" />
+    <Project Path="tests/Runtime.Acceptance/Runtime.Acceptance.csproj" />
+    <Project Path="tests/Runtime.Tests/Runtime.Tests.csproj" />
+    <Project Path="tests/Widget.Contracts.Tests/Widget.Contracts.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/Fixtures/">
+    <Project Path="tests/Fixtures/FaultWidget/FaultWidget.csproj" />
+  </Folder>
+</Solution>

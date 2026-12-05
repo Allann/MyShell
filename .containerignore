@@ -1,0 +1,13 @@
+*
+!artifacts/
+artifacts/*
+!artifacts/widget-publish/
+!artifacts/widget-publish/**
+!artifacts/event-publish/
+!artifacts/event-publish/**
+!artifacts/grpc-probe/
+!artifacts/grpc-probe/**
+!artifacts/calculator/
+!artifacts/calculator/**
+!artifacts/fault-widget/
+!artifacts/fault-widget/**

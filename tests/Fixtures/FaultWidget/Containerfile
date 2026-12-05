@@ -1,0 +1,8 @@
+FROM mcr.microsoft.com/dotnet/aspnet:10.0
+WORKDIR /app
+COPY artifacts/fault-widget/ .
+ARG UNHEALTHY=false
+ENV Fixture__Unhealthy=$UNHEALTHY
+ENV ASPNETCORE_URLS=http://+:8080
+USER app
+ENTRYPOINT ["dotnet", "FaultWidget.dll"]

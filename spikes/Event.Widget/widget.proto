@@ -1,0 +1,6 @@
+syntax = "proto3";
+option csharp_namespace = "Event.Widget.Contracts";
+package myshell.spike.v1;
+service WidgetCommands { rpc AddLocation (AddLocationRequest) returns (CommandResult); }
+message AddLocationRequest { string id = 1; string name = 2; int32 delay_ms = 3; }
+message CommandResult { string id = 1; string protocol = 2; }

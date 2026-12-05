@@ -1,0 +1,241 @@
+# First shell scenario
+
+Status: In progress — 2026-12-05. AC-10 under revision; whole implementation to be
+brought to [Backend Engineering Standards](../vault/Backend%20Engineering%20Standards.md). Backend and release-validation increments verified; full scenario pending.
+
+## Problem and outcome
+
+Prove that people can start, use and stop independently installed widgets without
+breaking the shell, and developers can observe the ecosystem. This advances the
+[Project Goal](../vault/Project%20Goal.md). The first real widget is a calculator.
+
+## Agreed scope
+
+Owner confirmation of the consolidated agreement on 2026-12-05:
+“yes, make sure you document it”. The preceding agreement covered the shell,
+installation, lifecycle, failures, calculator, dev tools, stack, test boundaries
+and exclusions below. Earlier individual decisions are recorded in the vault.
+
+New src/ and tests/ projects: C#/.NET 10 runtime with YARP, React/TypeScript/Vite
+shell and C# calculator serving its web assets in Podman. Use the pinned SDK and
+existing myshell-spike connection. Production code must not reference spike
+projects. Reimplement useful ideas test-first.
+
+Widgets own their data; dependent widgets ingest and retain their own version
+because the source widget is not guaranteed to run. ~~The calculator has temporary
+backend memory only.~~ Superseded by stateless backend evaluation and MVVM:
+presentation state/view logic belongs to the view model; domain knowledge and
+capabilities belong to services. This preserves domain functionality when the UI
+changes. See [Widget Presentations](../vault/Widget%20Presentations.md).
+No shell-managed data preservation or generic external-data
+deletion is introduced here.
+
+Excluded: Electron, installed-version updates/replacement, remote shells or
+multiple runtimes, widget-to-widget sharing, events/broker, production identity
+and certificate provisioning, startup at logon, Aspire orchestration and direct
+process development hosting. Aspire is deferred, not rejected.
+
+## Acceptance criteria
+
+- AC-1: The browser shell starts with zero widgets and remains usable.
+- AC-2: A widget serves a fixed-path manifest on its separate origin containing
+  id/title/version, views (sidebar entries and embedded pages), and commands
+  (id/title). Only ready widgets have usable contributions.
+- AC-3: The admin-approved install folder establishes trust without an id
+  allow-list. Publish release.json last beside image.tar; validate SHA-256
+  before and after local copying. Incomplete/invalid releases cannot activate.
+- AC-4: Poll releases every five seconds. Valid calculator installation starts
+  automatically, appears as Starting on detection, and becomes Ready only after
+  a real response, within 60 seconds of complete publication with Podman running.
+- AC-5: Deleting an entire release folder uninstalls: stop/remove its owned
+  container and runtime-owned image tag, remove shell entries, and return an
+  active removed view to home. Missing files in an existing folder report invalid
+  release without uninstalling an already-running widget. No removal placeholder.
+- AC-6: Push registry changes over authenticated SSE; use five-second polling
+  fallback when disconnected. Removal reaches the shell within seven seconds
+  with SSE, twelve seconds on fallback. Container cleanup may continue afterward;
+  show cleanup progress in dev tools.
+- AC-7: An installed unresponsive widget stays visible with disabled entries and
+  an Unavailable open view. Readiness recovery restores usability without reinstall;
+  the rest of the shell remains usable.
+- AC-8: Failed validation/import/readiness remains diagnosable as failed with no
+  usable contributions. Recovery requires folder removal and republication rather
+  than endless automatic retries.
+- AC-9: Calculator keypad supports one binary operation at a time: addition,
+  subtraction, multiplication, division, decimals and Clear. No expression parser,
+  precedence or parentheses. For example 2 + 3 = 5; division by zero shows an
+  error. Evaluation happens over HTTP in the widget backend, testable headless.
+- ~~AC-10: Temporary calculation state belongs to backend memory; keypad Clear and
+  contributed Clear calculator reset the same state and display. Restart loses
+  state; no disk persistence.~~ Superseded 2026-12-05: the owner said it
+  "needs revision" to meet [Backend Engineering Standards](../vault/Backend%20Engineering%20Standards.md)
+  (no process-wide shared state; a capability API, not keypad gestures). Replacement
+  pending agreement.
+- AC-10 (revised 2026-12-05, owner chose UI-held state): the calculator backend
+  is a stateless capability `Evaluate(left, operator, right)` returning a result
+  or a typed error (such as division by zero or overflow), with no server-side
+  calculation state. Keypad/display state and view logic live in the calculator
+  page's view model; UI elements bind to it. Domain evaluation belongs to a service,
+  independent of UI structure (MVVM clarification, 2026-12-05). The
+  contributed "Clear calculator" command reaches the open calculator view through a
+  narrow shell→frame message bridge. Bridge rules agreed 2026-12-05: only shell
+  commands and acknowledgements; exact frame/origin checks; undeclared commands
+  rejected; commands disabled without an open matching view; acknowledgement
+  timeout means outcome unknown with no automatic retry. Page-initiated requests
+  are deferred. See [Security and Isolation](../vault/Security%20and%20Isolation.md).
+  ~~Command declaration format remains under discovery.~~ The bridge is transport
+  to the presentation, not a design that places view logic in DOM handlers.
+  Refined 2026-12-05: commands route from view to view model; the view model calls
+  services when domain work is needed. A view/backend target discriminator is not
+  an agreed requirement. The wire representation is an implementation design
+  detail of the shared versioned contract, not a remaining owner-choice question.
+- ~~AC-11: Commands route shell → authenticated runtime → widget endpoint.~~
+  Refined 2026-12-05: presentation commands invoke view-model actions; the shell's
+  Clear contribution reaches the same action through the agreed frame bridge.
+  View models invoke backend domain capabilities as needed; authenticated runtime
+  routing remains available for backend capability calls where applicable.
+  Unavailable targets reject before dispatch and never queue. A post-dispatch
+  timeout has outcome unknown, distinct from unavailable, and never auto-retries.
+- AC-12: Dev tools show id/title/version/origin, lifecycle state, container/image
+  names, release path, raw manifest and contributions. Timestamped interactions
+  cover detection, hashing, import, start, ready, commands/results, removal,
+  cleanup and errors.
+- AC-13: Dev tools are available in every build via a toggle, retaining open/closed
+  preference for the browser session. Pop out replaces the sidebar with one live
+  separate window; Dock returns it. Closing hides tools; reopening docks them.
+  Refresh restores previously open tools docked without opening another window.
+- AC-14: While tools are open, docked or detached, focusable ? markers identify
+  sidebar entries, commands and frame boundaries. Hover/focus shows widget id,
+  contribution id/kind, origin/version/state. The surrounding overlay permits
+  clicks through; widget internals are out of scope across origins.
+- AC-15: Reuse the existing trusted ASP.NET development certificate for
+  *.dev.localhost without changing trust. Protect narrow runtime APIs with a
+  session bearer token and host/origin checks; frames cannot acquire host authority.
+  No browser container socket or arbitrary host command API.
+- AC-16: Propagate request cancellation; verify delayed absence of effects,
+  timeout ambiguity and failure-injected cleanup. Clean up only test-owned resources.
+  Retain dated evidence that later runs cannot overwrite.
+- AC-17: All agreed checks pass freshly: calculator HTTP, runtime HTTP/SSE with
+  real release files and Podman, shell Playwright with stub runtime, real Chrome
+  empty → install → calculate → remove with ordinary TLS, TypeScript build,
+  OpenCover and C# CRAP threshold 30. Documentation reflects verified behavior.
+- AC-18: Requested 2026-12-05 after the agreement: “before we finish, can you add
+  a launch setting file so that I can easily select the scenario in VS Code and
+  hit play (F5).” Provide a First shell scenario launch configuration that builds
+  the runtime/shell and prepares a calculator container release outside the
+  install folder, then opens the empty shell with a generated local session
+  credential. Keep the real container workflow; Aspire/direct-process hosting
+  remains deferred. Document the prerequisites and install step.
+
+## Test boundaries
+
+### Hardening execution direction — 2026-12-05
+
+The owner redirected discovery away from routine engineering questions and asked
+us to apply their agreed architectural direction. MVVM command handling,
+stateless domain capabilities, SQLite operational metadata and the governing
+standards remain the intent. Routine recovery, allocation, protocol and test-scope
+decisions are documented in the [hardening design](../decisions/first-shell-hardening.md),
+rather than repeatedly requesting owner choices. This is engineering judgment,
+not a claim that the owner individually confirmed every implementation choice.
+
+- AC-19: Runtime installation metadata survives restart in SQLite. Reconciliation
+  reuses/probes known owned containers, repairs missing approved installations from
+  validated cache, removes releases withdrawn while offline and cleans up only
+  this runtime's orphaned resources. Missing/invalid recovery artifacts fail visibly.
+- AC-20: Independently allocate installation/container identity and unique origins;
+  use the release-declared internal port and Podman-assigned loopback host port.
+  Persist allocations. Duplicate widget ids cannot replace or disable an existing
+  installation. Different folder names and ports do not create phantom widgets.
+- AC-21: Filesystem notifications plus safety rescan and bounded health work feed
+  event-driven bounded registry/SSE subscriptions. Client disconnect releases its
+  subscription; slow clients cannot cause unbounded queues or block other widgets.
+- AC-22: Strong domain models, typed results, shared versioned contracts, thin host
+  composition and inward dependencies satisfy the governing backend standards.
+  Runtime full-gauntlet and calculator light-path checks (including focused
+  evaluation mutation testing) pass with retained, source-associated evidence.
+
+Hardening persistence decision, 2026-12-05: SQLite stores runtime installation,
+container ownership and address metadata. Widget/user-data persistence remains
+undecided. Startup reconciliation policy is still under discovery; new stable
+criteria will be added after the consolidated hardening agreement.
+
+Calculator public HTTP interface headless; runtime public HTTP/SSE with real
+release folder/Podman; shell browser UI with stub runtime including pop-out and
+overlay; one real Chrome integrated scenario with ordinary certificate validation.
+Write/run a meaningful failing behavior test before its implementation, then pass
+it and update usage. Compilation/setup failures are not red steps.
+
+## Verification
+
+### Hardening increments — 2026-12-05
+
+- Revised AC-10, calculator side: `dotnet test tests/Calculator.Tests` passes 12
+  (stateless evaluate, typed ProblemDetails, versioned manifest, removed stateful
+  endpoints). `npm run test:unit` in `src/Shell` passes 17. These cover the shell
+  `PresentationBridge`, the calculator view model and the presentation command
+  receiver; each was red for missing behaviour first. The calculator browser
+  suite passes 4 (page-held state, independent views, bridge Clear acknowledged,
+  undeclared command rejected). Disconnecting the page receiver made both bridge
+  cases fail.
+- Step 1, contract migration (2026-12-05):
+  - `Widget.Contracts` holds pure release/manifest validation that returns typed
+    problems; `tests/Widget.Contracts.Tests` passes 23, red first.
+  - The runtime reads `WidgetRelease`, uses the declared container port and
+    health/manifest paths, compares the served manifest canonically, passes the
+    shell origin to containers, and invokes declared backend capabilities at
+    `/api/widgets/{id}/capabilities/{capability}`.
+  - Runtime tests were rewritten to the new format; 8 failed against the old
+    runtime. Afterwards: 16 fast and 4 real-Podman runtime tests pass (evidence
+    `TestResults/2026-12-05/hardening-step1-runtime/podman-2.trx`).
+  - The shell uses typed contract mirrors and routes view commands through the
+    bridge. 10 shell browser tests pass; the 3 command tests failed when dispatch
+    was disabled.
+  - Real Chrome/HTTPS/Podman install → calculate → bridge Clear → uninstall passes
+    (`hardening-step1-integrated`).
+  - Fixture regression found and fixed: the added `dotnet publish` held redirected
+    output via reused MSBuild nodes (15 min). Build servers and node reuse are now
+    disabled; the Podman scenarios take 1m29s again.
+- Remaining: domain/lifecycle types, decomposition and container seam, SQLite store
+  and reconciliation, allocation, push notifications, thin host, Reqnroll bindings
+  and aln gates. Limitation: the shell origin is fixed per container at creation.
+
+### Baseline before hardening — 2026-12-05
+
+Fresh retained runs in `TestResults/2026-12-05/first-shell-final-02`: 18 calculator
+HTTP cases and 20 runtime cases pass; OpenCover collected; zero methods above
+CRAP 30. The final real Chrome/Podman HTTPS scenario passes in the same folder.
+`first-shell-final-01` retains all nine passing shell browser cases, the passing
+calculator browser case and TypeScript build. `first-shell-launch/smoke.json`
+records the F5 preparation/configured executable, URL matching, trusted HTTPS,
+session bootstrap and empty-shell smoke check; actual VS Code F5 was not automated.
+
+These results cover the initial implementation, including the superseded
+shared-state calculator. Revised AC-10, the new runtime architecture and the full
+aln gates remain incomplete. [First Shell Hardening](../vault/First%20Shell%20Hardening.md)
+records verified findings and outstanding decisions. No hardening implementation
+has started before agreement of its open behavior.
+
+### Earlier incremental evidence
+
+Partial evidence (2026-12-05): `dotnet test tests/Calculator.Tests --settings
+coverage.runsettings --collect:"XPlat Code Coverage"` passes 16 cases, including
+AC-9/10 backend arithmetic/Clear and AC-2 manifest. `CalculatorHttpTests` records
+the cases. Real arithmetic, Clear/error, input and manifest red/green TRX files
+are retained in `TestResults/2026-12-05/first-shell-01` and `first-shell-02`.
+Calculator CRAP check: zero methods over 30.
+
+`dotnet test tests/Runtime.Tests` passes eight public HTTP/real-folder cases;
+`RuntimeHttpTests` covers guards/empty registry and `ReleaseValidationTests`
+covers incomplete publication and invalid hashes (partial AC-1/3/8/15).
+Red and corrected green evidence: `first-shell-03` and `first-shell-04` beneath
+the same dated results root. Initial validation green attempt failed because
+InvalidDataException escaped the worker; corrected run passes.
+
+~~All remaining behavior, TypeScript/browser gates and integrated criteria remain
+unverified.~~ Superseded by the fresh baseline above. Baseline checks do not
+establish the hardening criteria or completion of the feature's revised intent.
+
+## Usage guide
+
+[Shell Usage](../vault/Shell%20Usage.md) distinguishes planned and verified behavior.

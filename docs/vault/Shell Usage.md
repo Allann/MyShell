@@ -1,0 +1,199 @@
+---
+status: in-progress
+status_date: 2026-12-05
+---
+# Shell Usage
+
+The first real shell hosts independently installed widget views and commands.
+The real Chrome empty → install → calculate → remove flow passes; final hardening
+is still in progress. This guide uses production projects, not spike applications.
+
+The instructions below describe the current baseline. Its shared calculator state
+is superseded by the agreed stateless direction and is awaiting refactoring;
+passing baseline tests do not establish the revised design. See
+[[First Shell Hardening]] and [[Backend Engineering Standards]].
+
+## Prerequisites and build
+
+Use Windows, pinned .NET SDK 10.0.404, Node/npm, Chrome, the running Podman
+`myshell-spike` connection, and the existing trusted ASP.NET development certificate
+covering `*.dev.localhost`. Tests never change certificate trust.
+
+## Run with VS Code F5
+
+Install/enable Microsoft's **C#** extension (recommended by this workspace).
+Open `M:/MyShell`, choose **Run and Debug → First shell scenario**, then press
+**F5**. The pre-launch task builds the runtime and shell, publishes the calculator,
+builds/exports its real Podman image and generates a fresh local session credential.
+The runtime prints an opt-in launch URL for VS Code to open in your default browser;
+use Chrome for the verified browser setup. Normal runs do not print the credential.
+
+On the first run the shell is empty. In the VS Code terminal, install the prepared
+calculator while the shell runs:
+
+```powershell
+Copy-Item -LiteralPath 'artifacts/first-shell/releases/calculator' -Destination 'artifacts/first-shell/approved' -Recurse
+```
+
+To complete the scenario and uninstall before stopping the debugger:
+
+```powershell
+Remove-Item -LiteralPath 'artifacts/first-shell/approved/calculator' -Recurse
+```
+
+Wait for cleanup in dev tools, then stop debugging. The task preserves existing
+approved-folder contents, so later launches need not start empty. A changed build
+is prepared outside that folder; remove the old release before copying a new one.
+This debugs the runtime; the calculator still runs in a container. Aspire and
+direct-process widget debugging remain deferred.
+
+Configuration: [launch.json](../../.vscode/launch.json),
+[tasks.json](../../.vscode/tasks.json),
+[preparation script](../../scripts/Prepare-FirstShellScenario.ps1).
+Generated credentials live under ignored `artifacts/first-shell/debug.env`.
+The preparation task and launch URL/authentication were smoke-tested; an actual
+VS Code debugger keypress was not automated. See the feature verification record.
+
+## Manual build
+
+From `M:/MyShell` in PowerShell:
+
+```powershell
+dotnet build src/Runtime
+dotnet publish src/Calculator -c Release -o artifacts/calculator
+Push-Location src/Shell
+npm ci
+npm run build
+Pop-Location
+```
+
+## Start the empty shell
+
+```powershell
+$sessionToken = [Guid]::NewGuid().ToString('N')
+Write-Host "Open https://shell.dev.localhost:7443/#token=$sessionToken"
+dotnet run --project src/Runtime --no-build -- `
+  --Shell:Origin https://shell.dev.localhost:7443 --Shell:Port 7443 `
+  --Shell:Token $sessionToken --Shell:ApprovedFolder "$PWD/artifacts/approved" `
+  --Shell:CacheFolder "$PWD/artifacts/cache" --Shell:StaticFiles "$PWD/src/Shell/dist"
+```
+
+Open the printed URL in Chrome. The fragment supplies a session credential, is
+removed from the URL and stays in that browser session. Expect **No widgets
+installed**. Only one runtime should use the default `myshell-local` resource
+prefix; tests use unique prefixes and folders.
+
+## Publish and use the calculator
+
+Releases use the versioned `Widget.Contracts` format (contract version 1): the
+widget's own manifest, declaring hosting, views with their commands, and backend
+capabilities, is embedded unchanged. Verified end to end on 2026-12-05.
+
+In another PowerShell at the repository root:
+
+```powershell
+$podmanExecutable = Join-Path $env:LOCALAPPDATA 'Programs/Podman/podman.exe'
+$image = 'localhost/myshell-calculator-demo:1.0.0'
+dotnet publish src/Calculator/Calculator.csproj -c Release -o artifacts/calculator
+& $podmanExecutable --connection myshell-spike build --tag $image --file "$PWD/src/Calculator/Containerfile" "$PWD"
+$releaseFolder = Join-Path $PWD 'artifacts/approved/calculator'
+New-Item -ItemType Directory -Path $releaseFolder -Force
+& $podmanExecutable --connection myshell-spike save --output "$releaseFolder/image.tar" $image
+dotnet artifacts/calculator/Calculator.dll --export-manifest "$PWD/artifacts/calculator-manifest.json"
+$release = [ordered]@{
+  contractVersion = 1
+  manifest = Get-Content "$PWD/artifacts/calculator-manifest.json" -Raw | ConvertFrom-Json
+  image = $image
+  sha256 = (Get-FileHash "$releaseFolder/image.tar" -Algorithm SHA256).Hash
+}
+$release | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath "$releaseFolder/release.json"
+```
+
+Publish `release.json` last. It embeds the widget's own exported manifest (contract
+version 1), which must match the `/widget.json` the running widget serves; the archive hash is checked before and after local copy.
+Placement in this admin-approved folder authorizes installation; there is no id
+allow-list. The runtime imports an owned image tag and automatically starts a
+container. The source build-image tag remains the publisher's responsibility.
+
+Expect Starting/Importing, then an enabled **Calculator** sidebar entry within
+60 seconds with Podman running. Select it and press `2`, `+`, `3`, `=`: display
+**5**. ~~**Clear calculator** in the shell and **C** in the keypad reset the same
+backend memory.~~ Division by zero shows an error; **C** recovers. No expressions
+or disk persistence.
+
+Verified 2026-12-05 (standalone): keypad state lives in each open calculator
+page, so two views are independent. The page calls the stateless
+`POST /api/evaluate`. **Clear calculator** reaches the open view through the
+shell→frame bridge and is acknowledged; undeclared commands are rejected. The
+runtime starts each widget container with the shell origin it may accept commands
+from. Backend capabilities, such as `evaluate`, can be invoked through the
+authenticated runtime at `POST /api/widgets/{id}/capabilities/{capability}`. They
+return 409 while the widget is unavailable and 504 (outcome unknown) on timeout,
+and are never retried. Checks:
+`npm run test:unit` and `npx playwright test --config calculator.playwright.config.ts`
+in `src/Shell`; `dotnet test tests/Calculator.Tests`.
+
+## Developer tools
+
+**Developer tools** toggles details and timestamped interactions. **Pop out**
+replaces the sidebar with a window you can move to another monitor; **Dock**
+returns it. Closing hides tools; reopening docks them. Refresh restores open
+tools docked. They are available in every build.
+
+While tools are open, hover or keyboard-focus a small **?** beside a sidebar
+entry, command or frame heading to see identity, kind, origin, version and state.
+Other controls remain clickable. The shell cannot inspect inside widget frames.
+
+## Remove and recover
+
+To uninstall this sample, delete its entire release folder:
+
+```powershell
+Remove-Item -LiteralPath $releaseFolder -Recurse
+```
+
+Entries disappear within seven seconds with SSE connected, or twelve on fallback
+polling. An active removed view returns home. Container/image-tag cleanup follows;
+dev tools retain its progress and outcome. Delete the release before stopping the
+runtime when following this walkthrough.
+
+- Missing files inside an existing folder report invalid input and retain a
+  running widget. Incomplete new releases cannot activate.
+- Failed validation/import/readiness stays failed; remove the folder, wait for
+  cleanup, and republish. It does not retry endlessly.
+- An installed unresponsive widget remains visible but disabled. Its open view
+  shows **Unavailable**; readiness recovery enables it again.
+- Unavailable commands are not queued. **Outcome unknown** means dispatch may
+  have happened; inspect state before manually retrying.
+- Widgets own storage. Consumers that need source data ingest their own version;
+  this sample has no data volumes and does not delete external widget stores.
+
+## Limits and checks
+
+Installed-version updates, crash/restart reconciliation, production identity/TLS,
+remote shells, widget sharing/events, Electron, logon startup and Aspire development
+hosting are outside this slice. After an interrupted runtime, inspect its owned
+containers in Podman and remove/republish the release for recovery; no unrelated
+resources should be pruned. Full Windows/browser support beyond this machine's
+verified Chrome/Podman setup is not claimed.
+
+```powershell
+dotnet test tests/Calculator.Tests --settings coverage.runsettings --collect:"XPlat Code Coverage"
+dotnet publish tests/Fixtures/FaultWidget -c Release -o artifacts/fault-widget
+dotnet test tests/Runtime.Tests --settings coverage.runsettings --collect:"XPlat Code Coverage"
+Push-Location src/Shell
+npm test -- --grep-invert 'real HTTPS shell'
+npx playwright test --config calculator.playwright.config.ts
+$env:SHELL_INTEGRATED = '1'
+npm test -- --grep 'real HTTPS shell'
+Remove-Item Env:SHELL_INTEGRATED
+Pop-Location
+```
+
+Run .NET checks sequentially: coverage instrumentation and concurrent builds of
+the same test output can lock assemblies on Windows. Browser evidence uses dated,
+unique directories; see the feature specification for retained commands/results.
+
+[Feature agreement and verification](../features/first-shell-scenario.md)
+
+[[Usage Index]] · [[Shell]] · [[Widget Distribution]] · [[Development Workflow]]

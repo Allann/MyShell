@@ -1,0 +1,12 @@
+**/bin/
+**/obj/
+TestResults/
+artifacts/
+*.user
+**/node_modules/
+**/dist/
+**/playwright-report/
+**/test-results/
+.vs/
+.idea/
+docs/vault/.obsidian/workspace.json

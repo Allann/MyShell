@@ -1,0 +1,2 @@
+# Reqnroll regenerates code-behind from the reviewable feature files at build.
+*.feature.cs

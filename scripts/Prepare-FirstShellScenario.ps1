@@ -1,0 +1,61 @@
+param(
+    [string]$ScenarioRoot,
+    [string]$ResourcePrefix = 'myshell-first-shell'
+)
+
+$ErrorActionPreference = 'Stop'
+$workspace = Split-Path -Parent $PSScriptRoot
+if (!$ScenarioRoot) { $ScenarioRoot = Join-Path $workspace 'artifacts/first-shell' }
+$ScenarioRoot = [System.IO.Path]::GetFullPath($ScenarioRoot)
+$podmanExecutable = Join-Path $env:LOCALAPPDATA 'Programs/Podman/podman.exe'
+
+& dotnet build (Join-Path $workspace 'src/Runtime/Runtime.csproj')
+if ($LASTEXITCODE -ne 0) { throw 'Runtime build failed.' }
+& dotnet publish (Join-Path $workspace 'src/Calculator/Calculator.csproj') -c Release -o (Join-Path $workspace 'artifacts/calculator')
+if ($LASTEXITCODE -ne 0) { throw 'Calculator publish failed.' }
+Push-Location (Join-Path $workspace 'src/Shell')
+try {
+    & npm ci --no-audit --no-fund
+    if ($LASTEXITCODE -ne 0) { throw 'Shell dependency install failed.' }
+    & npm run build
+    if ($LASTEXITCODE -ne 0) { throw 'Shell build failed.' }
+}
+finally { Pop-Location }
+
+$image = 'localhost/myshell-calculator-dev:1.0.0'
+& $podmanExecutable --connection myshell-spike build --tag $image --file (Join-Path $workspace 'src/Calculator/Containerfile') $workspace
+if ($LASTEXITCODE -ne 0) { throw 'Calculator image build failed; check the running myshell-spike connection.' }
+$releaseFolder = Join-Path $ScenarioRoot 'releases/calculator'
+New-Item -ItemType Directory -Path $releaseFolder -Force | Out-Null
+$marker = Join-Path $releaseFolder 'release.json'
+if (Test-Path -LiteralPath $marker) { Remove-Item -LiteralPath $marker }
+$archive = Join-Path $releaseFolder 'image.tar'
+& $podmanExecutable --connection myshell-spike save --output $archive $image
+if ($LASTEXITCODE -ne 0) { throw 'Calculator image export failed.' }
+# The calculator is the single source of its manifest; the release embeds it unchanged.
+$manifestPath = Join-Path $ScenarioRoot 'calculator-manifest.json'
+& dotnet (Join-Path $workspace 'artifacts/calculator/Calculator.dll') --export-manifest $manifestPath
+if ($LASTEXITCODE -ne 0) { throw 'Calculator manifest export failed.' }
+$release = [ordered]@{
+    contractVersion = 1
+    manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+    image = $image
+    sha256 = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash
+}
+$release | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $marker
+New-Item -ItemType Directory -Path (Join-Path $ScenarioRoot 'approved') -Force | Out-Null
+$token = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+$settings = @(
+    'ASPNETCORE_ENVIRONMENT=Development'
+    'Shell__Origin=https://shell.dev.localhost:7443'
+    'Shell__Port=7443'
+    "Shell__Token=$token"
+    "Shell__ResourcePrefix=$ResourcePrefix"
+    "Shell__ApprovedFolder=$ScenarioRoot/approved"
+    "Shell__CacheFolder=$ScenarioRoot/cache"
+    "Shell__StaticFiles=$workspace/src/Shell/dist"
+    'Shell__PrintLaunchUrl=true'
+)
+$settings.Replace('\', '/') | Set-Content -LiteralPath (Join-Path $ScenarioRoot 'debug.env')
+Write-Host "Prepared calculator release: $releaseFolder"
+Write-Host 'F5 starts the shell. Copy this release folder into the scenario approved folder to install it.'

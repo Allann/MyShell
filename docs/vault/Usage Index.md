@@ -1,0 +1,13 @@
+---
+status: developed
+status_date: 2026-12-05
+---
+# Usage Index
+
+- [[Shell Usage]] — first real shell scenario in progress; backend/runtime and isolated browser increments verified.
+- [[Podman Spike Usage]] — native per-user feasibility harness.
+- [[Browser Runtime Spike Usage]] — verified local HTTPS browser/runtime slice.
+- [[Validation Spike Usage]] — verified events, approved releases, direct gRPC and public-origin browser permissions.
+- [[Spike Evidence Review]] — corrected claims, partial criteria and dated evidence.
+
+[[Ecosystem Map]] · [[Development Workflow]]
