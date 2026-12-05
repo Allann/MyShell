@@ -1,21 +1,18 @@
 using MyShell.Runtime.Domain;
 using MyShell.WidgetContracts;
-using System.Security.Cryptography;
 using System.Text.Json;
 
 namespace MyShell.Runtime;
 
-public sealed class ReleaseMonitor(IConfiguration configuration, Registry registry, Containers containers, ILogger<ReleaseMonitor> logger) : BackgroundService
+public sealed class ReleaseMonitor(IReleaseSource source, IReleaseVerifier verifier, IArtifactStaging staging, Registry registry, Containers containers, ILogger<ReleaseMonitor> logger) : BackgroundService
 {
     private readonly HashSet<string> _seen = [];
     private readonly HashSet<string> _invalid = [];
     private readonly Dictionary<string, (CancellationTokenSource Stop, Task Work)> _jobs = [];
     private readonly Dictionary<string, Task> _removals = [];
-    private readonly string _root = Path.GetFullPath(configuration["Shell:ApprovedFolder"] ?? "artifacts/approved");
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        Directory.CreateDirectory(_root);
         try
         {
             while (!stoppingToken.IsCancellationRequested)
@@ -36,26 +33,27 @@ public sealed class ReleaseMonitor(IConfiguration configuration, Registry regist
 
     private void DetectReleases(CancellationToken token)
     {
-        foreach (var folder in Directory.EnumerateDirectories(_root))
+        foreach (var scanned in source.Scan())
         {
+            var folder = scanned.Folder;
             if (_removals.TryGetValue(folder, out var cleanup) && !cleanup.IsCompleted) continue;
-            if (_seen.Contains(folder)) { ReportPartialDeletion(folder); continue; }
-            if (!File.Exists(Path.Combine(folder, "release.json"))) continue;
+            if (_seen.Contains(folder)) { ReportPartialDeletion(scanned); continue; }
+            if (!scanned.HasRelease) continue;
             _seen.Add(folder);
             var stop = CancellationTokenSource.CreateLinkedTokenSource(token);
             _jobs[folder] = (stop, Validate(folder, stop.Token));
         }
     }
 
-    private void ReportPartialDeletion(string folder)
+    private void ReportPartialDeletion(FolderScan scanned)
     {
-        if (File.Exists(Path.Combine(folder, "release.json")) && File.Exists(Path.Combine(folder, "image.tar"))) return;
-        if (_invalid.Add(folder)) registry.Log(Path.GetFileName(folder), "Invalid release: files missing; running widget retained");
+        if (scanned.HasRelease && scanned.HasArchive) return;
+        if (_invalid.Add(scanned.Folder)) registry.Log(Path.GetFileName(scanned.Folder), "Invalid release: files missing; running widget retained");
     }
 
     private void DetectRemovals()
     {
-        foreach (var missing in _seen.Where(folder => !Directory.Exists(folder)).ToArray())
+        foreach (var missing in _seen.Where(folder => !source.Exists(folder)).ToArray())
         {
             var job = _jobs[missing];
             job.Stop.Cancel();
@@ -97,33 +95,23 @@ public sealed class ReleaseMonitor(IConfiguration configuration, Registry regist
     {
         var id = Path.GetFileName(folder);
         InstalledWidget widget = new(id, id, "", folder, null, new WidgetLifecycle.Starting(null));
-        string? cache = null;
         registry.Log(id, "Release detected");
         try
         {
-            RequireRegular(folder);
-            var marker = Path.Combine(folder, "release.json");
-            RequireRegular(marker);
-            var release = JsonSerializer.Deserialize<WidgetRelease>(await File.ReadAllTextAsync(marker, token), WidgetContractJson.Options);
+            var release = JsonSerializer.Deserialize<WidgetRelease>(await source.ReadDeclaration(folder, token), WidgetContractJson.Options);
             var problems = WidgetContractValidation.Validate(release);
             if (problems.Count > 0) throw new InvalidDataException(string.Join(" ", problems.Select(problem => problem.Message)));
             id = release!.Manifest.Id;
             widget = widget with { Id = id, Title = release.Manifest.Title, Version = release.Manifest.Version, ReleaseImage = release.Image };
             registry.Put(widget);
-            var archive = Path.Combine(folder, "image.tar");
-            RequireRegular(archive);
-            await CheckHash(archive, release.Sha256, token);
+            var archive = source.Archive(folder);
+            await Verify(archive, release.Sha256, token);
             registry.Log(id, "SHA-256 verified before local copy");
-            cache = Path.Combine(configuration["Shell:CacheFolder"] ?? "artifacts/cache", Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(cache);
-            var local = Path.Combine(cache, "image.tar");
-            await using (var source = File.OpenRead(archive))
-            await using (var target = File.Create(local))
-                await source.CopyToAsync(target, token);
-            await CheckHash(local, release.Sha256, token);
+            using var staged = await staging.Stage(archive, token);
+            await Verify(staged.Path, release.Sha256, token);
             registry.Log(id, "SHA-256 verified after local copy");
             registry.Put(widget);
-            await containers.Activate(widget, release, local, token);
+            await containers.Activate(widget, release, staged.Path, token);
         }
         catch (Exception error) when (error is IOException or InvalidDataException or JsonException or UnauthorizedAccessException or InvalidOperationException or HttpRequestException || (error is OperationCanceledException && !token.IsCancellationRequested))
         {
@@ -131,23 +119,10 @@ public sealed class ReleaseMonitor(IConfiguration configuration, Registry regist
             registry.Log(id, error.Message);
             logger.LogWarning("Release {Id} rejected: {Message}", id, error.Message);
         }
-        finally
-        {
-            if (cache is not null && Directory.Exists(cache)) Directory.Delete(cache, true);
-        }
     }
 
-    private static void RequireRegular(string path)
+    private async Task Verify(string archive, string sha256, CancellationToken token)
     {
-        if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
-            throw new InvalidDataException("Release links are not accepted.");
-    }
-
-    private static async Task CheckHash(string path, string expected, CancellationToken token)
-    {
-        await using var stream = File.OpenRead(path);
-        var actual = Convert.ToHexString(await SHA256.HashDataAsync(stream, token));
-        if (!actual.Equals(expected, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("Image SHA-256 mismatch.");
+        if (!await verifier.Matches(archive, sha256, token)) throw new InvalidDataException("Image SHA-256 mismatch.");
     }
 }

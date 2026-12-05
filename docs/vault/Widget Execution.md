@@ -9,7 +9,7 @@ status_date: 2026-12-05
 - Use the same interface and behavior locally and remotely.
 - The performance tradeoff of connection-based execution is accepted.
 - Widgets can be updated independently.
-- Agreed direction 2026-12-05: the runtime is a reconciler. A pure plan compares desired state (approved releases, catalog) with observed state (owned containers, probes); an executor applies it. Evaluate `podman kube play` or Quadlet-style units as executor before building more. See [[Prior Art]].
+- Agreed direction 2026-12-05: the runtime is a reconciler. A pure plan compares desired state (approved releases, catalog) with observed state (owned containers, probes); an executor applies it. ~~Evaluate `podman kube play` or Quadlet-style units as executor before building more.~~ Decided 2026-12-05: no spike. Use a direct Podman adapter behind a container-runtime port. Today's flow needs archive load and re-tag, a random published port read back, a per-container shell origin and fine-grained cleanup. Quadlet also needs systemd, which this Windows/WSL host doesn't reliably provide. A `kube play` adapter can replace the direct one later without touching `Plan`. See [[Prior Art]].
 - Developed 2026-12-05, not yet wired in: `Reconciler.Plan` in `src/Runtime.Domain`.
   - It reproduces only today's folder rules:
     - withdraw folders that disappeared, and mark their widgets removing;
@@ -22,6 +22,18 @@ status_date: 2026-12-05
     restart reconciliation, which has its own acceptance scenarios.
   - Example and CsCheck property tests cover it; 6 hand-made mutants were all
     killed. The executor replaces `ReleaseMonitor` in alignment step 6.
+- Developed 2026-12-05, no behaviour change: ports in `Runtime.Domain`
+  (`IContainerRuntime`, `IWidgetProbe`, `IReleaseSource`, `IReleaseVerifier`,
+  `IArtifactStaging`) with adapters in `src/Runtime.Infrastructure`:
+  - the Podman CLI;
+  - HTTP probing;
+  - the approved folder;
+  - SHA-256 verification (the seam for signed releases);
+  - cache staging.
+
+  Activation, health and removal orchestration is tested with fakes in
+  `ContainerOrchestrationTests`, without Podman. Real-Podman tests remain at the
+  adapter boundary.
 - Known quirk, preserved: a release published without `image.tar` fails to install,
   and on the next scan it is also reported as "files missing; running widget
   retained", although nothing is running. Changing the message needs a decision.

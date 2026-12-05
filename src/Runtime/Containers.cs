@@ -1,15 +1,15 @@
 using System.Collections.Concurrent;
-using System.Diagnostics;
-using System.Net.Http.Json;
 using MyShell.Runtime.Domain;
 using MyShell.WidgetContracts;
 
 namespace MyShell.Runtime;
 
-public sealed class Containers(IConfiguration configuration, Registry registry) : IDisposable
+/// <summary>Activates, probes and removes widget containers through the container-runtime and probe ports, and relays capability calls.</summary>
+public sealed class Containers(IConfiguration configuration, Registry registry, IContainerRuntime runtime, IWidgetProbe probe) : IDisposable
 {
     private sealed record Endpoint(string Address, WidgetHosting Hosting);
     private readonly ConcurrentDictionary<string, Endpoint> _endpoints = new();
+    // Capability relay only; probes go through IWidgetProbe.
     private readonly HttpClient _http = new(new SocketsHttpHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(1) };
     private string Prefix => configuration["Shell:ResourcePrefix"] ?? "myshell-local";
     public string? Address(string id) => _endpoints.GetValueOrDefault(id)?.Address;
@@ -22,7 +22,6 @@ public sealed class Containers(IConfiguration configuration, Registry registry) 
         var ct = deadline.Token;
         var declared = release.Manifest;
         var hosting = release.Hosting;
-        var port = hosting.ContainerPort + "/tcp";
         var container = Prefix + "-" + declared.Id;
         var ownedImage = "localhost/" + Prefix + "-" + declared.Id + ":installed";
         var deployment = new Deployment(container, ownedImage);
@@ -30,17 +29,17 @@ public sealed class Containers(IConfiguration configuration, Registry registry) 
         registry.Put(widget);
         try
         {
-            await Run(ct, "load", "--input", archive);
+            await runtime.LoadImage(archive, ct);
             registry.Log(widget.Id, "Image imported");
-            await Run(ct, "tag", release.Image, ownedImage);
+            await runtime.TagImage(release.Image, ownedImage, ct);
             // The widget accepts presentation commands only from this shell origin.
-            await Run(ct, "run", "--detach", "--name", container, "--publish", "127.0.0.1::" + hosting.ContainerPort,
-                "--env", "MYSHELL_SHELL_ORIGIN=" + ShellOrigin, ownedImage);
+            await runtime.StartContainer(new ContainerSpec(container, ownedImage, hosting.ContainerPort,
+                new Dictionary<string, string> { ["MYSHELL_SHELL_ORIGIN"] = ShellOrigin }), ct);
             registry.Put(widget = widget with { Lifecycle = new WidgetLifecycle.Starting(deployment) });
             registry.Log(widget.Id, "Container started; waiting for readiness");
-            var endpoint = new Endpoint("http://" + (await Run(ct, "port", container, port)).Trim(), hosting);
+            var endpoint = new Endpoint(await runtime.PublishedAddress(container, hosting.ContainerPort, ct), hosting);
             await WaitReady(endpoint, ct);
-            var served = await _http.GetFromJsonAsync<WidgetManifest>(endpoint.Address + hosting.ManifestPath, WidgetContractJson.Options, ct);
+            var served = await probe.ReadManifest(endpoint.Address, hosting.ManifestPath, ct);
             if (!WidgetContractJson.SameManifest(declared, served))
                 throw new InvalidDataException("Served manifest does not match approved release.");
             ct.ThrowIfCancellationRequested();
@@ -53,8 +52,8 @@ public sealed class Containers(IConfiguration configuration, Registry registry) 
         catch
         {
             using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-            await TryRun(cleanup.Token, "rm", "--force", "--ignore", container);
-            await TryRun(cleanup.Token, "rmi", "--ignore", ownedImage);
+            await TryCleanup(() => runtime.RemoveContainer(container, cleanup.Token));
+            await TryCleanup(() => runtime.RemoveImage(ownedImage, cleanup.Token));
             registry.Log(widget.Id, "Failed installation cleanup attempted");
             throw;
         }
@@ -65,13 +64,7 @@ public sealed class Containers(IConfiguration configuration, Registry registry) 
         while (true)
         {
             token.ThrowIfCancellationRequested();
-            try
-            {
-                using var response = await _http.GetAsync(endpoint.Address + endpoint.Hosting.HealthPath, token);
-                if (response.IsSuccessStatusCode) return;
-            }
-            catch (HttpRequestException) { }
-            catch (OperationCanceledException) when (!token.IsCancellationRequested) { }
+            if (await probe.IsHealthy(endpoint.Address, endpoint.Hosting.HealthPath, token)) return;
             await Task.Delay(200, token);
         }
     }
@@ -79,9 +72,9 @@ public sealed class Containers(IConfiguration configuration, Registry registry) 
     public async Task Remove(InstalledWidget widget, CancellationToken token)
     {
         var deployment = WidgetLifecycle.DeploymentOf(widget.Lifecycle);
-        if (deployment is not null) await Run(token, "rm", "--force", "--ignore", deployment.Container);
+        if (deployment is not null) await runtime.RemoveContainer(deployment.Container, token);
         registry.Log(widget.Id, "Container cleanup complete");
-        if (deployment is not null) await Run(token, "rmi", "--ignore", deployment.Image);
+        if (deployment is not null) await runtime.RemoveImage(deployment.Image, token);
         _endpoints.TryRemove(widget.Id, out _);
         registry.Put(widget with { Lifecycle = WidgetLifecycle.CompleteRemoval(widget.Lifecycle) });
         registry.Log(widget.Id, "Widget removed; image-tag cleanup complete");
@@ -125,43 +118,12 @@ public sealed class Containers(IConfiguration configuration, Registry registry) 
         registry.Log(widget.Id, "Widget " + WidgetLifecycle.StateName(next));
     }
 
-    private async Task<bool> Healthy(Endpoint endpoint, CancellationToken token)
-    {
-        try
-        {
-            using var response = await _http.GetAsync(endpoint.Address + endpoint.Hosting.HealthPath, token);
-            return response.IsSuccessStatusCode;
-        }
-        catch (HttpRequestException) { return false; }
-        catch (OperationCanceledException) when (!token.IsCancellationRequested) { return false; }
-    }
+    private Task<bool> Healthy(Endpoint endpoint, CancellationToken token) => probe.IsHealthy(endpoint.Address, endpoint.Hosting.HealthPath, token);
 
-    private async Task TryRun(CancellationToken token, params string[] args)
+    private async Task TryCleanup(Func<Task> cleanup)
     {
-        try { await Run(token, args); }
+        try { await cleanup(); }
         catch (InvalidOperationException error) { registry.Log("runtime", error.Message); }
-    }
-
-    public async Task<string> Run(CancellationToken token, params string[] args)
-    {
-        var executable = configuration["Shell:Podman"] ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs/Podman/podman.exe");
-        var info = new ProcessStartInfo(executable) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
-        foreach (var arg in new[] { "--connection", configuration["Shell:Connection"] ?? "myshell-spike" }.Concat(args)) info.ArgumentList.Add(arg);
-        using var process = Process.Start(info) ?? throw new InvalidOperationException("Cannot start Podman.");
-        var output = process.StandardOutput.ReadToEndAsync();
-        var error = process.StandardError.ReadToEndAsync();
-        try { await process.WaitForExitAsync(token); }
-        catch (OperationCanceledException)
-        {
-            if (!process.HasExited) process.Kill(true);
-            await process.WaitForExitAsync();
-            await Task.WhenAll(output, error);
-            throw;
-        }
-        var result = await output;
-        var failure = await error;
-        if (process.ExitCode != 0) throw new InvalidOperationException("Podman " + args[0] + ": " + failure);
-        return result;
     }
 
     public void Dispose() => _http.Dispose();

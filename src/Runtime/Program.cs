@@ -1,5 +1,7 @@
 using System.Net;
 using Microsoft.Extensions.FileProviders;
+using MyShell.Runtime.Domain;
+using MyShell.Runtime.Infrastructure;
 using Yarp.ReverseProxy.Forwarder;
 
 namespace MyShell.Runtime;
@@ -14,6 +16,17 @@ public class Program
             builder.WebHost.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, port.Value,
                 endpoint => endpoint.UseHttps(DevelopmentCertificate.Existing())));
         builder.Services.AddSingleton<Registry>();
+        builder.Services.AddSingleton<IContainerRuntime>(services =>
+        {
+            var configuration = services.GetRequiredService<IConfiguration>();
+            return new PodmanContainerRuntime(new PodmanOptions(
+                configuration["Shell:Podman"] ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs/Podman/podman.exe"),
+                configuration["Shell:Connection"] ?? "myshell-spike"));
+        });
+        builder.Services.AddSingleton<IWidgetProbe, HttpWidgetProbe>();
+        builder.Services.AddSingleton<IReleaseSource>(services => new FolderReleaseSource(services.GetRequiredService<IConfiguration>()["Shell:ApprovedFolder"] ?? "artifacts/approved"));
+        builder.Services.AddSingleton<IReleaseVerifier, Sha256ReleaseVerifier>();
+        builder.Services.AddSingleton<IArtifactStaging>(services => new CacheArtifactStaging(services.GetRequiredService<IConfiguration>()["Shell:CacheFolder"] ?? "artifacts/cache"));
         builder.Services.AddSingleton<Containers>();
         builder.Services.AddHostedService<ReleaseMonitor>();
         builder.Services.AddHttpForwarder();

@@ -91,6 +91,9 @@ as the first full-gauntlet stage; implementation and gates remain incomplete.
   the pure reconciliation `Plan`.
 - 2026-12-05: alignment step 4b is developed. The pure `Reconciler.Plan` and its
   property tests are in place but not yet wired in; see [[Widget Execution]].
+- 2026-12-05: alignment step 5a is developed: ports, adapters and fake-based
+  orchestration tests. Next is 5b, the SQLite catalog, allocation and ownership,
+  delivered through the agreed RH05–RH09 scenarios.
 
 - 2026-12-05: remaining steps resequenced around the runtime reconciler and [[Prior Art]] seams (widget SDK, single contract source, central enablement) in the [refactor prompt](../prompts/prior-art-alignment-refactor.md). ~~Proposed sequence; not started.~~ Agreed and in progress (steps 1–4a developed). Behaviour-preserving only.
 

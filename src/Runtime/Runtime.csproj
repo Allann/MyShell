@@ -1,4 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><TreatWarningsAsErrors>true</TreatWarningsAsErrors></PropertyGroup>
-  <ItemGroup><PackageReference Include="Yarp.ReverseProxy" Version="2.3.0" /><ProjectReference Include="../Widget.Contracts/Widget.Contracts.csproj" /><ProjectReference Include="../Runtime.Domain/Runtime.Domain.csproj" /></ItemGroup>
+  <ItemGroup><PackageReference Include="Yarp.ReverseProxy" Version="2.3.0" /><ProjectReference Include="../Widget.Contracts/Widget.Contracts.csproj" /><ProjectReference Include="../Runtime.Domain/Runtime.Domain.csproj" /><ProjectReference Include="../Runtime.Infrastructure/Runtime.Infrastructure.csproj" /></ItemGroup>
 </Project>

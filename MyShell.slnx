@@ -14,6 +14,7 @@
     <Project Path="src/Calculator.Domain/Calculator.Domain.csproj" />
     <Project Path="src/Calculator/Calculator.csproj" />
     <Project Path="src/Runtime.Domain/Runtime.Domain.csproj" />
+    <Project Path="src/Runtime.Infrastructure/Runtime.Infrastructure.csproj" />
     <Project Path="src/Runtime/Runtime.csproj" />
     <Project Path="src/Widget.Contracts/Widget.Contracts.csproj" />
   </Folder>

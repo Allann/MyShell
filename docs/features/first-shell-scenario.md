@@ -265,7 +265,15 @@ it and update usage. Compilation/setup failures are not red steps.
   - The settle property exposed a preserved quirk: a missing archive is also
     reported as partial on the next scan (see the vault's Widget Execution note).
   - Not yet wired in; no runtime behaviour changed.
-- Remaining (alignment steps 5–8): ports, adapters and
+- Prior-art alignment step 5a, ports and adapters (2026-12-05, behaviour-preserving;
+  owner decision Q5: no `kube play` spike, direct Podman adapter):
+  - `Runtime.Domain` ports, `Runtime.Infrastructure` adapters. `Containers` and
+    `ReleaseMonitor` hold no Podman CLI, probe HTTP or file-system code.
+  - 5 fake-based orchestration tests run in about 50 ms; 3 mutants of the
+    orchestration were each killed.
+  - Results: runtime suite 25, including real Podman; calculator HTTP 12; contracts 46; domain 37;
+    integrated Chrome/HTTPS/Podman 1.
+- Remaining (alignment steps 5b–8): the
   the SQLite catalog with allocation; an executor replacing `ReleaseMonitor` and
   `Containers`; push change feed, ingress slice and thin host; Reqnroll bindings
   and aln gates. Limitation: the shell origin is fixed per container at creation.
