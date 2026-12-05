@@ -36,6 +36,9 @@ public class Program
         });
         builder.Services.AddSingleton<Containers>();
         builder.Services.AddSingleton<RuntimeAgent>();
+        builder.Services.AddSingleton(TimeProvider.System);
+        builder.Services.AddSingleton(RuntimeLoopOptions.Default);
+        builder.Services.AddSingleton<RuntimeLoop>();
         builder.Services.AddHostedService<RuntimeAgentService>();
         builder.Services.AddHttpForwarder();
         builder.Services.AddSingleton(_ => new HttpMessageInvoker(new SocketsHttpHandler { UseProxy = false, UseCookies = false, AllowAutoRedirect = false }));

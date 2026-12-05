@@ -18,6 +18,24 @@ public sealed class FolderReleaseSource(string root) : IReleaseSource
 
     public bool Exists(string folder) => Directory.Exists(folder);
 
+    /// <summary>Watches the approved folder and every release folder in it. A watcher error is also reported as a change.</summary>
+    public IDisposable Watch(Action changed)
+    {
+        Directory.CreateDirectory(_root);
+        var watcher = new FileSystemWatcher(_root)
+        {
+            IncludeSubdirectories = true,
+            NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.Size,
+        };
+        watcher.Created += (_, _) => changed();
+        watcher.Changed += (_, _) => changed();
+        watcher.Deleted += (_, _) => changed();
+        watcher.Renamed += (_, _) => changed();
+        watcher.Error += (_, _) => changed();
+        watcher.EnableRaisingEvents = true;
+        return watcher;
+    }
+
     public Task<string> ReadDeclaration(string folder, CancellationToken token)
     {
         RequireRegular(folder);

@@ -2,10 +2,12 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using MyShell.Runtime;
 using MyShell.Runtime.Domain;
 using MyShell.Runtime.Infrastructure;
 using MyShell.WidgetContracts;
+using Xunit;
 
 namespace Runtime.Acceptance.Support;
 
@@ -21,6 +23,7 @@ public sealed class RuntimeWorld : IAsyncDisposable
     private readonly string _root = Directory.CreateTempSubdirectory("myshell-acceptance-").FullName;
     private readonly Dictionary<string, WidgetManifest> _manifests = new(StringComparer.Ordinal);
     private CancellationTokenSource? _running;
+    private Task? _loopRun;
 
     public RuntimeWorld()
     {
@@ -40,6 +43,12 @@ public sealed class RuntimeWorld : IAsyncDisposable
     public Registry Registry { get; private set; } = new();
     public RuntimeAgent? Agent { get; private set; }
     public MyShell.Runtime.Containers? Endpoints { get; private set; }
+    public RuntimeLoop? Loop { get; private set; }
+    /// <summary>The loop's clock; it moves only when a scenario advances it.</summary>
+    public FakeTimeProvider Time { get; } = new();
+    /// <summary>Folder notifications from the real watcher, which a scenario can stop delivering.</summary>
+    public GatedReleaseSource Source => _source ??= new GatedReleaseSource(new FolderReleaseSource(Approved));
+    private GatedReleaseSource? _source;
 
     public static WidgetManifest ManifestFor(string id) =>
         new(1, id, "Widget " + id, "1.0.0", [new WidgetView("main", "Widget " + id, "/", [])], []);
@@ -61,6 +70,33 @@ public sealed class RuntimeWorld : IAsyncDisposable
 
     public async Task Start()
     {
+        CreateAgent();
+        await Agent!.Start(_running!.Token);
+    }
+
+    /// <summary>Starts the runtime as the host does: through its loop, with time from <see cref="Time"/>.</summary>
+    public async Task StartLoop()
+    {
+        CreateAgent();
+        Loop = new RuntimeLoop(Agent!, Source, Time, RuntimeLoopOptions.Default);
+        var token = _running!.Token;
+        _loopRun = Task.Run(() => Loop.Run(token));
+        await UntilTicks(1);
+    }
+
+    /// <summary>Waits in real time until the loop has completed this many ticks.</summary>
+    public async Task UntilTicks(int ticks)
+    {
+        for (var i = 0; i < 500 && Loop!.Ticks < ticks; i++)
+        {
+            if (_loopRun!.IsFaulted) await _loopRun;
+            await Task.Delay(10);
+        }
+        Assert.True(Loop!.Ticks >= ticks, $"The loop completed {Loop.Ticks} ticks, expected {ticks}.");
+    }
+
+    private void CreateAgent()
+    {
         if (Agent is not null) throw new InvalidOperationException("The runtime is already running.");
         Registry = new Registry();
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
@@ -68,17 +104,18 @@ public sealed class RuntimeWorld : IAsyncDisposable
             ["Shell:Origin"] = ShellOrigin, ["Shell:ResourcePrefix"] = Prefix,
         }).Build();
         Endpoints = new MyShell.Runtime.Containers(configuration, Registry, Containers, Probe);
-        Agent = new RuntimeAgent(new FolderReleaseSource(Approved), new RecordingVerifier(new Sha256ReleaseVerifier(), Effects), Cache, Catalog,
+        Agent = new RuntimeAgent(Source, new RecordingVerifier(new Sha256ReleaseVerifier(), Effects), Cache, Catalog,
             Containers, Registry, Endpoints, Allocation, NullLogger<RuntimeAgent>.Instance);
         _running = new CancellationTokenSource();
-        await Agent.Start(_running.Token);
     }
 
     public async Task Stop()
     {
         if (Agent is null) return;
         await _running!.CancelAsync();
-        await Agent.DisposeAsync();
+        if (_loopRun is not null) await _loopRun;
+        else await Agent.DisposeAsync();
+        (_loopRun, Loop) = (null, null);
         Endpoints!.Dispose();
         _running.Dispose();
         Agent = null;

@@ -57,6 +57,11 @@ public interface IReleaseSource
     Task<string> ReadDeclaration(string folder, CancellationToken token);
     /// <summary>The image archive path. Rejects a linked archive.</summary>
     string Archive(string folder);
+    /// <summary>
+    /// Calls <paramref name="changed"/> when something in the approved folder may have changed. Best effort:
+    /// notifications can be lost, so a periodic rescan remains the safety net. Dispose to stop watching.
+    /// </summary>
+    IDisposable Watch(Action changed);
 }
 
 public interface IReleaseVerifier

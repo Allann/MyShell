@@ -267,21 +267,8 @@ public sealed class RuntimeAgent(
     }
 }
 
-/// <summary>Hosts the agent: start-up reconciliation, then a safety rescan every five seconds.</summary>
-public sealed class RuntimeAgentService(RuntimeAgent agent) : BackgroundService
+/// <summary>Hosts the agent through its <see cref="RuntimeLoop"/>.</summary>
+public sealed class RuntimeAgentService(RuntimeLoop loop) : BackgroundService
 {
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        try
-        {
-            await agent.Start(stoppingToken);
-            while (!stoppingToken.IsCancellationRequested)
-            {
-                await agent.Tick(stoppingToken);
-                await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
-            }
-        }
-        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { }
-        finally { await agent.DisposeAsync(); }
-    }
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) => loop.Run(stoppingToken);
 }
