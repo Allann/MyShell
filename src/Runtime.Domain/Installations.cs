@@ -18,11 +18,11 @@ public sealed partial record InstallationId(string Value)
 /// <summary>Where a runtime places installations: shell origin (scheme, port, domain) and owned-resource prefix.</summary>
 public sealed record AllocationSettings(Uri ShellOrigin, string ResourcePrefix)
 {
-    /// <summary>The shell host's first label is replaced by the installation id, keeping scheme, domain and port.</summary>
+    /// <summary>The shell host's first label is replaced by the installation id, keeping scheme, domain and port (a default port is omitted).</summary>
     public string Origin(InstallationId id)
     {
         var domain = ShellOrigin.Host[(ShellOrigin.Host.IndexOf('.') + 1)..];
-        return new UriBuilder(ShellOrigin.Scheme, id.Value + "." + domain, ShellOrigin.IsDefaultPort ? -1 : ShellOrigin.Port).Uri.GetLeftPart(UriPartial.Authority);
+        return new UriBuilder(ShellOrigin.Scheme, id.Value + "." + domain, ShellOrigin.Port).Uri.GetLeftPart(UriPartial.Authority);
     }
     public string Container(InstallationId id) => ResourcePrefix + "-" + id.Value;
     public string OwnedImage(InstallationId id) => "localhost/" + ResourcePrefix + "-" + id.Value + ":installed";

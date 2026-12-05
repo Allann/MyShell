@@ -79,6 +79,54 @@ public class ReleaseValidationTests
     public void ArchiveMetadataMustBeComplete(string image, string sha256) =>
         Assert.Contains("invalid_archive", Codes(Release(image: image, sha256: sha256)));
 
+    private static readonly WidgetCapability Evaluate = new("evaluate", "Evaluate", "POST", "/api/evaluate");
+    private static readonly WidgetView MainView = new("main", "Calculator", "/", []);
+
+    /// <summary>Each single defect yields exactly one diagnosable problem, with its code and message.</summary>
+    public static TheoryData<string, WidgetRelease, string, string> SingleDefects => new()
+    {
+        { "no image", Release(image: " "), "invalid_archive", "Release image name or SHA-256 is invalid." },
+        { "no hash", Release() with { Sha256 = null! }, "invalid_archive", "Release image name or SHA-256 is invalid." },
+        { "no manifest", Release() with { Manifest = null! }, "missing_manifest", "Release does not declare a widget manifest." },
+        { "unsupported version", Release(contractVersion: 2), "unsupported_contract_version", "Only widget contract version 1 is supported." },
+        { "unsafe id", Release(Manifest(id: "Bad")), "invalid_identity", "Widget id, title or version is invalid." },
+        { "no hosting", Release() with { Hosting = null! }, "invalid_port", "Widget hosting is not declared." },
+        { "port 0", Release(port: 0), "invalid_port", "Container port must be between 1 and 65535." },
+        { "relative health path", Release(healthPath: "health"), "invalid_path", "Health and manifest paths must be origin-relative." },
+        { "one invalid view of two", Release(Manifest(views: [MainView, new("other", "Other", "//evil.example/", [])])),
+            "invalid_contribution", "A view or view command contribution is invalid." },
+        { "duplicate commands in one view of two", Release(Manifest(views: [MainView, new("other", "Other", "/", [new("c", "C"), new("c", "D")])])),
+            "duplicate_contribution", "Duplicate view or command contribution id." },
+        { "one invalid capability of two", Release(Manifest(capabilities: [Evaluate, new("other", "Other", "TRACE", "/api/other")])),
+            "invalid_contribution", "A capability contribution is invalid." },
+        { "a null capability", Release(Manifest(capabilities: [null!])), "invalid_contribution", "A capability contribution is invalid." },
+        { "a capability with only an unsafe id", Release(Manifest(capabilities: [Evaluate with { Id = "Bad Id" }])),
+            "invalid_contribution", "A capability contribution is invalid." },
+        { "a capability without a method", Release(Manifest(capabilities: [Evaluate with { Method = null! }])),
+            "invalid_contribution", "A capability contribution is invalid." },
+        { "invalid duplicate capabilities", Release(Manifest(capabilities: [Evaluate with { Id = "Bad Id" }, Evaluate with { Id = "Bad Id" }])),
+            "invalid_contribution", "A capability contribution is invalid." },
+        { "duplicate capabilities", Release(Manifest(capabilities: [Evaluate, Evaluate with { Title = "Again" }])),
+            "duplicate_contribution", "Duplicate capability contribution id." },
+    };
+
+    [Theory]
+    [MemberData(nameof(SingleDefects))]
+    public void EachDefectIsReportedOnceWithItsCodeAndMessage(string defect, WidgetRelease release, string code, string message)
+    {
+        Assert.NotEmpty(defect); // Names the theory row in test results.
+        Assert.Equal([new ContractProblem(code, message)], WidgetContractValidation.Validate(release));
+    }
+
+    [Fact]
+    public void AMissingReleaseHasOnlyItsOwnDiagnosableProblem() =>
+        Assert.Equal([new ContractProblem("missing_release", "Release declaration is missing or unreadable.")], WidgetContractValidation.Validate(null));
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(65535)]
+    public void TheWholePortRangeIsAccepted(int port) => Assert.Empty(Codes(Release(port: port)));
+
     [Fact]
     public void ProblemMessagesNameTheContributionArea() =>
         Assert.Contains(WidgetContractValidation.Validate(Release(Manifest(views: [null!]))),

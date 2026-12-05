@@ -52,6 +52,11 @@ public class ReconcilerTests
     }
 
     [Fact]
+    public void SeveralWithdrawalsArePlannedInOrdinalFolderOrderSoPlansAreDeterministic() =>
+        Assert.Equal([new Withdraw("B"), new Withdraw("a"), new Withdraw("c")],
+            Reconciler.Plan([], Tracks(("c", false), ("a", false), ("B", false)), []).Actions);
+
+    [Fact]
     public void AWithdrawnReleaseIsWithdrawnItsWidgetsMarkedAndItsCleanupAwaited()
     {
         var widgets = new[] { Widget("w", "a", new WidgetLifecycle.Ready(Deployed, Served)), Widget("x", "b", new WidgetLifecycle.Failed("e")) };

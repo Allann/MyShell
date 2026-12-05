@@ -1,0 +1,15 @@
+{
+  "description": "Allowed ProjectReference edges between src projects (prior-art alignment step 8, 2026-12-06). Reviewed target, from the agreed direction: domains depend only on contracts, adapters on their domain, hosts compose. No runtime project may reference a widget (Calculator, Calendars) or a spike. Projects without an entry may not reference anything; add an entry when a project is committed.",
+  "forbidCycles": true,
+  "allowedDependencies": {
+    "Widget.Contracts": [],
+    "Runtime.Domain": ["Widget.Contracts"],
+    "Runtime.Infrastructure": ["Runtime.Domain", "Widget.Contracts"],
+    "Runtime": ["Runtime.Domain", "Runtime.Infrastructure", "Widget.Contracts"],
+    "Calendars.Domain": [],
+    "Calendars.Infrastructure": ["Calendars.Domain"],
+    "Calendars": ["Calendars.Domain", "Calendars.Infrastructure", "Widget.Contracts"],
+    "Calculator.Domain": [],
+    "Calculator": ["Calculator.Domain", "Widget.Contracts"]
+  }
+}

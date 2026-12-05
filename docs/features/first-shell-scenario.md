@@ -368,8 +368,67 @@ it and update usage. Compilation/setup failures are not red steps.
     - shell browser 10;
     - calculator browser 4;
     - integrated Chrome/HTTPS/Podman 1.
+- Prior-art alignment step 8: aln gates and fresh evidence (2026-12-06).
+  - Cleaner: no duplicated region of 3 or more normalised lines in the runtime
+    projects. This used a local line-window check (`jb` no longer ships
+    `dupfinder`, and `jscpd` through `npx` was not permitted); it flagged a planted
+    copy. CRAP on combined coverage: 0 of 163 runtime methods above 30, highest 28
+    (`RuntimeOptionsValidation.Validate`); release validation at most 12.
+  - Architect: `tools/architecture/dependency-rules.json` is a reviewed allow-list,
+    not a seed. Domains depend only on contracts, adapters on their domain, and the
+    host composes; no runtime project references a widget or spike. The checker
+    reports no violations across the 6 committed projects, and flagged a planted
+    domain → infrastructure edge. `tests/Runtime.ArchitectureTests` (NetArchTest, 7
+    tests) enforces the same direction on the compiled assemblies, plus an IO-free
+    domain. Planted IO and widget references each failed it. `AllocationPropertyTests`
+    (CsCheck): ids round-trip their random bytes; distinct randomness never shares
+    an origin, container or image; an origin keeps scheme and port. Planted
+    port-dropping and upper-case mutants each failed it.
+  - Defect found and fixed, a regression from step 6. During the full run, Podman
+    briefly refused connections. Start-up reconciliation threw, and the host stopped
+    (`BackgroundServiceExceptionBehavior.StopHost`), failing 4 runtime tests with
+    `ObjectDisposedException`. `ReleaseMonitor` had survived Podman outages.
+    `RuntimeLoopTests.AFailedStartUpReconciliationIsLoggedAndRetriedWithoutStoppingTheLoop`
+    was red, then green. Start-up failures are logged and retried at the next
+    trigger, and nothing is planned until start-up succeeds. Three hand-made
+    mutants (failure treated as started, not logged, retry counted as a tick) were
+    each killed.
+  - Hardener (Stryker.NET 4.16, `TestResults/2026-12-06/step8-hardener`):
+    - `Runtime.Domain` (`Plan`, lifecycle, allocation, labels): 87.5% with 3
+      survivors and 3 uncovered, then 100%. New tests pin ordinal withdrawal
+      order, a cleanup error over an earlier failure, and ownership labels. One
+      equivalent mutant was removed by dropping a redundant default-port branch in
+      `AllocationSettings.Origin`.
+    - Release validation (`WidgetContractValidation`): 79.4% with 17 survivors and
+      11 uncovered, then 100%. A table test pins each single defect's exact code and
+      message, plus port boundaries, mixed valid/invalid lists, a null manifest,
+      null hosting and duplicate capabilities. One equivalent mutant (`Method ?? ""`)
+      was removed by rewriting the null check.
+    - Out of step 8's agreed scope, recorded as a finding: the executor
+      (`RuntimeAgent`, `RuntimeLoop`), measured against RH05–RH12 plus the fast
+      runtime tests, scores 65.8% with 55 survivors. Most are log messages; the
+      rest are behaviours that only the unbound scenarios specify: withdrawing
+      during an install, cleaning up a failed install, cleanup failure, re-publishing
+      after removal, and catalog phase writes. Those bindings will kill them.
+  - QA (`TestResults/2026-12-06/step8-qa`): unit 26, shell browser 10, calculator
+    browser 4, integrated Chrome/HTTPS/Podman 1, all passing.
+    `RuntimeHardening.qa.md` is not yet fully automated; its remaining steps depend
+    on the unbound scenarios.
+  - Results (`TestResults/2026-12-06/step8-suites` and `crap-step8`):
+    - domain 58;
+    - infrastructure 8;
+    - architecture 7;
+    - contracts 77 (the working tree includes the calendar session's uncommitted
+      `PresentationOriginTests`);
+    - calculator HTTP 12;
+    - runtime 41, including real Podman;
+    - acceptance: 23 bound RH05–RH12 scenarios pass; the full project reports 52
+      scenarios pending (no bindings yet, RH01–RH04 and RH13–RH18), plus the
+      Playwright-covered fallback.
 - Remaining (alignment steps 7–8): ~~push change feed, ingress slice and thin host;~~
-  the remaining Reqnroll bindings and aln gates. ~~Limitation: the shell origin is
+  ~~the remaining Reqnroll bindings and aln gates.~~ The aln gates are done
+  (2026-12-06). Still remaining: the Reqnroll bindings for RH01–RH04 and RH13–RH18,
+  and AC-20 (duplicate widget ids across folders). ~~Limitation: the shell origin is
   fixed per container at creation.~~ This limitation still holds.
 
 ### Baseline before hardening — 2026-12-05

@@ -34,12 +34,15 @@ public class RuntimeLoopTests
 
     private sealed class NoContainers : IContainerRuntime
     {
+        /// <summary>Listing owned containers fails this many times, as when the Podman socket refuses connections.</summary>
+        public int UnreachableListings { get; set; }
         public Task LoadImage(string archive, CancellationToken token) => Task.CompletedTask;
         public Task TagImage(string source, string target, CancellationToken token) => Task.CompletedTask;
         public Task StartContainer(ContainerSpec spec, CancellationToken token) => Task.CompletedTask;
         public Task<string> PublishedAddress(string container, int containerPort, CancellationToken token) => Task.FromResult("");
         public Task<ContainerObservation?> Inspect(string container, CancellationToken token) => Task.FromResult<ContainerObservation?>(null);
-        public Task<IReadOnlyList<ContainerObservation>> ListLabelled(string label, string value, CancellationToken token) => Task.FromResult<IReadOnlyList<ContainerObservation>>([]);
+        public Task<IReadOnlyList<ContainerObservation>> ListLabelled(string label, string value, CancellationToken token) =>
+            UnreachableListings-- > 0 ? throw new InvalidOperationException("Podman ps: Cannot connect to Podman.") : Task.FromResult<IReadOnlyList<ContainerObservation>>([]);
         public Task RemoveContainer(string container, CancellationToken token) => Task.CompletedTask;
         public Task RemoveImage(string image, CancellationToken token) => Task.CompletedTask;
     }
@@ -62,13 +65,13 @@ public class RuntimeLoopTests
         public Task<bool> Matches(string archive, string sha256, CancellationToken token) => Task.FromResult(false);
     }
 
-    private static (RuntimeLoop Loop, NotifyingSource Source, FakeTimeProvider Time, Containers Containers) Create()
+    private static (RuntimeLoop Loop, NotifyingSource Source, FakeTimeProvider Time, Containers Containers) Create() => Create(new NoContainers(), new Registry());
+
+    private static (RuntimeLoop Loop, NotifyingSource Source, FakeTimeProvider Time, Containers Containers) Create(NoContainers runtime, Registry registry)
     {
         var source = new NotifyingSource();
         var time = new FakeTimeProvider();
-        var registry = new Registry();
         var configuration = new ConfigurationBuilder().Build();
-        var runtime = new NoContainers();
         var containers = new Containers(configuration, registry, runtime, new NoProbe());
         var agent = new RuntimeAgent(source, new NoVerifier(), new NoCache(), new EmptyCatalog(), runtime, registry, containers,
             new AllocationSettings(new Uri("https://shell.dev.localhost:7443"), "test"), RuntimeLimits.Default, NullLogger<RuntimeAgent>.Instance);
@@ -135,6 +138,26 @@ public class RuntimeLoopTests
         source.Notify();
         await Task.Delay(100);
         Assert.Equal(scans, source.Scans);
+        containers.Dispose();
+    }
+
+    [Fact]
+    public async Task AFailedStartUpReconciliationIsLoggedAndRetriedWithoutStoppingTheLoop()
+    {
+        var registry = new Registry();
+        var (loop, source, time, containers) = Create(new NoContainers { UnreachableListings = 1 }, registry);
+        using var stop = new CancellationTokenSource();
+        var run = loop.Run(stop.Token);
+        await Until(() => registry.Read().Logs.Any(log => log.Message.Contains("Cannot connect to Podman", StringComparison.Ordinal)));
+        await Task.Delay(100);
+        Assert.False(run.IsCompleted, "The loop stopped when start-up reconciliation failed.");
+        // Nothing is planned before start-up reconciliation succeeds, so no installation is duplicated.
+        Assert.Equal((0, 0), (loop.Ticks, source.Scans));
+        time.Advance(RuntimeLoopOptions.Default.RescanInterval);
+        await Until(() => loop.Ticks == 1);
+        Assert.Equal(1, source.Scans);
+        await stop.CancelAsync();
+        await run;
         containers.Dispose();
     }
 }

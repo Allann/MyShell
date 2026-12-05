@@ -65,7 +65,7 @@ public static partial class WidgetContractValidation
     private static IEnumerable<ContractProblem> ValidateCapabilities(IReadOnlyList<WidgetCapability>? capabilities)
     {
         if (capabilities is null || capabilities.Any(capability => capability is null || !SafeId(capability.Id) ||
-                string.IsNullOrWhiteSpace(capability.Title) || !Methods.Contains(capability.Method ?? "") || !OriginRelative(capability.Path)))
+                string.IsNullOrWhiteSpace(capability.Title) || capability.Method is null || !Methods.Contains(capability.Method) || !OriginRelative(capability.Path)))
         {
             yield return new("invalid_contribution", "A capability contribution is invalid.");
             yield break;

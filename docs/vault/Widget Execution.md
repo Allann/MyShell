@@ -51,6 +51,12 @@ status_date: 2026-12-05
        and passes SHA-256; otherwise fail visibly, without retrying;
     5. fail an installation whose stored container name belongs to a container
        without this runtime's label, and leave that container untouched.
+  - If start-up reconciliation cannot finish, for example because Podman refuses
+    connections, the failure is logged and retried at the next trigger (a folder
+    notification or the 5 s rescan). The runtime keeps serving, and nothing is
+    planned until reconciliation succeeds, so no release is installed twice.
+    Fixed 2026-12-06 in step 8: before this, the failure stopped the runtime host,
+    a regression from `ReleaseMonitor`, which survived Podman outages.
   - Ownership is proved only by the `io.myshell.runtime` label, never by a name.
   - RH05–RH09 (16 Reqnroll scenarios) pass against real SQLite, real folders and a
     simulated container runtime. Three hand-made mutants (adopt unowned, skip cache

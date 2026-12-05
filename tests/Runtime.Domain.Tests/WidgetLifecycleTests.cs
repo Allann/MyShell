@@ -140,4 +140,12 @@ public class WidgetLifecycleTests
             JsonValueKind.String => "string", JsonValueKind.Number => "integer", JsonValueKind.Object => "object", _ => "other",
         });
     }
+
+    [Fact]
+    public void ACleanupFailureIsReportedInsteadOfTheEarlierFailure() =>
+        Assert.Equal("cleanup failed", Widget(CleanupFailed(new Failed("install failed"), "cleanup failed")).ToStatus().Error);
+
+    [Fact]
+    public void WhileRemovingWithoutACleanupFailureTheEarlierFailureIsStillReported() =>
+        Assert.Equal("install failed", Widget(BeginRemoval(new Failed("install failed"))).ToStatus().Error);
 }

@@ -198,6 +198,9 @@ timeout. Widget containers keep running after the runtime stops, by design, and 
 reused on the next start. Delete a release first if you want its container removed.
 
 Restarting the runtime with the same `--Shell:CacheFolder` reconciles automatically.
+If Podman is unreachable when the runtime starts, the runtime keeps running. The
+developer tools log shows "Start-up reconciliation failed; retrying", and it retries
+every 5 s (sooner after a folder change) until Podman answers.
 It keeps each installation's id and origin, and reuses its running container. A
 stopped container stays stopped and unavailable until you start it. A missing
 container is recreated from the verified cache. A release folder deleted while the

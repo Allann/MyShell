@@ -27,24 +27,25 @@ public sealed class RuntimeLoop(RuntimeAgent agent, IReleaseSource source, TimeP
         using var notified = new SemaphoreSlim(0, 1);
         try
         {
-            await agent.Start(token);
             using var watching = source.Watch(() => Signal(notified));
+            // Nothing is planned until start-up reconciliation succeeds; a failed attempt is retried at the next trigger.
+            while (!await agent.TryStart(token)) await NextTrigger(notified, afterTick: false, token);
             while (true)
             {
                 await agent.Tick(token);
-                await NextTrigger(notified, token);
+                await NextTrigger(notified, afterTick: true, token);
             }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         finally { await agent.DisposeAsync(); }
     }
 
-    private async Task NextTrigger(SemaphoreSlim notified, CancellationToken token)
+    private async Task NextTrigger(SemaphoreSlim notified, bool afterTick, CancellationToken token)
     {
         using var waiting = CancellationTokenSource.CreateLinkedTokenSource(token);
         var rescan = Task.Delay(options.RescanInterval, time, waiting.Token);
         var notification = notified.WaitAsync(waiting.Token);
-        Interlocked.Increment(ref _ticks);
+        if (afterTick) Interlocked.Increment(ref _ticks);
         var first = await Task.WhenAny(rescan, notification);
         await waiting.CancelAsync();
         await Task.WhenAll(Quietly(rescan), Quietly(notification));

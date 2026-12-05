@@ -64,6 +64,28 @@ public sealed class RuntimeAgent(
         }
     }
 
+    /// <summary>
+    /// Start-up reconciliation that survives an unavailable dependency (Podman refusing connections, an unreadable
+    /// catalog or folder): the failure is logged and false is returned so the caller retries at its next trigger.
+    /// Retrying is safe because every start-up step is idempotent.
+    /// </summary>
+    public async Task<bool> TryStart(CancellationToken token)
+    {
+        try
+        {
+            await Start(token);
+            return true;
+        }
+        catch (Exception error) when (error is InvalidOperationException or IOException or UnauthorizedAccessException
+            or System.Data.Common.DbException or HttpRequestException or TimeoutException
+            || (error is OperationCanceledException && !token.IsCancellationRequested))
+        {
+            logger.LogWarning(error, "Start-up reconciliation failed; retrying at the next trigger");
+            registry.Log("runtime", "Start-up reconciliation failed; retrying: " + error.Message);
+            return false;
+        }
+    }
+
     /// <summary>One safety rescan: applies the reconciliation plan for the approved folder and probes installed widgets.</summary>
     public async Task Tick(CancellationToken token)
     {

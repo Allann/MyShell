@@ -1,6 +1,6 @@
 ---
-status: discussed
-status_date: 2026-12-05
+status: in-progress
+status_date: 2026-12-06
 ---
 # First Shell Hardening
 
@@ -113,9 +113,20 @@ as the first full-gauntlet stage; implementation and gates remain incomplete.
   - The ingress slice is `ShellIngress`: widget proxy, API guards, host check, CSP.
   - `Program` is three calls: `AddRuntime`, `UseShellIngress`, `MapRuntimeApi`.
   - F5 preparation passes the connection explicitly.
-  - Next is step 8: aln gates and fresh evidence.
+  - ~~Next is step 8: aln gates and fresh evidence.~~
+- 2026-12-06: step 8 is complete; all alignment steps are developed.
+  - The aln gates pass:
+    - CRAP ≤ 30;
+    - no duplication;
+    - a reviewed dependency allow-list plus NetArchTest;
+    - Stryker at 100% for `Plan`, the lifecycle, allocation and release validation;
+    - fresh end-to-end evidence.
+  - The full run exposed a regression from step 6: a brief Podman outage at start
+    stopped the runtime. It is fixed: start-up is retried (see [[Widget Execution]]).
+  - Open: bindings for RH01–RH04 and RH13–RH18, which will also cover the
+    executor's surviving mutants, and AC-20.
 
-- 2026-12-05: remaining steps resequenced around the runtime reconciler and [[Prior Art]] seams (widget SDK, single contract source, central enablement) in the [refactor prompt](../prompts/prior-art-alignment-refactor.md). ~~Proposed sequence; not started.~~ Agreed and in progress (steps 1–7 developed). Behaviour-preserving only.
+- 2026-12-05: remaining steps resequenced around the runtime reconciler and [[Prior Art]] seams (widget SDK, single contract source, central enablement) in the [refactor prompt](../prompts/prior-art-alignment-refactor.md). ~~Proposed sequence; not started.~~ ~~Agreed and in progress (steps 1–7 developed).~~ All steps 1–8 developed 2026-12-06; remaining scenario bindings are listed above. Behaviour-preserving only.
 
 [Hardening prompt](../prompts/first-shell-hardening.md) ·
 [Feature agreement](../features/first-shell-scenario.md) ·
