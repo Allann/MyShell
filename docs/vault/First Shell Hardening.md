@@ -77,6 +77,9 @@ as the first full-gauntlet stage; implementation and gates remain incomplete.
 - 2026-12-05: refactor safety net in place. Local git baseline `b5ff883`, with all
   suites green from step 1 (evidence `TestResults/2026-12-05/hardening-step1-*`).
   Prior-art alignment now proceeds on branch `refactor/prior-art-alignment`.
+- 2026-12-05: alignment step 1, [[Widget SDK]] extraction, is developed. The bridge
+  protocol now has one definition, used by both the shell and the calculator, and
+  every suite stays green (evidence `TestResults/2026-12-05/refactor-step1-sdk*`).
 
 - 2026-12-05: remaining steps resequenced around the runtime reconciler and [[Prior Art]] seams (widget SDK, single contract source, central enablement) in the [refactor prompt](../prompts/prior-art-alignment-refactor.md). Proposed sequence; not started. Behaviour-preserving only.
 

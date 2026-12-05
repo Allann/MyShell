@@ -10,3 +10,4 @@ artifacts/
 .vs/
 .idea/
 docs/vault/.obsidian/workspace.json
+src/Calculator/wwwroot/sdk/

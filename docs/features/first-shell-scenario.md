@@ -196,6 +196,21 @@ it and update usage. Compilation/setup failures are not red steps.
   - Fixture regression found and fixed: the added `dotnet publish` held redirected
     output via reused MSBuild nodes (15 min). Build servers and node reuse are now
     disabled; the Podman scenarios take 1m29s again.
+- Prior-art alignment step 1, widget SDK extraction (2026-12-05, behaviour-preserving):
+  - `src/WidgetSdk` owns the bridge protocol and the presentation receiver. The
+    shell imports it as a package, and the calculator bundles it into `wwwroot/sdk/`
+    at build. The duplicated `presentation-commands.js` is deleted, and the receiver
+    tests moved unchanged to `tests/WidgetSdk.Unit`.
+  - Mutation check: a receiver that always rejects fails the SDK unit test and the
+    real-browser Clear test.
+  - Results after the change:
+    - unit 17;
+    - calculator browser 4;
+    - shell browser 10 (1 skipped);
+    - runtime 20, including 4 real-Podman;
+    - calculator HTTP 12;
+    - contracts 23;
+    - integrated Chrome/HTTPS/Podman 1.
 - Remaining: domain/lifecycle types, decomposition and container seam, SQLite store
   and reconciliation, allocation, push notifications, thin host, Reqnroll bindings
   and aln gates. Limitation: the shell origin is fixed per container at creation.

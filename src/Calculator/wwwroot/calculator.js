@@ -1,7 +1,7 @@
 // DOM adapter: binds keypad and display to the view model, and connects the
 // shell command bridge. Replacing this file must not change view logic or domain behaviour.
 import { CalculatorViewModel, httpEvaluationService } from './calculator-view-model.js';
-import { PresentationCommandReceiver } from './presentation-commands.js';
+import { PresentationCommandReceiver } from './sdk/index.js';
 
 const display = document.querySelector('output');
 const error = document.querySelector('[role="alert"]');

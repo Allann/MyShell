@@ -124,7 +124,9 @@ or disk persistence.
 Verified 2026-12-05 (standalone): keypad state lives in each open calculator
 page, so two views are independent. The page calls the stateless
 `POST /api/evaluate`. **Clear calculator** reaches the open view through the
-shell→frame bridge and is acknowledged; undeclared commands are rejected. The
+shell→frame bridge and is acknowledged; undeclared commands are rejected. Both sides
+use the [[Widget SDK]]. Building the calculator builds the SDK and bundles it into
+`wwwroot/sdk/`, so Node.js and npm are needed to build the calculator. The
 runtime starts each widget container with the shell origin it may accept commands
 from. Backend capabilities, such as `evaluate`, can be invoked through the
 authenticated runtime at `POST /api/widgets/{id}/capabilities/{capability}`. They

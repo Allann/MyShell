@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PresentationCommandReceiver } from '../../src/Calculator/wwwroot/presentation-commands.js';
+import { PresentationCommandReceiver } from '../../src/WidgetSdk/src/index.ts';
 
 const shellOrigin = 'https://shell.dev.localhost:7443';
 

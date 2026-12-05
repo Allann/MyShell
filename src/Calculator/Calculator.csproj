@@ -4,6 +4,23 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <WidgetSdkRoot>$(MSBuildThisFileDirectory)../WidgetSdk/</WidgetSdkRoot>
   </PropertyGroup>
   <ItemGroup><ProjectReference Include="../Calculator.Domain/Calculator.Domain.csproj" /><ProjectReference Include="../Widget.Contracts/Widget.Contracts.csproj" /></ItemGroup>
+
+  <!-- The widget SDK ships inside this widget's assets (wwwroot/sdk), so the release image and its hash cover it. -->
+  <ItemGroup>
+    <WidgetSdkSource Include="$(WidgetSdkRoot)src/**/*.ts;$(WidgetSdkRoot)package.json;$(WidgetSdkRoot)tsconfig.json" />
+    <Content Remove="wwwroot/sdk/**" />
+  </ItemGroup>
+  <Target Name="BuildWidgetSdk" BeforeTargets="BeforeBuild" Inputs="@(WidgetSdkSource)" Outputs="$(WidgetSdkRoot)dist/index.js">
+    <Exec Condition="!Exists('$(WidgetSdkRoot)node_modules')" Command="npm ci --no-audit --no-fund" WorkingDirectory="$(WidgetSdkRoot)" />
+    <Exec Command="npm run build" WorkingDirectory="$(WidgetSdkRoot)" />
+  </Target>
+  <Target Name="BundleWidgetSdk" AfterTargets="BuildWidgetSdk" BeforeTargets="BeforeBuild">
+    <ItemGroup><WidgetSdkOutput Include="$(WidgetSdkRoot)dist/*.js" /></ItemGroup>
+    <Error Condition="'@(WidgetSdkOutput)' == ''" Text="Widget SDK build produced no output in $(WidgetSdkRoot)dist." />
+    <Copy SourceFiles="@(WidgetSdkOutput)" DestinationFolder="wwwroot/sdk" SkipUnchangedFiles="true" />
+    <ItemGroup><Content Include="wwwroot/sdk/*.js" CopyToPublishDirectory="PreserveNewest" /></ItemGroup>
+  </Target>
 </Project>

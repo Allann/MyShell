@@ -1,3 +1,5 @@
+import { commandMessage, isCommandAcknowledgement } from '@myshell/widget-sdk';
+
 export type BridgeEvent = { origin: string; source: unknown; data: unknown };
 export type BridgeHost = { subscribe: (listener: (event: BridgeEvent) => void) => () => void };
 export type PresentationTarget = { postMessage: (message: unknown, origin: string) => void };
@@ -7,22 +9,7 @@ export type CommandOutcome =
   | { status: 'rejected'; code: 'view_unavailable' | 'undeclared_command' | 'command_rejected' }
   | { status: 'unknown'; code: 'acknowledgement_timeout' | 'view_closed' | 'transport_failure' };
 
-export const bridgeProtocolVersion = 1;
-
-export type CommandMessage = { type: 'command'; protocolVersion: number; commandId: string; requestId: string };
-export type CommandAcknowledgement = {
-  type: 'command-ack'; protocolVersion: number; commandId: string; requestId: string; status: 'completed' | 'rejected';
-};
-
 type Pending = { commandId: string; binding: PresentationBinding; settle: (outcome: CommandOutcome) => void };
-
-function isAcknowledgement(data: unknown): data is CommandAcknowledgement {
-  if (typeof data !== 'object' || data === null) return false;
-  const value = data as Record<string, unknown>;
-  return value.type === 'command-ack' && value.protocolVersion === bridgeProtocolVersion &&
-    typeof value.commandId === 'string' && typeof value.requestId === 'string' &&
-    (value.status === 'completed' || value.status === 'rejected');
-}
 
 /**
  * Shell side of the narrow shell→presentation command bridge.
@@ -60,8 +47,7 @@ export class PresentationBridge {
         resolve(outcome);
       };
       this.pending.set(requestId, { commandId, binding, settle });
-      const message: CommandMessage = { type: 'command', protocolVersion: bridgeProtocolVersion, commandId, requestId };
-      try { binding.target.postMessage(message, binding.origin); }
+      try { binding.target.postMessage(commandMessage(commandId, requestId), binding.origin); }
       catch { settle({ status: 'unknown', code: 'transport_failure' }); }
     });
   }
@@ -73,7 +59,7 @@ export class PresentationBridge {
   }
 
   private receive(event: BridgeEvent): void {
-    if (!isAcknowledgement(event.data)) return;
+    if (!isCommandAcknowledgement(event.data)) return;
     const pending = this.pending.get(event.data.requestId);
     if (!pending || event.source !== pending.binding.target || event.origin !== pending.binding.origin ||
       event.data.commandId !== pending.commandId) return;
