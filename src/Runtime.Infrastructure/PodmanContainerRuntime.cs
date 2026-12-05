@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.Json.Nodes;
 using MyShell.Runtime.Domain;
 
 namespace MyShell.Runtime.Infrastructure;
@@ -13,7 +14,30 @@ public sealed class PodmanContainerRuntime(PodmanOptions options) : IContainerRu
 
     public Task StartContainer(ContainerSpec spec, CancellationToken token) =>
         Run(token, ["run", "--detach", "--name", spec.Name, "--publish", "127.0.0.1::" + spec.ContainerPort,
-            .. spec.Environment.SelectMany(variable => new[] { "--env", variable.Key + "=" + variable.Value }), spec.Image]);
+            .. spec.Environment.SelectMany(variable => new[] { "--env", variable.Key + "=" + variable.Value }),
+            .. spec.Labels.SelectMany(label => new[] { "--label", label.Key + "=" + label.Value }), spec.Image]);
+
+    public async Task<ContainerObservation?> Inspect(string container, CancellationToken token)
+    {
+        // "container exists" exits 1 for a missing container and with another code for a real failure.
+        var exists = await Execute(token, "container", "exists", container);
+        if (exists.Code == 1) return null;
+        if (exists.Code != 0) throw new InvalidOperationException("Podman container exists: " + exists.Error);
+        var inspected = JsonNode.Parse(await Run(token, "container", "inspect", container))!.AsArray().Single()!;
+        return new(container, inspected["State"]?["Running"]?.GetValue<bool>() ?? false, Labels(inspected["Config"]?["Labels"]));
+    }
+
+    public async Task<IReadOnlyList<ContainerObservation>> ListLabelled(string label, string value, CancellationToken token)
+    {
+        var listed = JsonNode.Parse(await Run(token, "ps", "--all", "--filter", "label=" + label + "=" + value, "--format", "json")) as JsonArray ?? [];
+        return [.. listed.Select(container => new ContainerObservation(
+            container!["Names"]!.AsArray().First()!.GetValue<string>(),
+            string.Equals(container["State"]?.GetValue<string>(), "running", StringComparison.OrdinalIgnoreCase),
+            Labels(container["Labels"])))];
+    }
+
+    private static IReadOnlyDictionary<string, string> Labels(JsonNode? labels) =>
+        labels is JsonObject values ? values.ToDictionary(entry => entry.Key, entry => entry.Value?.GetValue<string>() ?? "") : new Dictionary<string, string>();
 
     public async Task<string> PublishedAddress(string container, int containerPort, CancellationToken token) =>
         "http://" + (await Run(token, "port", container, containerPort + "/tcp")).Trim();
@@ -22,6 +46,13 @@ public sealed class PodmanContainerRuntime(PodmanOptions options) : IContainerRu
     public Task RemoveImage(string image, CancellationToken token) => Run(token, "rmi", "--ignore", image);
 
     private async Task<string> Run(CancellationToken token, params string[] args)
+    {
+        var result = await Execute(token, args);
+        if (result.Code != 0) throw new InvalidOperationException("Podman " + args[0] + ": " + result.Error);
+        return result.Output;
+    }
+
+    private async Task<(int Code, string Output, string Error)> Execute(CancellationToken token, params string[] args)
     {
         var info = new ProcessStartInfo(options.Executable) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
         foreach (var arg in new[] { "--connection", options.Connection }.Concat(args)) info.ArgumentList.Add(arg);
@@ -36,9 +67,6 @@ public sealed class PodmanContainerRuntime(PodmanOptions options) : IContainerRu
             await Task.WhenAll(output, error);
             throw;
         }
-        var result = await output;
-        var failure = await error;
-        if (process.ExitCode != 0) throw new InvalidOperationException("Podman " + args[0] + ": " + failure);
-        return result;
+        return (process.ExitCode, await output, await error);
     }
 }

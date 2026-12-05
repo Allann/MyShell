@@ -34,7 +34,7 @@ public sealed class Containers(IConfiguration configuration, Registry registry, 
             await runtime.TagImage(release.Image, ownedImage, ct);
             // The widget accepts presentation commands only from this shell origin.
             await runtime.StartContainer(new ContainerSpec(container, ownedImage, hosting.ContainerPort,
-                new Dictionary<string, string> { ["MYSHELL_SHELL_ORIGIN"] = ShellOrigin }), ct);
+                new Dictionary<string, string> { ["MYSHELL_SHELL_ORIGIN"] = ShellOrigin }, new Dictionary<string, string>()), ct);
             registry.Put(widget = widget with { Lifecycle = new WidgetLifecycle.Starting(deployment) });
             registry.Log(widget.Id, "Container started; waiting for readiness");
             var endpoint = new Endpoint(await runtime.PublishedAddress(container, hosting.ContainerPort, ct), hosting);

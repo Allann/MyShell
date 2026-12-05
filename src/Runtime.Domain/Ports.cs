@@ -7,7 +7,23 @@ namespace MyShell.Runtime.Domain;
 // or corrupt release content with InvalidDataException.
 
 /// <summary>A container to start from an owned image, publishing its internal port on a loopback host port the runtime chooses.</summary>
-public sealed record ContainerSpec(string Name, string Image, int ContainerPort, IReadOnlyDictionary<string, string> Environment);
+public sealed record ContainerSpec(string Name, string Image, int ContainerPort, IReadOnlyDictionary<string, string> Environment, IReadOnlyDictionary<string, string> Labels);
+
+/// <summary>A container as the container runtime reports it.</summary>
+public sealed record ContainerObservation(string Name, bool Running, IReadOnlyDictionary<string, string> Labels);
+
+/// <summary>Labels marking resources this runtime owns. A matching name alone never proves ownership.</summary>
+public static class OwnershipLabels
+{
+    public const string Runtime = "io.myshell.runtime";
+    public const string Installation = "io.myshell.installation";
+
+    public static IReadOnlyDictionary<string, string> For(RuntimeIdentity runtime, InstallationId installation) =>
+        new Dictionary<string, string> { [Runtime] = runtime.Value, [Installation] = installation.Value };
+
+    public static bool OwnedBy(ContainerObservation container, RuntimeIdentity runtime) =>
+        container.Labels.TryGetValue(Runtime, out var owner) && owner == runtime.Value;
+}
 
 public interface IContainerRuntime
 {
@@ -16,6 +32,10 @@ public interface IContainerRuntime
     Task StartContainer(ContainerSpec spec, CancellationToken token);
     /// <summary>The loopback HTTP address published for the container's internal port, for example http://127.0.0.1:41234.</summary>
     Task<string> PublishedAddress(string container, int containerPort, CancellationToken token);
+    /// <summary>The named container, or null if it does not exist.</summary>
+    Task<ContainerObservation?> Inspect(string container, CancellationToken token);
+    /// <summary>Every container, running or stopped, carrying the label with exactly this value.</summary>
+    Task<IReadOnlyList<ContainerObservation>> ListLabelled(string label, string value, CancellationToken token);
     /// <summary>Removes the container if present.</summary>
     Task RemoveContainer(string container, CancellationToken token);
     /// <summary>Removes the image tag if present.</summary>

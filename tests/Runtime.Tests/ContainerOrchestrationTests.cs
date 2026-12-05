@@ -17,6 +17,8 @@ public class ContainerOrchestrationTests
         public Task TagImage(string source, string target, CancellationToken token) { Calls.Add($"tag {source} {target}"); return Task.CompletedTask; }
         public Task StartContainer(ContainerSpec spec, CancellationToken token) { Calls.Add("start " + spec.Name); Started = spec; return Task.CompletedTask; }
         public Task<string> PublishedAddress(string container, int containerPort, CancellationToken token) { Calls.Add($"port {container} {containerPort}"); return Task.FromResult("http://127.0.0.1:41000"); }
+        public Task<ContainerObservation?> Inspect(string container, CancellationToken token) => Task.FromResult<ContainerObservation?>(null);
+        public Task<IReadOnlyList<ContainerObservation>> ListLabelled(string label, string value, CancellationToken token) => Task.FromResult<IReadOnlyList<ContainerObservation>>([]);
         public Task RemoveContainer(string container, CancellationToken token) { Calls.Add("rm " + container); return Task.CompletedTask; }
         public Task RemoveImage(string image, CancellationToken token) { Calls.Add("rmi " + image); return Task.CompletedTask; }
     }
@@ -50,7 +52,7 @@ public class ContainerOrchestrationTests
         var (containers, registry, runtime, _) = Create(Manifest);
         await containers.Activate(Verified, Release, "C:/cache/image.tar", CancellationToken.None);
         Assert.Equal(["load C:/cache/image.tar", "tag localhost/calc:1.0.0 localhost/test-calc:installed", "start test-calc", "port test-calc 9090"], runtime.Calls);
-        Assert.Equal(new ContainerSpec("test-calc", "localhost/test-calc:installed", 9090, runtime.Started!.Environment), runtime.Started);
+        Assert.Equal(new ContainerSpec("test-calc", "localhost/test-calc:installed", 9090, runtime.Started!.Environment, runtime.Started.Labels), runtime.Started);
         Assert.Equal("https://shell.dev.localhost:7443", runtime.Started.Environment["MYSHELL_SHELL_ORIGIN"]);
         var status = registry.Read().Widgets.Single().ToStatus();
         Assert.Equal(("ready", "https://calc.dev.localhost:7443", "test-calc"), (status.State, status.Origin, status.Container));
