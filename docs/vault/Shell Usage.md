@@ -185,6 +185,11 @@ remote shells, widget sharing/events, Electron, logon startup and Aspire develop
 hosting are outside this slice. ~~After an interrupted runtime, inspect its owned
 containers in Podman and remove/republish the release for recovery.~~
 
+Stopping the runtime ends open live-change streams at once, so a connected shell no
+longer delays shutdown. Before 2026-12-05 it held shutdown for the 30 s host
+timeout. Widget containers keep running after the runtime stops, by design, and are
+reused on the next start. Delete a release first if you want its container removed.
+
 Restarting the runtime with the same `--Shell:CacheFolder` reconciles automatically.
 It keeps each installation's id and origin, and reuses its running container. A
 stopped container stays stopped and unavailable until you start it. A missing

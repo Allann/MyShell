@@ -303,6 +303,11 @@ it and update usage. Compilation/setup failures are not red steps.
   - Not covered: ~~restart against real Podman~~ (covered since by `RestartTests`:
     reuse, recreate from cache and offline uninstall on real Podman; 2 agent mutants
     killed); duplicate widget ids across folders (AC-20). The other acceptance features are still unbound.
+- Shutdown defect, found during F5 use (2026-12-05). A connected shell's
+  `/api/changes` stream ended only on client disconnect, so stopping the runtime
+  waited the 30 s host shutdown timeout. This predates the change feed.
+  `ShutdownTests` with real Kestrel was red at 30.0 s. The stream now also ends on
+  `ApplicationStopping`, and shutdown takes 0.2 s.
 - Remaining (alignment steps 7–8): push change feed, ingress slice and thin host;
   the remaining Reqnroll bindings and aln gates. ~~Limitation: the shell origin is
   fixed per container at creation.~~ This limitation still holds.
