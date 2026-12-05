@@ -11,6 +11,7 @@ status_date: 2026-12-05
 - Agree acceptance criteria and public test boundaries.
 - Write and run a failing test before implementing each behavior.
 - Follow [[Backend Engineering Standards]] for all C# backends.
+- Agreed 2026-12-05: the workspace is a local git repository (no remote). Commit a baseline, then after each green refactor step; build output, `artifacts/` and `TestResults/` are not versioned.
 - Maintain usage guides here as features develop.
 - Keep vault notes brief, linked, and dated with their current status.
 - Update the vault whenever decisions, corrections, conflicts, or status changes arise.

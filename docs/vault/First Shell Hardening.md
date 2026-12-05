@@ -74,6 +74,9 @@ as the first full-gauntlet stage; implementation and gates remain incomplete.
   to end: page-held calculator state, shell→frame bridge, versioned release format,
   and backend capability invocation through the runtime. Evidence and remaining
   steps: [feature verification](../features/first-shell-scenario.md#verification).
+- 2026-12-05: refactor safety net in place. Local git baseline `b5ff883`, with all
+  suites green from step 1 (evidence `TestResults/2026-12-05/hardening-step1-*`).
+  Prior-art alignment now proceeds on branch `refactor/prior-art-alignment`.
 
 - 2026-12-05: remaining steps resequenced around the runtime reconciler and [[Prior Art]] seams (widget SDK, single contract source, central enablement) in the [refactor prompt](../prompts/prior-art-alignment-refactor.md). Proposed sequence; not started. Behaviour-preserving only.
 
