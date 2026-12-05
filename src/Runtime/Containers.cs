@@ -137,7 +137,8 @@ public sealed class Containers(IConfiguration configuration, Registry registry, 
         if (widget.Lifecycle is not (WidgetLifecycle.Ready or WidgetLifecycle.Unavailable) || !_endpoints.TryGetValue(widget.Id, out var endpoint)) return;
         var next = WidgetLifecycle.Refresh(widget.Lifecycle, await Healthy(widget.Id, endpoint, token));
         if (ReferenceEquals(next, widget.Lifecycle)) return;
-        registry.Put(widget with { Lifecycle = next });
+        // Health is probed concurrently with removal: never overwrite a widget that changed meanwhile.
+        if (!registry.TryReplace(widget, widget with { Lifecycle = next })) return;
         registry.Log(widget.Id, "Widget " + WidgetLifecycle.StateName(next));
     }
 

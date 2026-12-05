@@ -19,9 +19,6 @@ public sealed class ReconciliationSteps(RuntimeWorld world)
     private readonly Dictionary<string, (string Installation, string Origin, int HostPort)> _allocations = [];
     private string _foreignOwnRuntime = "", _foreignOtherRuntime = "", _foreignUnlabelled = "";
 
-    [AfterScenario]
-    public async Task Cleanup() => await world.DisposeAsync();
-
     private async Task InstallReadyWidget()
     {
         await world.Publish(Widget);
