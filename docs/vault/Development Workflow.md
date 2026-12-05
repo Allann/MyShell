@@ -31,7 +31,7 @@ Agreed 2026-12-05; test boundaries, not executed results:
 
 ~~Requested 2026-12-05; optional extension under discovery, not agreed scope.~~ Agreed 2026-12-05: postpone Aspire orchestration and direct-process development until after the initial container-based shell scenario.
 
-- Run the runtime, shell and calculator through Aspire, with OpenTelemetry visibility.
+- Run the runtime, shell and calculator through Aspire, with OpenTelemetry visibility. Runtime instrumentation itself is ~~being discussed~~ agreed separately in [[Runtime Telemetry]] (2026-12-05; implementation deferred). It does not require Aspire orchestration.
 - During debugging, build/run the calculator backend directly, skipping image creation and deployment; expose it to the shell once ready.
 - Owner suggested discovering calculator source from its source folder and treating an API stop in Aspire as a widget stop.
 - Supports [[Project Goal]] by shortening the development loop and exposing lifecycle behavior. Discovery/registration, explicit mode selection versus debugger detection, startup ordering and stop/restart semantics remain open for later discovery.
