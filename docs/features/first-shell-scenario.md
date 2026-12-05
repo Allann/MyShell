@@ -300,8 +300,9 @@ it and update usage. Compilation/setup failures are not red steps.
     - shell browser 10;
     - calculator browser 4;
     - integrated Chrome/HTTPS/Podman 1, now on an opaque origin.
-  - Not covered: restart against real Podman; duplicate widget ids across folders
-    (AC-20). The other acceptance features are still unbound.
+  - Not covered: ~~restart against real Podman~~ (covered since by `RestartTests`:
+    reuse, recreate from cache and offline uninstall on real Podman; 2 agent mutants
+    killed); duplicate widget ids across folders (AC-20). The other acceptance features are still unbound.
 - Remaining (alignment steps 7–8): push change feed, ingress slice and thin host;
   the remaining Reqnroll bindings and aln gates. ~~Limitation: the shell origin is
   fixed per container at creation.~~ This limitation still holds.

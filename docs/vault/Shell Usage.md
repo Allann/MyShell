@@ -191,8 +191,11 @@ stopped container stays stopped and unavailable until you start it. A missing
 container is recreated from the verified cache. A release folder deleted while the
 runtime was stopped is uninstalled. Containers without this runtime's ownership
 label are never touched, so no unrelated resources are pruned. This is verified by
-acceptance scenarios with a simulated container runtime; restart against real Podman
-is not yet covered by an automated test. Full Windows/browser support beyond this machine's
+acceptance scenarios with a simulated container runtime. ~~Restart against real Podman
+is not yet covered by an automated test.~~ `RestartTests` also verifies, against real
+Podman, that the running container is reused (same container id and start time), that
+a removed container is recreated at the same origin, and that a release folder
+deleted while stopped is uninstalled. Full Windows/browser support beyond this machine's
 verified Chrome/Podman setup is not claimed.
 
 ```powershell
