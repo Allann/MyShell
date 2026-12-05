@@ -33,7 +33,7 @@ test('real HTTPS shell installs calculates and uninstalls a container widget', a
     runtime = spawn('dotnet', [join(root, 'src/Runtime/bin/Debug/net10.0/Runtime.dll'),
       '--Shell:Origin', origin, '--Shell:Port', String(port), '--Shell:Token', token,
       '--Shell:ApprovedFolder', approved, '--Shell:CacheFolder', join(directory, 'cache'),
-      '--Shell:StaticFiles', join(root, 'src/Shell/dist'), '--Shell:ResourcePrefix', id], { cwd: root, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+      '--Shell:StaticFiles', join(root, 'src/Shell/dist'), '--Shell:ResourcePrefix', id, '--Shell:Connection', 'myshell-spike'], { cwd: root, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
     runtime.stdout?.on('data', chunk => { output += chunk; });
     runtime.stderr?.on('data', chunk => { output += chunk; });
     let loaded = false;

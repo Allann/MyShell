@@ -11,6 +11,7 @@ public class RuntimeHttpTests
     internal static WebApplicationFactory<MyShell.Runtime.Program> App(string? folder = null) =>
         new WebApplicationFactory<MyShell.Runtime.Program>().WithWebHostBuilder(builder => builder
             .UseSetting("Shell:Token", "test-secret")
+            .UseSetting("Shell:Connection", PodmanFixture.Connection)
             .UseSetting("Shell:Origin", "http://localhost")
             .UseSetting("Shell:ApprovedFolder", folder ?? Path.Combine(Path.GetTempPath(), "myshell-" + Guid.NewGuid().ToString("N"))));
 

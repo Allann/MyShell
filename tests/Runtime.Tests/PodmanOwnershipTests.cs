@@ -12,7 +12,7 @@ public class PodmanOwnershipTests
     {
         var run = "myshell-owner-" + Guid.NewGuid().ToString("N")[..12];
         var image = "localhost/" + run + ":test";
-        var runtime = new PodmanContainerRuntime(new PodmanOptions(PodmanFixture.Executable, "myshell-spike"));
+        var runtime = new PodmanContainerRuntime(new PodmanOptions(PodmanFixture.Executable, PodmanFixture.Connection));
         var owner = new RuntimeIdentity("r" + Guid.NewGuid().ToString("N")[..16]);
         var installation = new InstallationId("i" + Guid.NewGuid().ToString("N")[..16]);
         var owned = run + "-owned";

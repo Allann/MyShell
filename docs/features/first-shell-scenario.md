@@ -339,7 +339,36 @@ it and update usage. Compilation/setup failures are not red steps.
     - shell browser 10;
     - calculator browser 4;
     - integrated Chrome/HTTPS/Podman 1.
-- Remaining (alignment steps 7–8): ~~push change feed,~~ ingress slice and thin host;
+- Prior-art alignment step 7, part 2: ingress slice, thin host and required
+  connection (2026-12-05).
+  - `RuntimeOptions` with `RuntimeOptionsValidation`, checked at start-up.
+    `RuntimeOptionsTests` covers 7 invalid configurations, which were red (the
+    runtime started anyway) and are now refused, naming the setting. A valid
+    configuration starts.
+  - A smoke test of the executable configured through environment variables:
+    without `Shell__Connection` it exits with the validation message; with it,
+    the snapshot returns 200.
+  - `ShellIngress` middleware and the `RuntimeHost` extensions; `Program` is 3 calls.
+    The ingress is covered by the existing guard, routing and frame tests.
+  - Deliberate difference: the frame CSP derives the widget domain from the shell
+    origin instead of hard-coding `dev.localhost`. It is identical for the dev
+    origin and now matches origin allocation.
+  - The `RestartTests` race is fixed. The test stopped the runtime before the
+    offline uninstall had removed the image tag. The runtime finishes an interrupted
+    uninstall on its next start, because Podman removal uses `--ignore` and the
+    catalog entry is deleted last.
+  - Results (`TestResults/2026-12-05/refactor-step7b`):
+    - domain 47;
+    - infrastructure 8;
+    - contracts 46;
+    - calculator HTTP 12;
+    - runtime 40, including real Podman;
+    - acceptance 23 of 24 (the 1 is the unbound fallback scenario);
+    - unit 26;
+    - shell browser 10;
+    - calculator browser 4;
+    - integrated Chrome/HTTPS/Podman 1.
+- Remaining (alignment steps 7–8): ~~push change feed, ingress slice and thin host;~~
   the remaining Reqnroll bindings and aln gates. ~~Limitation: the shell origin is
   fixed per container at creation.~~ This limitation still holds.
 

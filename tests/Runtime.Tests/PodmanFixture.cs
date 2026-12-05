@@ -7,11 +7,13 @@ namespace Runtime.Tests;
 
 internal static class PodmanFixture
 {
+    /// <summary>The development Podman connection used by tests; the runtime itself has no default.</summary>
+    internal const string Connection = "myshell-spike";
     internal static readonly string Executable = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs/Podman/podman.exe");
     internal static async Task<(int Code, string Output)> Run(params string[] args)
     {
         var info = new ProcessStartInfo(Executable) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
-        foreach (var arg in new[] { "--connection", "myshell-spike" }.Concat(args)) info.ArgumentList.Add(arg);
+        foreach (var arg in new[] { "--connection", Connection }.Concat(args)) info.ArgumentList.Add(arg);
         using var process = Process.Start(info)!;
         var output = process.StandardOutput.ReadToEndAsync();
         var error = process.StandardError.ReadToEndAsync();

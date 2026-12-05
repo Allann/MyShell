@@ -59,7 +59,11 @@ public class RestartTests
             await using (var fourth = Runtime())
             {
                 using var http = Client(fourth);
-                for (var i = 0; i < 100 && (await PodmanFixture.OwnedContainers(run)).Length > 0; i++) await Task.Delay(100);
+                // Wait for the whole uninstall (container, image tag, cached release) before stopping this runtime:
+                // stopping earlier would cancel it, leaving the rest for the next start to finish.
+                var releases = Path.Combine(root, "cache", "releases");
+                for (var i = 0; i < 150 && ((await PodmanFixture.OwnedContainers(run)).Length > 0 || (await PodmanFixture.OwnedImages(run)).Length > 0
+                    || Directory.GetDirectories(releases).Length > 0); i++) await Task.Delay(100);
                 Assert.Empty(await http.GetFromJsonAsync<JsonArray>("/api/widgets") ?? []);
             }
             Assert.Empty(await PodmanFixture.OwnedContainers(run));

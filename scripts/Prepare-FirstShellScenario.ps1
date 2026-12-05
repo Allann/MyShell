@@ -1,6 +1,8 @@
 param(
     [string]$ScenarioRoot,
-    [string]$ResourcePrefix = 'myshell-first-shell'
+    [string]$ResourcePrefix = 'myshell-first-shell',
+    # Development tooling names the Podman connection explicitly; the runtime has no default.
+    [string]$Connection = 'myshell-spike'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -23,14 +25,14 @@ try {
 finally { Pop-Location }
 
 $image = 'localhost/myshell-calculator-dev:1.0.0'
-& $podmanExecutable --connection myshell-spike build --tag $image --file (Join-Path $workspace 'src/Calculator/Containerfile') $workspace
-if ($LASTEXITCODE -ne 0) { throw 'Calculator image build failed; check the running myshell-spike connection.' }
+& $podmanExecutable --connection $Connection build --tag $image --file (Join-Path $workspace 'src/Calculator/Containerfile') $workspace
+if ($LASTEXITCODE -ne 0) { throw "Calculator image build failed; check the running $Connection connection." }
 $releaseFolder = Join-Path $ScenarioRoot 'releases/calculator'
 New-Item -ItemType Directory -Path $releaseFolder -Force | Out-Null
 $marker = Join-Path $releaseFolder 'release.json'
 if (Test-Path -LiteralPath $marker) { Remove-Item -LiteralPath $marker }
 $archive = Join-Path $releaseFolder 'image.tar'
-& $podmanExecutable --connection myshell-spike save --output $archive $image
+& $podmanExecutable --connection $Connection save --output $archive $image
 if ($LASTEXITCODE -ne 0) { throw 'Calculator image export failed.' }
 # The calculator is the single source of its manifest and hosting; the release embeds them unchanged.
 $declarationPath = Join-Path $ScenarioRoot 'calculator-declaration.json'
@@ -53,6 +55,7 @@ $settings = @(
     'Shell__Port=7443'
     "Shell__Token=$token"
     "Shell__ResourcePrefix=$ResourcePrefix"
+    "Shell__Connection=$Connection"
     "Shell__ApprovedFolder=$ScenarioRoot/approved"
     "Shell__CacheFolder=$ScenarioRoot/cache"
     "Shell__StaticFiles=$workspace/src/Shell/dist"

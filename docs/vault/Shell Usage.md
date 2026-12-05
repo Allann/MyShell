@@ -75,8 +75,15 @@ Write-Host "Open https://shell.dev.localhost:7443/#token=$sessionToken"
 dotnet run --project src/Runtime --no-build -- `
   --Shell:Origin https://shell.dev.localhost:7443 --Shell:Port 7443 `
   --Shell:Token $sessionToken --Shell:ApprovedFolder "$PWD/artifacts/approved" `
-  --Shell:CacheFolder "$PWD/artifacts/cache" --Shell:StaticFiles "$PWD/src/Shell/dist"
+  --Shell:CacheFolder "$PWD/artifacts/cache" --Shell:StaticFiles "$PWD/src/Shell/dist" `
+  --Shell:Connection myshell-spike
 ```
+
+`--Shell:Connection` is required: the runtime has no default Podman connection
+and refuses to start without it. It also refuses a missing token, a non-absolute
+origin, an invalid port or prefix, and names the setting at fault (verified
+2026-12-05). F5 preparation writes `Shell__Connection` into `debug.env`; pass
+`-Connection` to the preparation script to use another connection.
 
 Open the printed URL in Chrome. The fragment supplies a session credential, is
 removed from the URL and stays in that browser session. Expect **No widgets
