@@ -23,8 +23,9 @@ public class MetadataTests
             await File.WriteAllBytesAsync(Path.Combine(folder, "image.tar"), bytes);
             var metadata = JsonSerializer.SerializeToNode(new
             {
-                contractVersion = 1, image = "localhost/sample:test", sha256 = Convert.ToHexString(SHA256.HashData(bytes)),
-                manifest = new { contractVersion = 1, id = "sample", title = "Sample", version = "1", hosting = new { containerPort = 8080, healthPath = "/health", manifestPath = "/widget.json" }, capabilities = Array.Empty<object>() }
+                contractVersion = 1, image = "localhost/sample:test",
+                hosting = new { containerPort = 8080, healthPath = "/health", manifestPath = "/widget.json" }, sha256 = Convert.ToHexString(SHA256.HashData(bytes)),
+                manifest = new { contractVersion = 1, id = "sample", title = "Sample", version = "1", capabilities = Array.Empty<object>() }
             })!;
             metadata["manifest"]!["views"] = JsonNode.Parse(views);
             await File.WriteAllTextAsync(Path.Combine(folder, "release.json"), metadata.ToJsonString());

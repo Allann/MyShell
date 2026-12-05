@@ -9,7 +9,12 @@ public sealed record ContractProblem(string Code, string Message);
 public static partial class WidgetContractValidation
 {
     public const int CurrentVersion = 1;
-    private static readonly HashSet<string> Methods = ["GET", "POST", "PUT", "PATCH", "DELETE"];
+    // These rules are also stated in widget-contract.schema.json; contract tests fail if they drift.
+    public const string IdPatternText = "^[a-z][a-z0-9-]{0,62}$";
+    public const string OriginRelativePatternText = @"^/(?!/)[^\\]*$";
+    public const string Sha256PatternText = "^[a-fA-F0-9]{64}$";
+    public const int MinimumPort = 1, MaximumPort = 65535;
+    public static IReadOnlySet<string> Methods { get; } = new HashSet<string>(["GET", "POST", "PUT", "PATCH", "DELETE"], StringComparer.Ordinal);
 
     public static IReadOnlyList<ContractProblem> Validate(WidgetRelease? release)
     {
@@ -21,6 +26,7 @@ public static partial class WidgetContractValidation
             problems.Add(new("missing_manifest", "Release does not declare a widget manifest."));
         else
             problems.AddRange(ValidateManifest(release.Manifest, release.ContractVersion));
+        problems.AddRange(ValidateHosting(release.Hosting));
         return problems;
     }
 
@@ -31,7 +37,6 @@ public static partial class WidgetContractValidation
             problems.Add(new("unsupported_contract_version", $"Only widget contract version {CurrentVersion} is supported."));
         if (!SafeId(manifest.Id) || string.IsNullOrWhiteSpace(manifest.Title) || string.IsNullOrWhiteSpace(manifest.Version))
             problems.Add(new("invalid_identity", "Widget id, title or version is invalid."));
-        problems.AddRange(ValidateHosting(manifest.Hosting));
         problems.AddRange(ValidateViews(manifest.Views));
         problems.AddRange(ValidateCapabilities(manifest.Capabilities));
         return problems;
@@ -40,7 +45,7 @@ public static partial class WidgetContractValidation
     private static IEnumerable<ContractProblem> ValidateHosting(WidgetHosting? hosting)
     {
         if (hosting is null) { yield return new("invalid_port", "Widget hosting is not declared."); yield break; }
-        if (hosting.ContainerPort is < 1 or > 65535) yield return new("invalid_port", "Container port must be between 1 and 65535.");
+        if (hosting.ContainerPort is < MinimumPort or > MaximumPort) yield return new("invalid_port", "Container port must be between 1 and 65535.");
         if (!OriginRelative(hosting.HealthPath) || !OriginRelative(hosting.ManifestPath))
             yield return new("invalid_path", "Health and manifest paths must be origin-relative.");
     }
@@ -81,8 +86,9 @@ public static partial class WidgetContractValidation
     public static bool SafeId(string? id) => id is not null && IdPattern().IsMatch(id);
 
     public static bool OriginRelative(string? path) =>
-        path is not null && path.StartsWith('/') && !path.StartsWith("//", StringComparison.Ordinal) && !path.Contains('\\');
+        path is not null && OriginRelativePattern().IsMatch(path);
 
-    [GeneratedRegex("^[a-z][a-z0-9-]{0,62}$")] private static partial Regex IdPattern();
-    [GeneratedRegex("^[a-fA-F0-9]{64}$")] private static partial Regex Sha256Pattern();
+    [GeneratedRegex(IdPatternText)] private static partial Regex IdPattern();
+    [GeneratedRegex(OriginRelativePatternText)] private static partial Regex OriginRelativePattern();
+    [GeneratedRegex(Sha256PatternText)] private static partial Regex Sha256Pattern();
 }

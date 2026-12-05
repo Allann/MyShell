@@ -29,8 +29,9 @@ internal static class PodmanFixture
 
     internal static string Workspace => Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../"));
 
-    internal static readonly WidgetManifest Calculator = MyShell.Calculator.CalculatorDefinition.Manifest;
-    internal static readonly WidgetManifest Fault = FaultWidgetDefinition.Manifest;
+    internal sealed record Declaration(WidgetManifest Manifest, WidgetHosting Hosting);
+    internal static readonly Declaration Calculator = new(MyShell.Calculator.CalculatorDefinition.Manifest, MyShell.Calculator.CalculatorDefinition.Hosting);
+    internal static readonly Declaration Fault = new(FaultWidgetDefinition.Manifest, FaultWidgetDefinition.Hosting);
 
     private static readonly SemaphoreSlim PublishGate = new(1, 1);
     private static readonly HashSet<string> Published = [];
@@ -66,14 +67,14 @@ internal static class PodmanFixture
             "tests/Fixtures/FaultWidget/Containerfile", "--build-arg", "UNHEALTHY=" + unhealthy.ToString().ToLowerInvariant());
 
     /// <summary>Publishes a complete release: archive first, declaration last.</summary>
-    internal static async Task Publish(string folder, string image, WidgetManifest manifest)
+    internal static async Task Publish(string folder, string image, Declaration declaration)
     {
         Directory.CreateDirectory(folder);
         var archive = Path.Combine(folder, "image.tar");
         await Require("save", "--output", archive, image);
         await using var stream = File.OpenRead(archive);
         var hash = Convert.ToHexString(await SHA256.HashDataAsync(stream));
-        var release = new WidgetRelease(WidgetContractValidation.CurrentVersion, manifest, image, hash);
+        var release = new WidgetRelease(WidgetContractValidation.CurrentVersion, declaration.Manifest, declaration.Hosting, image, hash);
         await File.WriteAllTextAsync(Path.Combine(folder, "release.json"), JsonSerializer.Serialize(release, WidgetContractJson.Options));
     }
 }

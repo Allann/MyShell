@@ -19,8 +19,8 @@ app.Run();
 
 public static class FaultWidgetDefinition
 {
+    public static WidgetHosting Hosting { get; } = new(8080, "/health", "/widget.json");
     public static WidgetManifest Manifest { get; } = new(1, "calculator", "Calculator", "1.0.0",
-        new(8080, "/health", "/widget.json"),
         [new WidgetView("main", "Calculator", "/", [])],
         [new WidgetCapability("effect", "Slow effect", "POST", "/effect")]);
 }

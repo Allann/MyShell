@@ -9,15 +9,15 @@ public class ReleaseValidationTests
     private static readonly string Hash = new('A', 64);
 
     private static WidgetManifest Manifest(
-        string id = "calculator", int port = 8080, string healthPath = "/health",
+        string id = "calculator",
         IReadOnlyList<WidgetView>? views = null, IReadOnlyList<WidgetCapability>? capabilities = null, int contractVersion = 1) =>
-        new(contractVersion, id, "Calculator", "1.0.0", new(port, healthPath, "/widget.json"),
+        new(contractVersion, id, "Calculator", "1.0.0",
             views ?? [new WidgetView("main", "Calculator", "/", [new WidgetCommand("clear", "Clear calculator")])],
             capabilities ?? [new WidgetCapability("evaluate", "Evaluate", "POST", "/api/evaluate")]);
 
     private static WidgetRelease Release(WidgetManifest? manifest = null, string image = "localhost/calculator:1.0.0",
-        string sha256 = "", int contractVersion = 1) =>
-        new(contractVersion, manifest ?? Manifest(), image, sha256 == "" ? Hash : sha256);
+        string sha256 = "", int contractVersion = 1, int port = 8080, string healthPath = "/health") =>
+        new(contractVersion, manifest ?? Manifest(), new(port, healthPath, "/widget.json"), image, sha256 == "" ? Hash : sha256);
 
     private static IReadOnlyList<string> Codes(WidgetRelease? release) =>
         WidgetContractValidation.Validate(release).Select(problem => problem.Code).ToArray();
@@ -48,14 +48,14 @@ public class ReleaseValidationTests
     [InlineData(65536)]
     [InlineData(-1)]
     public void InternalPortsMustBeValid(int port) =>
-        Assert.Contains("invalid_port", Codes(Release(Manifest(port: port))));
+        Assert.Contains("invalid_port", Codes(Release(port: port)));
 
     [Theory]
     [InlineData("health")]
     [InlineData("//evil.example/health")]
     [InlineData(@"/a\b")]
     public void HostingPathsMustBeOriginRelative(string path) =>
-        Assert.Contains("invalid_path", Codes(Release(Manifest(healthPath: path))));
+        Assert.Contains("invalid_path", Codes(Release(healthPath: path)));
 
     [Fact]
     public void ViewsAndCommandsMustBeValidAndUnique()
@@ -96,7 +96,7 @@ public class ReleaseValidationTests
     [Fact]
     public void ServedManifestsDifferingInAnyDeclarationAreNotTheSame()
     {
-        Assert.False(WidgetContractJson.SameManifest(Manifest(), Manifest(port: 9090)));
+        Assert.False(WidgetContractJson.SameManifest(Manifest(), Manifest(id: "other")));
         Assert.False(WidgetContractJson.SameManifest(Manifest(), Manifest(capabilities: [])));
         Assert.False(WidgetContractJson.SameManifest(Manifest(), null));
     }

@@ -5,9 +5,11 @@ public class Program
 {
  public static async Task Main(string[] args)
  {
-  if(args is ["--export-manifest",var path])
+  // Publishers combine this declaration with the image name and archive hash into release.json.
+  if(args is ["--export-declaration",var path])
   {
-   await File.WriteAllTextAsync(path,JsonSerializer.Serialize(CalculatorDefinition.Manifest,WidgetContractJson.Options));
+   var declaration=new{CalculatorDefinition.Manifest.ContractVersion,CalculatorDefinition.Manifest,CalculatorDefinition.Hosting};
+   await File.WriteAllTextAsync(path,JsonSerializer.Serialize(declaration,WidgetContractJson.Options));
    return;
   }
   var builder=WebApplication.CreateBuilder(args);

@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://myshell.local/schemas/widget-contract/1",
+  "title": "WidgetRelease",
+  "description": "MyShell widget contract version 1. An approved release (release.json) embeds the widget's manifest, which the widget also serves unchanged at hosting.manifestPath.",
+  "$ref": "#/$defs/WidgetRelease",
+  "$defs": {
+    "Id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,62}$", "description": "Lowercase identifier: a letter, then letters, digits or hyphens; at most 63 characters." },
+    "OriginRelativePath": { "type": "string", "pattern": "^/(?!/)[^\\\\]*$", "description": "A path on the widget's own origin: starts with one '/', contains no backslash." },
+    "Text": { "type": "string", "minLength": 1, "pattern": "\\S" },
+    "ContractVersion": { "type": "integer", "const": 1 },
+    "WidgetRelease": {
+      "title": "WidgetRelease",
+      "description": "What the runtime needs to install and run an approved widget.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contractVersion", "manifest", "hosting", "image", "sha256"],
+      "properties": {
+        "contractVersion": { "$ref": "#/$defs/ContractVersion" },
+        "manifest": { "$ref": "#/$defs/WidgetManifest" },
+        "hosting": { "$ref": "#/$defs/WidgetHosting" },
+        "image": { "$ref": "#/$defs/Text", "description": "Image name inside the archive." },
+        "sha256": { "type": "string", "pattern": "^[a-fA-F0-9]{64}$", "description": "SHA-256 of image.tar." }
+      }
+    },
+    "WidgetHosting": {
+      "title": "WidgetHosting",
+      "description": "Runtime-facing: how to reach a started widget container.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["containerPort", "healthPath", "manifestPath"],
+      "properties": {
+        "containerPort": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "healthPath": { "$ref": "#/$defs/OriginRelativePath" },
+        "manifestPath": { "$ref": "#/$defs/OriginRelativePath" }
+      }
+    },
+    "WidgetManifest": {
+      "title": "WidgetManifest",
+      "description": "What the shell and other widgets see.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contractVersion", "id", "title", "version", "views", "capabilities"],
+      "properties": {
+        "contractVersion": { "$ref": "#/$defs/ContractVersion" },
+        "id": { "$ref": "#/$defs/Id" },
+        "title": { "$ref": "#/$defs/Text" },
+        "version": { "$ref": "#/$defs/Text" },
+        "views": { "type": "array", "items": { "$ref": "#/$defs/WidgetView" }, "description": "View ids are unique within the manifest." },
+        "capabilities": { "type": "array", "items": { "$ref": "#/$defs/WidgetCapability" }, "description": "Capability ids are unique within the manifest." }
+      }
+    },
+    "WidgetView": {
+      "title": "WidgetView",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "path", "commands"],
+      "properties": {
+        "id": { "$ref": "#/$defs/Id" },
+        "title": { "$ref": "#/$defs/Text" },
+        "path": { "$ref": "#/$defs/OriginRelativePath" },
+        "commands": { "type": "array", "items": { "$ref": "#/$defs/WidgetCommand" }, "description": "Command ids are unique within the view." }
+      }
+    },
+    "WidgetCommand": {
+      "title": "WidgetCommand",
+      "description": "A command handled by the open view, delivered through the presentation bridge.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title"],
+      "properties": {
+        "id": { "$ref": "#/$defs/Id" },
+        "title": { "$ref": "#/$defs/Text" }
+      }
+    },
+    "WidgetCapability": {
+      "title": "WidgetCapability",
+      "description": "A backend operation invoked through the runtime.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "method", "path"],
+      "properties": {
+        "id": { "$ref": "#/$defs/Id" },
+        "title": { "$ref": "#/$defs/Text" },
+        "method": { "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] },
+        "path": { "$ref": "#/$defs/OriginRelativePath" }
+      }
+    }
+  }
+}

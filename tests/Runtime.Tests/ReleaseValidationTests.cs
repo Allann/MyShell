@@ -21,7 +21,7 @@ public class ReleaseValidationTests
             await Task.Delay(5500);
             Assert.Empty((await http.GetFromJsonAsync<JsonArray>("/api/widgets"))!);
             await File.WriteAllTextAsync(Path.Combine(folder, "release.json"), """
-                {"contractVersion":1,"image":"localhost/sample:1.0.0","sha256":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","manifest":{"contractVersion":1,"id":"sample","title":"Sample","version":"1.0.0","hosting":{"containerPort":8080,"healthPath":"/health","manifestPath":"/widget.json"},"views":[],"capabilities":[]}}
+                {"contractVersion":1,"image":"localhost/sample:1.0.0","sha256":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","manifest":{"contractVersion":1,"id":"sample","title":"Sample","version":"1.0.0","views":[],"capabilities":[]},"hosting":{"containerPort":8080,"healthPath":"/health","manifestPath":"/widget.json"}}
                 """);
             JsonObject? failed = null;
             for (var i = 0; i < 70 && failed is null; i++)

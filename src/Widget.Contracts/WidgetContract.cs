@@ -1,15 +1,19 @@
 using System.Text.Json;
 namespace MyShell.WidgetContracts;
 
-public sealed record WidgetManifest(int ContractVersion, string Id, string Title, string Version, WidgetHosting Hosting, IReadOnlyList<WidgetView> Views, IReadOnlyList<WidgetCapability> Capabilities);
+/// <summary>What the shell and other widgets see: identity, views with their commands, and capabilities.</summary>
+public sealed record WidgetManifest(int ContractVersion, string Id, string Title, string Version, IReadOnlyList<WidgetView> Views, IReadOnlyList<WidgetCapability> Capabilities);
+/// <summary>Runtime-facing: how to reach a started widget container. Declared by the release, not the manifest.</summary>
 public sealed record WidgetHosting(int ContainerPort, string HealthPath, string ManifestPath);
 public sealed record WidgetView(string Id, string Title, string Path, IReadOnlyList<WidgetCommand> Commands);
 public sealed record WidgetCommand(string Id, string Title);
 public sealed record WidgetCapability(string Id, string Title, string Method, string Path);
-public sealed record WidgetRelease(int ContractVersion, WidgetManifest Manifest, string Image, string Sha256);
+/// <summary>An approved release: the widget's manifest plus what the runtime needs to install and run it.</summary>
+public sealed record WidgetRelease(int ContractVersion, WidgetManifest Manifest, WidgetHosting Hosting, string Image, string Sha256);
 public static class WidgetContractJson
 {
-    public static JsonSerializerOptions Options { get; } = new(JsonSerializerDefaults.Web);
+    /// <summary>Web naming, but numbers must be JSON numbers, as the schema states.</summary>
+    public static JsonSerializerOptions Options { get; } = new(JsonSerializerDefaults.Web) { NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.Strict };
     /// <summary>Records holding lists do not compare structurally; compare canonical JSON instead.</summary>
     public static bool SameManifest(WidgetManifest expected, WidgetManifest? actual) =>
         actual is not null && JsonSerializer.Serialize(expected, Options) == JsonSerializer.Serialize(actual, Options);

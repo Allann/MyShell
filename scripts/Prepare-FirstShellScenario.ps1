@@ -32,13 +32,15 @@ if (Test-Path -LiteralPath $marker) { Remove-Item -LiteralPath $marker }
 $archive = Join-Path $releaseFolder 'image.tar'
 & $podmanExecutable --connection myshell-spike save --output $archive $image
 if ($LASTEXITCODE -ne 0) { throw 'Calculator image export failed.' }
-# The calculator is the single source of its manifest; the release embeds it unchanged.
-$manifestPath = Join-Path $ScenarioRoot 'calculator-manifest.json'
-& dotnet (Join-Path $workspace 'artifacts/calculator/Calculator.dll') --export-manifest $manifestPath
-if ($LASTEXITCODE -ne 0) { throw 'Calculator manifest export failed.' }
+# The calculator is the single source of its manifest and hosting; the release embeds them unchanged.
+$declarationPath = Join-Path $ScenarioRoot 'calculator-declaration.json'
+& dotnet (Join-Path $workspace 'artifacts/calculator/Calculator.dll') --export-declaration $declarationPath
+if ($LASTEXITCODE -ne 0) { throw 'Calculator declaration export failed.' }
+$declaration = Get-Content -LiteralPath $declarationPath -Raw | ConvertFrom-Json
 $release = [ordered]@{
-    contractVersion = 1
-    manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+    contractVersion = $declaration.contractVersion
+    manifest = $declaration.manifest
+    hosting = $declaration.hosting
     image = $image
     sha256 = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash
 }

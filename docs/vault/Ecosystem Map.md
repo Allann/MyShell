@@ -26,6 +26,7 @@ Start, use, and stop any number of cooperating widgets.
   - [[Container Hosting]]
   - [[Security and Isolation]]
   - [[Third-Party Widgets]]
+    - [[Widget Contract]]
     - [[Widget SDK]]
   - [[Widget Distribution]]
 - Building the project

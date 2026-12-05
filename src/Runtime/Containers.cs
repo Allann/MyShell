@@ -20,7 +20,8 @@ public sealed class Containers(IConfiguration configuration, Registry registry) 
         deadline.CancelAfter(TimeSpan.FromSeconds(50));
         var ct = deadline.Token;
         var declared = release.Manifest;
-        var port = declared.Hosting.ContainerPort + "/tcp";
+        var hosting = release.Hosting;
+        var port = hosting.ContainerPort + "/tcp";
         var container = Prefix + "-" + declared.Id;
         var ownedImage = "localhost/" + Prefix + "-" + declared.Id + ":installed";
         widget = widget with { State = "importing", Container = container, Image = ownedImage };
@@ -31,13 +32,13 @@ public sealed class Containers(IConfiguration configuration, Registry registry) 
             registry.Log(widget.Id, "Image imported");
             await Run(ct, "tag", release.Image, ownedImage);
             // The widget accepts presentation commands only from this shell origin.
-            await Run(ct, "run", "--detach", "--name", container, "--publish", "127.0.0.1::" + declared.Hosting.ContainerPort,
+            await Run(ct, "run", "--detach", "--name", container, "--publish", "127.0.0.1::" + hosting.ContainerPort,
                 "--env", "MYSHELL_SHELL_ORIGIN=" + ShellOrigin, ownedImage);
             registry.Put(widget = widget with { State = "starting" });
             registry.Log(widget.Id, "Container started; waiting for readiness");
-            var endpoint = new Endpoint("http://" + (await Run(ct, "port", container, port)).Trim(), declared.Hosting);
+            var endpoint = new Endpoint("http://" + (await Run(ct, "port", container, port)).Trim(), hosting);
             await WaitReady(endpoint, ct);
-            var served = await _http.GetFromJsonAsync<WidgetManifest>(endpoint.Address + declared.Hosting.ManifestPath, WidgetContractJson.Options, ct);
+            var served = await _http.GetFromJsonAsync<WidgetManifest>(endpoint.Address + hosting.ManifestPath, WidgetContractJson.Options, ct);
             if (!WidgetContractJson.SameManifest(declared, served))
                 throw new InvalidDataException("Served manifest does not match approved release.");
             ct.ThrowIfCancellationRequested();

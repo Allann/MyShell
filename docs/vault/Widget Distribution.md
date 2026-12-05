@@ -7,7 +7,7 @@ status_date: 2026-12-05
 - Admins approve widget releases into an installation folder (Software Centre-like).
 - Agreed: the shell treats widgets in the installation folder as trusted.
 - Agreed 2026-12-05, first shell scenario: the install folder is the admin-approved release folder; placement authorizes runtime installation.
-- Agreed completion format: publish `release.json` last beside `image.tar`; validate SHA-256 before and after copying locally. Implemented first-slice behavior; final verification and limits are tracked in [[Shell Usage]].
+- Agreed completion format: publish `release.json` last beside `image.tar`; validate SHA-256 before and after copying locally. Implemented first-slice behavior; final verification and limits are tracked in [[Shell Usage]]. The `release.json` format is defined by the [[Widget Contract]] schema.
 - ~~Open for this slice: whether eligible widget ids also require a runtime allow-list.~~ Agreed 2026-12-05: no separate widget-id allow-list; placement in the admin-approved folder authorizes installation. Release-format and integrity validation still apply.
 - ~~Open for this slice: startup and removal policies.~~ Automatic startup agreed; see [[Widget Availability]].
 - Agreed 2026-12-05, first shell scenario: deleting a widget release folder means uninstall; stop and remove its container, remove its runtime-owned image tag, and remove its shell entries. Implemented first-slice behavior; final verification and limits are tracked in [[Shell Usage]].

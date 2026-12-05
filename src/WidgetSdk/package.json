@@ -2,10 +2,25 @@
   "name": "@myshell/widget-sdk",
   "version": "0.1.0",
   "private": true,
-  "description": "Widget-facing SDK for the MyShell presentation bridge: protocol version, message types and the presentation-side command receiver.",
+  "description": "Widget-facing SDK: the widget contract types generated from the contract schema, and the presentation bridge (protocol version, message types, presentation-side command receiver).",
   "type": "module",
-  "exports": { ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" } },
-  "files": ["dist"],
-  "scripts": { "build": "tsc -p ." },
-  "devDependencies": { "typescript": "7.0.2" }
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "contract:generate": "node scripts/contract-types.mjs",
+    "contract:check": "node scripts/contract-types.mjs --check",
+    "prebuild": "npm run contract:check",
+    "build": "tsc -p ."
+  },
+  "devDependencies": {
+    "json-schema-to-typescript": "16.0.0",
+    "typescript": "7.0.2"
+  }
 }

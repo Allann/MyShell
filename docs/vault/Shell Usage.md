@@ -85,9 +85,12 @@ prefix; tests use unique prefixes and folders.
 
 ## Publish and use the calculator
 
-Releases use the versioned `Widget.Contracts` format (contract version 1): the
-widget's own manifest, declaring hosting, views with their commands, and backend
-capabilities, is embedded unchanged. Verified end to end on 2026-12-05.
+Releases use the versioned `Widget.Contracts` format (contract version 1). The
+release embeds the widget's own manifest unchanged: identity, views with their
+commands, and backend capabilities. Beside it, the release declares the image, its
+SHA-256 and `hosting`: container port, health path and manifest path, which only the
+runtime uses. `--export-declaration` writes the widget's manifest and hosting.
+Verified end to end on 2026-12-05.
 
 In another PowerShell at the repository root:
 
@@ -99,18 +102,19 @@ dotnet publish src/Calculator/Calculator.csproj -c Release -o artifacts/calculat
 $releaseFolder = Join-Path $PWD 'artifacts/approved/calculator'
 New-Item -ItemType Directory -Path $releaseFolder -Force
 & $podmanExecutable --connection myshell-spike save --output "$releaseFolder/image.tar" $image
-dotnet artifacts/calculator/Calculator.dll --export-manifest "$PWD/artifacts/calculator-manifest.json"
+dotnet artifacts/calculator/Calculator.dll --export-declaration "$PWD/artifacts/calculator-declaration.json"
+$declaration = Get-Content "$PWD/artifacts/calculator-declaration.json" -Raw | ConvertFrom-Json
 $release = [ordered]@{
-  contractVersion = 1
-  manifest = Get-Content "$PWD/artifacts/calculator-manifest.json" -Raw | ConvertFrom-Json
+  contractVersion = $declaration.contractVersion
+  manifest = $declaration.manifest
+  hosting = $declaration.hosting
   image = $image
   sha256 = (Get-FileHash "$releaseFolder/image.tar" -Algorithm SHA256).Hash
 }
 $release | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath "$releaseFolder/release.json"
 ```
 
-Publish `release.json` last. It embeds the widget's own exported manifest (contract
-version 1), which must match the `/widget.json` the running widget serves; the archive hash is checked before and after local copy.
+Publish `release.json` last. Its embedded manifest must match the `/widget.json` the running widget serves; the archive hash is checked before and after local copy.
 Placement in this admin-approved folder authorizes installation; there is no id
 allow-list. The runtime imports an owned image tag and automatically starts a
 container. The source build-image tag remains the publisher's responsibility.

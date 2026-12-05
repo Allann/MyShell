@@ -218,6 +218,26 @@ it and update usage. Compilation/setup failures are not red steps.
   - `App.tsx` only wires things together. `Navigation` and `ViewHost` (frame and
     bridge commands) are separate components.
   - Results: unit 25, shell browser 10 (1 skipped), integrated Chrome/HTTPS/Podman 1.
+- Prior-art alignment step 3, contract source of truth and manifest/release split
+  (2026-12-05; owner decisions Q3 = JSON Schema source, Q1 = split but stay v1):
+  - `hosting` moved from the manifest to the release; widgets export
+    `--export-declaration` (manifest + hosting). 2 split tests failed first.
+  - Contract JSON numbers are strict: a port written as a string is rejected. Its
+    test failed first; this was found by the drift test.
+  - `widget-contract.schema.json` is the source. `SchemaDriftTests` compares names,
+    JSON kinds, required fields and validation rules; 4 deliberate schema mutations
+    each failed it. TypeScript types are generated into the widget SDK; a stale
+    file fails a unit test and the SDK build.
+  - Results:
+    - contracts 41;
+    - unit 26;
+    - shell browser 10 (1 skipped);
+    - calculator browser 4;
+    - runtime 20, including real Podman;
+    - calculator HTTP 12;
+    - integrated Chrome/HTTPS/Podman 1.
+  - The prepare script's `release.json` validates against the schema with an
+    independent validator (Python `jsonschema`).
 - Remaining: domain/lifecycle types, decomposition and container seam, SQLite store
   and reconciliation, allocation, push notifications, thin host, Reqnroll bindings
   and aln gates. Limitation: the shell origin is fixed per container at creation.

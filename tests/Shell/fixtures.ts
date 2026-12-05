@@ -1,6 +1,5 @@
 export const manifest = {
   contractVersion: 1, id: 'calculator', title: 'Calculator', version: '1.0.0',
-  hosting: { containerPort: 8080, healthPath: '/health', manifestPath: '/widget.json' },
   views: [{ id: 'main', title: 'Calculator', path: '/', commands: [{ id: 'clear', title: 'Clear calculator' }] }],
   capabilities: [{ id: 'evaluate', title: 'Evaluate', method: 'POST', path: '/api/evaluate' }],
 };

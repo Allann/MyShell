@@ -23,9 +23,9 @@ test('real HTTPS shell installs calculates and uninstalls a container widget', a
   try {
     execFileSync('dotnet', ['publish', join(root, 'src/Calculator/Calculator.csproj'), '-c', 'Release', '-o', join(root, 'artifacts/calculator'), '--disable-build-servers', '-nodeReuse:false'],
       { timeout: 180_000, windowsHide: true, env: { ...process.env, MSBUILDDISABLENODEREUSE: '1' } });
-    const manifestPath = join(directory, 'calculator-manifest.json');
-    execFileSync('dotnet', [join(root, 'artifacts/calculator/Calculator.dll'), '--export-manifest', manifestPath], { timeout: 60_000, windowsHide: true });
-    const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+    const declarationPath = join(directory, 'calculator-declaration.json');
+    execFileSync('dotnet', [join(root, 'artifacts/calculator/Calculator.dll'), '--export-declaration', declarationPath], { timeout: 60_000, windowsHide: true });
+    const declaration = JSON.parse(await readFile(declarationPath, 'utf8'));
     cli('build', '--tag', image, '--file', join(root, 'src/Calculator/Containerfile'), root);
     const port = 17443;
     const origin = `https://shell.dev.localhost:${port}`;
@@ -47,7 +47,7 @@ test('real HTTPS shell installs calculates and uninstalls a container widget', a
     await mkdir(release);
     cli('save', '--output', join(release, 'image.tar'), image);
     const sha256 = createHash('sha256').update(await readFile(join(release, 'image.tar'))).digest('hex');
-    await writeFile(join(release, 'release.json'), JSON.stringify({ contractVersion: 1, manifest, image, sha256 }));
+    await writeFile(join(release, 'release.json'), JSON.stringify({ ...declaration, image, sha256 }));
     const entry = page.getByRole('navigation').getByRole('button', { name: 'Calculator', exact: true });
     await expect(entry).toBeEnabled({ timeout: 60_000 });
     await entry.click();

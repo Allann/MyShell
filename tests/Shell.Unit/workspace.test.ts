@@ -1,11 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { enablement, navigation, openView, visibleWidgets } from '../../src/Shell/src/workspace.ts';
-import type { Manifest, Widget } from '../../src/Shell/src/contracts.ts';
+import type { WidgetManifest, Widget } from '../../src/Shell/src/contracts.ts';
 
-const manifest: Manifest = {
+const manifest: WidgetManifest = {
   contractVersion: 1, id: 'calculator', title: 'Calculator', version: '1.0.0',
-  hosting: { containerPort: 8080, healthPath: '/health', manifestPath: '/widget.json' },
   views: [
     { id: 'main', title: 'Calculator', path: '/', commands: [{ id: 'clear', title: 'Clear calculator' }] },
     { id: 'tape', title: 'Tape', path: '/tape?x=1', commands: [] },
