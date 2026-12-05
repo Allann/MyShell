@@ -211,6 +211,13 @@ it and update usage. Compilation/setup failures are not red steps.
     - calculator HTTP 12;
     - contracts 23;
     - integrated Chrome/HTTPS/Podman 1.
+- Prior-art alignment step 2, shell projection and enablement (2026-12-05,
+  behaviour-preserving):
+  - Pure functions in `workspace.ts`: `visibleWidgets`, `navigation`,
+    `enablement` and `openView`, plus 8 unit tests that failed first against a stub.
+  - `App.tsx` only wires things together. `Navigation` and `ViewHost` (frame and
+    bridge commands) are separate components.
+  - Results: unit 25, shell browser 10 (1 skipped), integrated Chrome/HTTPS/Podman 1.
 - Remaining: domain/lifecycle types, decomposition and container seam, SQLite store
   and reconciliation, allocation, push notifications, thin host, Reqnroll bindings
   and aln gates. Limitation: the shell origin is fixed per container at creation.

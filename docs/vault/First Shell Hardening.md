@@ -80,6 +80,9 @@ as the first full-gauntlet stage; implementation and gates remain incomplete.
 - 2026-12-05: alignment step 1, [[Widget SDK]] extraction, is developed. The bridge
   protocol now has one definition, used by both the shell and the calculator, and
   every suite stays green (evidence `TestResults/2026-12-05/refactor-step1-sdk*`).
+- 2026-12-05: alignment step 2, shell projection and enablement, is developed.
+  `App.tsx` now only wires things together; projection and enablement are pure and
+  unit-tested (see [[Shell Contributions]]).
 
 - 2026-12-05: remaining steps resequenced around the runtime reconciler and [[Prior Art]] seams (widget SDK, single contract source, central enablement) in the [refactor prompt](../prompts/prior-art-alignment-refactor.md). Proposed sequence; not started. Behaviour-preserving only.
 
