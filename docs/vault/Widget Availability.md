@@ -18,6 +18,7 @@ status_date: 2026-12-05
 - Agreed: commands need a running, ready target; disable or fail, never queue on the user's behalf.
 - ~~Automatic widget startup remains undecided.~~ Agreed 2026-12-05 for the first shell scenario: installing a valid release automatically starts the widget. The shell shows Starting on detection and enables its view and commands only once actual readiness is confirmed. Implemented first-slice behavior; final verification and limits are tracked in [[Shell Usage]].
 - Agreed direction 2026-12-05: activation events. A widget starts when its view, command or intent is first needed. Add a stopped-but-startable state distinct from unavailable; starting on demand is not command queuing. First-slice start-on-install remains until this feature is agreed. See [[Prior Art]].
+- Agreed 2026-12-05: the runtime's closed lifecycle models exactly today's seven states: `starting`, `importing`, `ready`, `unavailable`, `failed`, `removing` and `removed`. A deliberately stopped container stays `unavailable`. `Stopped` arrives with the activation feature, after that feature is agreed. Developed the same day in `src/Runtime.Domain` (`WidgetLifecycle`): each state carries only its valid data, and the snapshot schema states the guaranteed fields per state. See [[Widget Contract]].
 - Open: runtime failure behavior and event catch-up mechanics.
 - Agreed: uninstall drops that consumer's backlog; stopped consumers keep theirs. See [[Events and Commands]].
 

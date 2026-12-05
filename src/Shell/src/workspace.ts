@@ -6,10 +6,10 @@ import type { Snapshot, Widget, WidgetView } from './contracts';
 export type Selection = { widget: string; view: string };
 export type NavigationEntry = { key: string; widget: Widget; view: WidgetView; selection: Selection; enabled: boolean; stateLabel: string | null };
 export type ContributionKind = 'view' | 'command';
-export type EnablementContext = { widgetState: string; frameLoaded: boolean; busy: boolean };
+export type EnablementContext = { widgetState: Widget['state']; frameLoaded: boolean; busy: boolean };
 export type OpenView = { widget: Widget; view: WidgetView; frame: { source: string; key: string } | null };
 
-const hiddenStates: readonly string[] = ['removing', 'removed', 'failed'];
+const hiddenStates: readonly Widget['state'][] = ['removing', 'removed', 'failed'];
 
 export function visibleWidgets(snapshot: Snapshot): Widget[] {
   return snapshot.widgets.filter(widget => !hiddenStates.includes(widget.state));

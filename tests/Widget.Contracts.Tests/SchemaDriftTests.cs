@@ -24,7 +24,38 @@ public class SchemaDriftTests
     {
         { "WidgetRelease", typeof(WidgetRelease) }, { "WidgetManifest", typeof(WidgetManifest) }, { "WidgetHosting", typeof(WidgetHosting) },
         { "WidgetView", typeof(WidgetView) }, { "WidgetCommand", typeof(WidgetCommand) }, { "WidgetCapability", typeof(WidgetCapability) },
+        { "RuntimeSnapshot", typeof(RuntimeSnapshot) }, { "Interaction", typeof(Interaction) },
     };
+
+    private static IEnumerable<string> StatusBranches() =>
+        Definition("WidgetStatus")["oneOf"]!.AsArray().Select(branch => branch!["$ref"]!.GetValue<string>()["#/$defs/".Length..]);
+
+    private static IEnumerable<string> Kinds(JsonNode rule) =>
+        rule["oneOf"] is JsonArray options ? options.SelectMany(option => Kinds(option!))
+        : rule["$ref"] is not null ? Kinds(Resolve(rule))
+        : rule["const"] is not null ? ["string"]
+        : rule["type"] is JsonArray many ? many.Select(n => n!.GetValue<string>()) : [rule["type"]!.GetValue<string>()];
+
+    [Fact]
+    public void EveryWidgetStatusBranchDescribesTheStatusRecordAndOneLifecycleState()
+    {
+        var exported = JsonSchemaExporter.GetJsonSchemaAsNode(ExportOptions, typeof(WidgetStatus))["properties"]!.AsObject();
+        var states = new List<string>();
+        foreach (var name in StatusBranches())
+        {
+            var branch = Definition(name);
+            Assert.Equal(exported.Select(p => p.Key).Order(), branch["properties"]!.AsObject().Select(p => p.Key).Order());
+            Assert.Equal(exported.Select(p => p.Key).Order(), branch["required"]!.AsArray().Select(n => n!.GetValue<string>()).Order());
+            Assert.False(branch["additionalProperties"]!.GetValue<bool>());
+            foreach (var (property, rule) in branch["properties"]!.AsObject())
+            {
+                var allowed = Kinds(exported[property]!).Where(kind => kind != "null").Append("null").ToHashSet();
+                Assert.True(Kinds(rule!).All(kind => allowed.Contains(kind) || (kind == "object" && allowed.Contains("object"))), $"{name}.{property} allows a kind the record cannot hold.");
+            }
+            states.Add(branch["properties"]!["state"]!["const"]!.GetValue<string>());
+        }
+        Assert.Equal(["failed", "importing", "ready", "removed", "removing", "starting", "unavailable"], states.Order());
+    }
 
     private static string KindOf(JsonNode exported)
     {

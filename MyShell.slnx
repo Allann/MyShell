@@ -13,12 +13,14 @@
   <Folder Name="/src/">
     <Project Path="src/Calculator.Domain/Calculator.Domain.csproj" />
     <Project Path="src/Calculator/Calculator.csproj" />
+    <Project Path="src/Runtime.Domain/Runtime.Domain.csproj" />
     <Project Path="src/Runtime/Runtime.csproj" />
     <Project Path="src/Widget.Contracts/Widget.Contracts.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Calculator.Tests/Calculator.Tests.csproj" />
     <Project Path="tests/Runtime.Acceptance/Runtime.Acceptance.csproj" />
+    <Project Path="tests/Runtime.Domain.Tests/Runtime.Domain.Tests.csproj" />
     <Project Path="tests/Runtime.Tests/Runtime.Tests.csproj" />
     <Project Path="tests/Widget.Contracts.Tests/Widget.Contracts.Tests.csproj" />
   </Folder>

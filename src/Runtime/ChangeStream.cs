@@ -1,10 +1,10 @@
 using System.Text.Json;
+using MyShell.WidgetContracts;
 
 namespace MyShell.Runtime;
 
 public static class ChangeStream
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     public static async Task Send(HttpContext context, Registry registry)
     {
         context.Response.ContentType = "text/event-stream";
@@ -18,7 +18,7 @@ public static class ChangeStream
                 var snapshot = registry.Read();
                 if (snapshot.Revision != revision)
                 {
-                    await context.Response.WriteAsync("data: " + JsonSerializer.Serialize(snapshot, Json) + "\n\n", token);
+                    await context.Response.WriteAsync("data: " + JsonSerializer.Serialize(snapshot.ToContract(), WidgetContractJson.Options) + "\n\n", token);
                     await context.Response.Body.FlushAsync(token);
                     revision = snapshot.Revision;
                 }

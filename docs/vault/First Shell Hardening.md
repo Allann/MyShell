@@ -85,8 +85,12 @@ as the first full-gauntlet stage; implementation and gates remain incomplete.
   unit-tested (see [[Shell Contributions]]).
 - 2026-12-05: alignment step 3 is developed. There is a single contract source,
   and `hosting` is split from the manifest, still contract v1. See [[Widget Contract]].
+- 2026-12-05: alignment step 4a is developed. The runtime stores a closed lifecycle
+  (`src/Runtime.Domain`) instead of string states, the snapshot joins the schema,
+  and the shell uses the generated union. See [[Widget Availability]]. Next is 4b,
+  the pure reconciliation `Plan`.
 
-- 2026-12-05: remaining steps resequenced around the runtime reconciler and [[Prior Art]] seams (widget SDK, single contract source, central enablement) in the [refactor prompt](../prompts/prior-art-alignment-refactor.md). Proposed sequence; not started. Behaviour-preserving only.
+- 2026-12-05: remaining steps resequenced around the runtime reconciler and [[Prior Art]] seams (widget SDK, single contract source, central enablement) in the [refactor prompt](../prompts/prior-art-alignment-refactor.md). ~~Proposed sequence; not started.~~ Agreed and in progress (steps 1–4a developed). Behaviour-preserving only.
 
 [Hardening prompt](../prompts/first-shell-hardening.md) ·
 [Feature agreement](../features/first-shell-scenario.md) ·

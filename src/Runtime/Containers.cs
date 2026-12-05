@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net.Http.Json;
+using MyShell.Runtime.Domain;
 using MyShell.WidgetContracts;
 
 namespace MyShell.Runtime;
@@ -14,7 +15,7 @@ public sealed class Containers(IConfiguration configuration, Registry registry) 
     public string? Address(string id) => _endpoints.GetValueOrDefault(id)?.Address;
     private string ShellOrigin => configuration["Shell:Origin"] ?? "https://shell.dev.localhost:7443";
 
-    public async Task Activate(Widget widget, WidgetRelease release, string archive, CancellationToken token)
+    public async Task Activate(InstalledWidget widget, WidgetRelease release, string archive, CancellationToken token)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(TimeSpan.FromSeconds(50));
@@ -24,7 +25,8 @@ public sealed class Containers(IConfiguration configuration, Registry registry) 
         var port = hosting.ContainerPort + "/tcp";
         var container = Prefix + "-" + declared.Id;
         var ownedImage = "localhost/" + Prefix + "-" + declared.Id + ":installed";
-        widget = widget with { State = "importing", Container = container, Image = ownedImage };
+        var deployment = new Deployment(container, ownedImage);
+        widget = widget with { Lifecycle = new WidgetLifecycle.Importing(deployment) };
         registry.Put(widget);
         try
         {
@@ -34,7 +36,7 @@ public sealed class Containers(IConfiguration configuration, Registry registry) 
             // The widget accepts presentation commands only from this shell origin.
             await Run(ct, "run", "--detach", "--name", container, "--publish", "127.0.0.1::" + hosting.ContainerPort,
                 "--env", "MYSHELL_SHELL_ORIGIN=" + ShellOrigin, ownedImage);
-            registry.Put(widget = widget with { State = "starting" });
+            registry.Put(widget = widget with { Lifecycle = new WidgetLifecycle.Starting(deployment) });
             registry.Log(widget.Id, "Container started; waiting for readiness");
             var endpoint = new Endpoint("http://" + (await Run(ct, "port", container, port)).Trim(), hosting);
             await WaitReady(endpoint, ct);
@@ -45,7 +47,7 @@ public sealed class Containers(IConfiguration configuration, Registry registry) 
             _endpoints[widget.Id] = endpoint;
             var shell = new Uri(ShellOrigin);
             var origin = new UriBuilder(shell.Scheme, widget.Id + ".dev.localhost", shell.Port).Uri.GetLeftPart(UriPartial.Authority);
-            registry.Put(widget with { State = "ready", Origin = origin, Manifest = declared });
+            registry.Put(widget with { Lifecycle = new WidgetLifecycle.Ready(deployment, new Serving(origin, declared)) });
             registry.Log(widget.Id, "Widget ready");
         }
         catch
@@ -74,13 +76,14 @@ public sealed class Containers(IConfiguration configuration, Registry registry) 
         }
     }
 
-    public async Task Remove(Widget widget, CancellationToken token)
+    public async Task Remove(InstalledWidget widget, CancellationToken token)
     {
-        if (widget.Container is not null) await Run(token, "rm", "--force", "--ignore", widget.Container);
+        var deployment = WidgetLifecycle.DeploymentOf(widget.Lifecycle);
+        if (deployment is not null) await Run(token, "rm", "--force", "--ignore", deployment.Container);
         registry.Log(widget.Id, "Container cleanup complete");
-        if (widget.Image is not null && widget.Container is not null) await Run(token, "rmi", "--ignore", widget.Image);
+        if (deployment is not null) await Run(token, "rmi", "--ignore", deployment.Image);
         _endpoints.TryRemove(widget.Id, out _);
-        registry.Put(widget with { State = "removed", Origin = null });
+        registry.Put(widget with { Lifecycle = WidgetLifecycle.CompleteRemoval(widget.Lifecycle) });
         registry.Log(widget.Id, "Widget removed; image-tag cleanup complete");
     }
 
@@ -89,9 +92,9 @@ public sealed class Containers(IConfiguration configuration, Registry registry) 
     {
         var widget = registry.Read().Widgets.SingleOrDefault(w => w.Id == id);
         if (widget is null) return Results.NotFound();
-        var capability = widget.Manifest?.Capabilities.SingleOrDefault(c => c.Id == capabilityId);
-        if (widget.State == "ready" && capability is null) return Results.NotFound();
-        if (widget.State != "ready" || capability is null || !_endpoints.TryGetValue(id, out var endpoint)) return Results.Conflict();
+        if (widget.Lifecycle is not WidgetLifecycle.Ready ready || !_endpoints.TryGetValue(id, out var endpoint)) return Results.Conflict();
+        var capability = ready.Serving.Manifest.Capabilities.SingleOrDefault(c => c.Id == capabilityId);
+        if (capability is null) return Results.NotFound();
         if (!await Healthy(endpoint, token)) return Results.Conflict();
         using var body = new MemoryStream();
         await request.Body.CopyToAsync(body, token);
@@ -113,13 +116,13 @@ public sealed class Containers(IConfiguration configuration, Registry registry) 
         }
     }
 
-    public async Task Refresh(Widget widget, CancellationToken token)
+    public async Task Refresh(InstalledWidget widget, CancellationToken token)
     {
-        if (widget.State is not ("ready" or "unavailable") || !_endpoints.TryGetValue(widget.Id, out var endpoint)) return;
-        var state = await Healthy(endpoint, token) ? "ready" : "unavailable";
-        if (state == widget.State) return;
-        registry.Put(widget with { State = state });
-        registry.Log(widget.Id, "Widget " + state);
+        if (widget.Lifecycle is not (WidgetLifecycle.Ready or WidgetLifecycle.Unavailable) || !_endpoints.TryGetValue(widget.Id, out var endpoint)) return;
+        var next = WidgetLifecycle.Refresh(widget.Lifecycle, await Healthy(endpoint, token));
+        if (ReferenceEquals(next, widget.Lifecycle)) return;
+        registry.Put(widget with { Lifecycle = next });
+        registry.Log(widget.Id, "Widget " + WidgetLifecycle.StateName(next));
     }
 
     private async Task<bool> Healthy(Endpoint endpoint, CancellationToken token)

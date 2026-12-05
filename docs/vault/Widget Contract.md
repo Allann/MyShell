@@ -31,7 +31,13 @@ other contributors build against, which the [[Project Goal]] needs.
   and capability ids.
 - Numbers must be JSON numbers. Since 2026-12-05, a port written as a string makes
   the release invalid.
-- Not yet covered: the runtime's registry snapshot. It joins the schema when the
-  runtime's lifecycle is modelled (alignment step 4).
+- ~~Not yet covered: the runtime's registry snapshot.~~ Covered 2026-12-05:
+  - `RuntimeSnapshot`, `Interaction` and `WidgetStatus` describe what the shell
+    receives. `WidgetStatus` is a union keyed by `state` (see [[Widget Availability]]),
+    and each branch states which fields are guaranteed. For example, `ready` always
+    has an origin and a manifest, and `failed` always has an error.
+  - The JSON is unchanged. The shell uses the generated union types.
+  - `tests/Runtime.Domain.Tests` checks that every reachable lifecycle state
+    conforms to its branch.
 
 [[Third-Party Widgets]] · [[Widget Distribution]] · [[Shell Contributions]] · [[Ecosystem Map]]

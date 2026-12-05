@@ -238,8 +238,27 @@ it and update usage. Compilation/setup failures are not red steps.
     - integrated Chrome/HTTPS/Podman 1.
   - The prepare script's `release.json` validates against the schema with an
     independent validator (Python `jsonschema`).
-- Remaining: domain/lifecycle types, decomposition and container seam, SQLite store
-  and reconciliation, allocation, push notifications, thin host, Reqnroll bindings
+- Prior-art alignment step 4a, closed runtime lifecycle (2026-12-05; owner decision
+  Q2 = exactly today's seven states):
+  - `src/Runtime.Domain` holds `WidgetLifecycle`, where each state carries only its
+    valid data, plus pure transitions and the projection to the wire status. 18 of
+    its 19 first tests failed against a stub; the 19th was satisfied by the stub.
+  - The registry stores it. The JSON is unchanged.
+  - The snapshot schema is a union keyed by `state`. Drift and conformance tests
+    caught each deliberate snapshot-schema mutation once the conformance test also
+    covered unread releases.
+  - Results:
+    - domain 20;
+    - contracts 46;
+    - unit 26;
+    - shell browser 10 (1 skipped);
+    - calculator browser 4;
+    - runtime 20, including real Podman;
+    - calculator HTTP 12;
+    - integrated Chrome/HTTPS/Podman 1.
+- Remaining (alignment steps 4b–8): pure reconciliation `Plan`; ports, adapters and
+  the SQLite catalog with allocation; an executor replacing `ReleaseMonitor` and
+  `Containers`; push change feed, ingress slice and thin host; Reqnroll bindings
   and aln gates. Limitation: the shell origin is fixed per container at creation.
 
 ### Baseline before hardening — 2026-12-05

@@ -1,23 +1,25 @@
+using MyShell.Runtime.Domain;
 using MyShell.WidgetContracts;
 
 namespace MyShell.Runtime;
 
-public record Widget(string Id, string Title, string Version, string? Origin, string State,
-    string? Container, string? Image, string ReleasePath, WidgetManifest? Manifest, string? Error);
-public record Interaction(DateTimeOffset At, string Id, string Message);
-public record Snapshot(Widget[] Widgets, Interaction[] Logs, long Revision);
+/// <summary>Registry contents at one revision.</summary>
+public sealed record RegistryState(InstalledWidget[] Widgets, Interaction[] Logs, long Revision)
+{
+    public RuntimeSnapshot ToContract() => new([.. Widgets.Select(widget => widget.ToStatus())], Logs, Revision);
+}
 
 public sealed class Registry
 {
     private readonly object _gate = new();
-    private readonly Dictionary<string, Widget> _widgets = new();
+    private readonly Dictionary<string, InstalledWidget> _widgets = new();
     private readonly List<Interaction> _logs = [];
     private long _revision;
-    public Snapshot Read()
+    public RegistryState Read()
     {
         lock (_gate) return new([.. _widgets.Values], [.. _logs], _revision);
     }
-    public void Put(Widget widget)
+    public void Put(InstalledWidget widget)
     {
         lock (_gate) { _widgets[widget.Id] = widget; _revision++; }
     }

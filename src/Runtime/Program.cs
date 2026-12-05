@@ -49,9 +49,9 @@ public class Program
             app.UseStaticFiles(new StaticFileOptions { FileProvider = new PhysicalFileProvider(assets) });
             app.MapGet("/", () => Results.File(Path.Combine(assets, "index.html"), "text/html"));
         }
-        app.MapGet("/api/widgets", (Registry registry) => registry.Read().Widgets);
+        app.MapGet("/api/widgets", (Registry registry) => registry.Read().ToContract().Widgets);
         app.MapGet("/api/logs", (Registry registry) => registry.Read().Logs);
-        app.MapGet("/api/snapshot", (Registry registry) => registry.Read());
+        app.MapGet("/api/snapshot", (Registry registry) => registry.Read().ToContract());
         app.MapGet("/api/changes", ChangeStream.Send);
         app.MapPost("/api/widgets/{id}/capabilities/{capability}", (string id, string capability, HttpRequest request, Containers containers, CancellationToken token) =>
             containers.InvokeCapability(id, capability, request, token));

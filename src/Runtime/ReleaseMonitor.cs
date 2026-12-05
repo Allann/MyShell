@@ -1,3 +1,4 @@
+using MyShell.Runtime.Domain;
 using MyShell.WidgetContracts;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -60,7 +61,7 @@ public sealed class ReleaseMonitor(IConfiguration configuration, Registry regist
             job.Stop.Cancel();
             foreach (var widget in registry.Read().Widgets.Where(w => w.ReleasePath == missing))
             {
-                registry.Put(widget with { State = "removing" });
+                registry.Put(widget with { Lifecycle = WidgetLifecycle.BeginRemoval(widget.Lifecycle) });
                 registry.Log(widget.Id, "Release removed; container cleanup starting");
             }
             _removals[missing] = RemoveAfterInstallation(missing, job);
@@ -80,7 +81,7 @@ public sealed class ReleaseMonitor(IConfiguration configuration, Registry regist
             try { await containers.Remove(widget, cleanup.Token); }
             catch (Exception error) when (error is InvalidOperationException or OperationCanceledException)
             {
-                registry.Put(widget with { State = "removing", Error = error.Message });
+                registry.Put(widget with { Lifecycle = WidgetLifecycle.CleanupFailed(widget.Lifecycle, error.Message) });
                 registry.Log(widget.Id, "Cleanup failed: " + error.Message);
             }
         }
@@ -95,7 +96,7 @@ public sealed class ReleaseMonitor(IConfiguration configuration, Registry regist
     private async Task Validate(string folder, CancellationToken token)
     {
         var id = Path.GetFileName(folder);
-        Widget widget = new(id, id, "", null, "starting", null, null, folder, null, null);
+        InstalledWidget widget = new(id, id, "", folder, null, new WidgetLifecycle.Starting(null));
         string? cache = null;
         registry.Log(id, "Release detected");
         try
@@ -107,7 +108,7 @@ public sealed class ReleaseMonitor(IConfiguration configuration, Registry regist
             var problems = WidgetContractValidation.Validate(release);
             if (problems.Count > 0) throw new InvalidDataException(string.Join(" ", problems.Select(problem => problem.Message)));
             id = release!.Manifest.Id;
-            widget = widget with { Id = id, Title = release.Manifest.Title, Version = release.Manifest.Version, Image = release.Image };
+            widget = widget with { Id = id, Title = release.Manifest.Title, Version = release.Manifest.Version, ReleaseImage = release.Image };
             registry.Put(widget);
             var archive = Path.Combine(folder, "image.tar");
             RequireRegular(archive);
@@ -126,7 +127,7 @@ public sealed class ReleaseMonitor(IConfiguration configuration, Registry regist
         }
         catch (Exception error) when (error is IOException or InvalidDataException or JsonException or UnauthorizedAccessException or InvalidOperationException or HttpRequestException || (error is OperationCanceledException && !token.IsCancellationRequested))
         {
-            registry.Put(widget with { State = "failed", Error = error.Message });
+            registry.Put(widget with { Lifecycle = new WidgetLifecycle.Failed(error.Message) });
             registry.Log(id, error.Message);
             logger.LogWarning("Release {Id} rejected: {Message}", id, error.Message);
         }

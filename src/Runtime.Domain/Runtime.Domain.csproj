@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Pure runtime domain: no I/O, no hosting. -->
+  <PropertyGroup><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><TreatWarningsAsErrors>true</TreatWarningsAsErrors><RootNamespace>MyShell.Runtime.Domain</RootNamespace></PropertyGroup>
+  <ItemGroup><ProjectReference Include="../Widget.Contracts/Widget.Contracts.csproj" /></ItemGroup>
+</Project>

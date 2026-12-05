@@ -24,6 +24,14 @@ export type Text = string;
  * via the `definition` "OriginRelativePath".
  */
 export type OriginRelativePath = string;
+/**
+ * A widget as the runtime reports it. Fields guaranteed in each lifecycle state are stated by its branch.
+ *
+ * This interface was referenced by `WidgetRelease`'s JSON-Schema
+ * via the `definition` "WidgetStatus".
+ */
+export type WidgetStatus =
+  WidgetStarting | WidgetImporting | WidgetReady | WidgetUnavailable | WidgetFailed | WidgetRemoving | WidgetRemoved;
 
 /**
  * What the runtime needs to install and run an approved widget.
@@ -106,4 +114,150 @@ export interface WidgetHosting {
   containerPort: number;
   healthPath: OriginRelativePath;
   manifestPath: OriginRelativePath;
+}
+/**
+ * Release being verified, or container started and awaiting readiness.
+ *
+ * This interface was referenced by `WidgetRelease`'s JSON-Schema
+ * via the `definition` "WidgetStarting".
+ */
+export interface WidgetStarting {
+  id: string;
+  title: string;
+  version: string;
+  origin: null;
+  state: 'starting';
+  container: string | null;
+  image: string;
+  releasePath: string;
+  manifest: null;
+  error: null;
+}
+/**
+ * Image archive being imported.
+ *
+ * This interface was referenced by `WidgetRelease`'s JSON-Schema
+ * via the `definition` "WidgetImporting".
+ */
+export interface WidgetImporting {
+  id: string;
+  title: string;
+  version: string;
+  origin: null;
+  state: 'importing';
+  container: string;
+  image: string;
+  releasePath: string;
+  manifest: null;
+  error: null;
+}
+/**
+ * Serving its views and capabilities.
+ *
+ * This interface was referenced by `WidgetRelease`'s JSON-Schema
+ * via the `definition` "WidgetReady".
+ */
+export interface WidgetReady {
+  id: string;
+  title: string;
+  version: string;
+  origin: string;
+  state: 'ready';
+  container: string;
+  image: string;
+  releasePath: string;
+  manifest: WidgetManifest;
+  error: null;
+}
+/**
+ * Installed, but its health check is failing.
+ *
+ * This interface was referenced by `WidgetRelease`'s JSON-Schema
+ * via the `definition` "WidgetUnavailable".
+ */
+export interface WidgetUnavailable {
+  id: string;
+  title: string;
+  version: string;
+  origin: string;
+  state: 'unavailable';
+  container: string;
+  image: string;
+  releasePath: string;
+  manifest: WidgetManifest;
+  error: null;
+}
+/**
+ * Release rejected or installation failed; nothing is running.
+ *
+ * This interface was referenced by `WidgetRelease`'s JSON-Schema
+ * via the `definition` "WidgetFailed".
+ */
+export interface WidgetFailed {
+  id: string;
+  title: string;
+  version: string;
+  origin: null;
+  state: 'failed';
+  container: null;
+  image: string | null;
+  releasePath: string;
+  manifest: null;
+  error: string;
+}
+/**
+ * Release withdrawn; container cleanup in progress or failed (error). Keeps what the prior state had.
+ *
+ * This interface was referenced by `WidgetRelease`'s JSON-Schema
+ * via the `definition` "WidgetRemoving".
+ */
+export interface WidgetRemoving {
+  id: string;
+  title: string;
+  version: string;
+  origin: string | null;
+  state: 'removing';
+  container: string | null;
+  image: string | null;
+  releasePath: string;
+  manifest: WidgetManifest | null;
+  error: string | null;
+}
+/**
+ * Container and owned image removed.
+ *
+ * This interface was referenced by `WidgetRelease`'s JSON-Schema
+ * via the `definition` "WidgetRemoved".
+ */
+export interface WidgetRemoved {
+  id: string;
+  title: string;
+  version: string;
+  origin: null;
+  state: 'removed';
+  container: string | null;
+  image: string | null;
+  releasePath: string;
+  manifest: WidgetManifest | null;
+  error: string | null;
+}
+/**
+ * This interface was referenced by `WidgetRelease`'s JSON-Schema
+ * via the `definition` "Interaction".
+ */
+export interface Interaction {
+  at: string;
+  id: string;
+  message: string;
+}
+/**
+ * The runtime registry as the shell receives it (GET /api/snapshot and the change stream).
+ *
+ * This interface was referenced by `WidgetRelease`'s JSON-Schema
+ * via the `definition` "RuntimeSnapshot".
+ */
+export interface RuntimeSnapshot {
+  widgets: WidgetStatus[];
+  logs: Interaction[];
+  revision: number;
 }
