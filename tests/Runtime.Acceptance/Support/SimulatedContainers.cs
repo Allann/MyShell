@@ -5,6 +5,40 @@ using MyShell.WidgetContracts;
 
 namespace Runtime.Acceptance.Support;
 
+/// <summary>
+/// Holds calls until released, counting how many are in flight at once. Open by default; a held gate
+/// lets a scenario observe concurrency.
+/// </summary>
+public sealed class Gate
+{
+    private TaskCompletionSource _released = Open();
+    private int _inFlight, _maximum;
+    public int InFlight => Volatile.Read(ref _inFlight);
+    public int MaximumInFlight => Volatile.Read(ref _maximum);
+    public void Hold() => _released = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    public void Release() => _released.TrySetResult();
+
+    public async Task<T> Pass<T>(Func<T> call, CancellationToken token)
+    {
+        var inFlight = Interlocked.Increment(ref _inFlight);
+        for (var maximum = MaximumInFlight; inFlight > maximum; maximum = MaximumInFlight)
+            Interlocked.CompareExchange(ref _maximum, inFlight, maximum);
+        try
+        {
+            await _released.Task.WaitAsync(token);
+            return call();
+        }
+        finally { Interlocked.Decrement(ref _inFlight); }
+    }
+
+    private static TaskCompletionSource Open()
+    {
+        var open = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        open.SetResult();
+        return open;
+    }
+}
+
 /// <summary>Ordered record of effects across the simulated container runtime, probe and verifier.</summary>
 public sealed class EffectLog
 {
@@ -38,6 +72,10 @@ public sealed class SimulatedContainers(EffectLog effects) : IContainerRuntime
     private int _nextPort = 41000;
 
     public int Starts { get; private set; }
+    /// <summary>Container starts pass through this gate.</summary>
+    public Gate StartGate { get; } = new();
+    /// <summary>Containers started from these source images never become responsive.</summary>
+    public HashSet<string> UnresponsiveImages { get; } = new(StringComparer.Ordinal);
     public int Loads { get; private set; }
 
     public static byte[] ArchiveFor(string image) => Encoding.UTF8.GetBytes("image:" + image);
@@ -68,18 +106,18 @@ public sealed class SimulatedContainers(EffectLog effects) : IContainerRuntime
         return Task.CompletedTask;
     }
 
-    public Task StartContainer(ContainerSpec spec, CancellationToken token)
+    public Task StartContainer(ContainerSpec spec, CancellationToken token) => StartGate.Pass(() =>
     {
         lock (_gate)
         {
-            if (!_imageSources.ContainsKey(spec.Image)) throw new InvalidOperationException("Podman run: no image " + spec.Image);
+            if (!_imageSources.TryGetValue(spec.Image, out var source)) throw new InvalidOperationException("Podman run: no image " + spec.Image);
             if (_containers.ContainsKey(spec.Name)) throw new InvalidOperationException("Podman run: name in use " + spec.Name);
-            _containers[spec.Name] = new(spec.Name, spec.Image, spec.ContainerPort, _nextPort++, spec.Labels);
+            _containers[spec.Name] = new(spec.Name, spec.Image, spec.ContainerPort, _nextPort++, spec.Labels) { Responsive = !UnresponsiveImages.Contains(source) };
             Starts++;
         }
         effects.Add("start " + spec.Name);
-        return Task.CompletedTask;
-    }
+        return true;
+    }, token);
 
     public Task<string> PublishedAddress(string container, int containerPort, CancellationToken token)
     {
@@ -131,13 +169,16 @@ public sealed class SimulatedContainers(EffectLog effects) : IContainerRuntime
 /// <summary>Probe of simulated containers: healthy while running and responsive; serves the manifest of the image's release.</summary>
 public sealed class SimulatedProbe(SimulatedContainers containers, EffectLog effects, Func<string, WidgetManifest?> manifestOfImage) : IWidgetProbe
 {
-    public Task<bool> IsHealthy(string address, string healthPath, CancellationToken token)
+    /// <summary>Health responses pass through this gate.</summary>
+    public Gate HealthGate { get; } = new();
+
+    public Task<bool> IsHealthy(string address, string healthPath, CancellationToken token) => HealthGate.Pass(() =>
     {
         var container = Resolve(address);
         var healthy = container is { Running: true, Responsive: true };
         effects.Add($"health {container?.Name ?? address} {(healthy ? "ok" : "failed")}");
-        return Task.FromResult(healthy);
-    }
+        return healthy;
+    }, token);
 
     public Task<WidgetManifest?> ReadManifest(string address, string manifestPath, CancellationToken token)
     {

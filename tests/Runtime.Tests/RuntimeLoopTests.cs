@@ -71,7 +71,7 @@ public class RuntimeLoopTests
         var runtime = new NoContainers();
         var containers = new Containers(configuration, registry, runtime, new NoProbe());
         var agent = new RuntimeAgent(source, new NoVerifier(), new NoCache(), new EmptyCatalog(), runtime, registry, containers,
-            new AllocationSettings(new Uri("https://shell.dev.localhost:7443"), "test"), NullLogger<RuntimeAgent>.Instance);
+            new AllocationSettings(new Uri("https://shell.dev.localhost:7443"), "test"), RuntimeLimits.Default, NullLogger<RuntimeAgent>.Instance);
         return (new RuntimeLoop(agent, source, time, RuntimeLoopOptions.Default), source, time, containers);
     }
 

@@ -44,6 +44,7 @@ public sealed class RuntimeWorld : IAsyncDisposable
     public RuntimeAgent? Agent { get; private set; }
     public MyShell.Runtime.Containers? Endpoints { get; private set; }
     public RuntimeLoop? Loop { get; private set; }
+    public RuntimeLimits Limits { get; set; } = RuntimeLimits.Default;
     /// <summary>The loop's clock; it moves only when a scenario advances it.</summary>
     public FakeTimeProvider Time { get; } = new();
     /// <summary>Folder notifications from the real watcher, which a scenario can stop delivering.</summary>
@@ -105,7 +106,7 @@ public sealed class RuntimeWorld : IAsyncDisposable
         }).Build();
         Endpoints = new MyShell.Runtime.Containers(configuration, Registry, Containers, Probe);
         Agent = new RuntimeAgent(Source, new RecordingVerifier(new Sha256ReleaseVerifier(), Effects), Cache, Catalog,
-            Containers, Registry, Endpoints, Allocation, NullLogger<RuntimeAgent>.Instance);
+            Containers, Registry, Endpoints, Allocation, Limits, NullLogger<RuntimeAgent>.Instance);
         _running = new CancellationTokenSource();
     }
 
@@ -113,6 +114,12 @@ public sealed class RuntimeWorld : IAsyncDisposable
     {
         if (Agent is null) return;
         await _running!.CancelAsync();
+        foreach (var tick in _ticks)
+        {
+            try { await tick; }
+            catch (OperationCanceledException) { }
+        }
+        _ticks.Clear();
         if (_loopRun is not null) await _loopRun;
         else await Agent.DisposeAsync();
         (_loopRun, Loop) = (null, null);
@@ -126,6 +133,18 @@ public sealed class RuntimeWorld : IAsyncDisposable
         await Stop();
         await Start();
     }
+
+    /// <summary>
+    /// Starts one safety rescan without waiting for it or the work it starts, as the loop would while other work is
+    /// held. The tick is collected when the runtime stops.
+    /// </summary>
+    public void BeginTick()
+    {
+        var token = _running!.Token;
+        _ticks.Add(Task.Run(() => Agent!.Tick(token)));
+    }
+
+    private readonly List<Task> _ticks = [];
 
     /// <summary>One safety rescan, then waits for the work it started.</summary>
     public async Task Rescan()

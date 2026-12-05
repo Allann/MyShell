@@ -55,8 +55,19 @@ status_date: 2026-12-05
   - RH05–RH09 (16 Reqnroll scenarios) pass against real SQLite, real folders and a
     simulated container runtime. Three hand-made mutants (adopt unowned, skip cache
     verify, remove all owned) were each killed.
-  - Still open: duplicate widget ids across two folders (AC-20), and the push
-    change feed and filesystem notifications (step 7).
+  - Still open: duplicate widget ids across two folders (AC-20). ~~The push change
+    feed and filesystem notifications (step 7).~~ Developed 2026-12-05; see below.
+- Developed 2026-12-05 (step 7): when the agent works, and how much at once.
+  - `RuntimeLoop` ticks after a folder notification settles (250 ms, coalescing
+    further notifications) or after the 5 s safety rescan, whichever comes first.
+    It uses `TimeProvider`. `FolderReleaseSource.Watch` uses a recursive
+    `FileSystemWatcher`; lost notifications are recovered by the rescan (RH10).
+  - `RuntimeLimits` default to 4 install/recreate jobs and 4 health probes in
+    flight; further work waits for a slot. A health cycle runs in the background,
+    and a cycle still running is not stacked, so a slow probe or a slow activation
+    never delays discovery or removal (RH12).
+  - The registry change feed is described in [[Shell Contributions]] terms in the
+    feature spec: each subscriber gets a capacity-1 latest-revision channel (RH11).
 - Known quirk, preserved: a release published without `image.tar` fails to install,
   and on the next scan it is also reported as "files missing; running widget
   retained", although nothing is running. Changing the message needs a decision.

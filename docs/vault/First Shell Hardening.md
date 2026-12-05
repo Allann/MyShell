@@ -99,8 +99,15 @@ as the first full-gauntlet stage; implementation and gates remain incomplete.
   the `RuntimeAgent` executor with start-up reconciliation, replacing
   `ReleaseMonitor`. All 16 RH05–RH09 scenarios pass (see [[Widget Execution]]).
   Next is step 7: change feed, ingress slice and thin host.
+- 2026-12-05: step 7, part 1 is developed. It adds the bounded registry change feed
+  (SSE no longer polls), folder notifications with a 5 s safety rescan, and
+  concurrency limits for installation and health work. RH10–RH12 pass, apart from
+  the shell fallback scenario, which Playwright covers. A shutdown defect that
+  predates this work was found and fixed: a connected shell held shutdown for 30 s.
+  Still to do in step 7: the ingress slice, the thin host and the required Podman
+  connection.
 
-- 2026-12-05: remaining steps resequenced around the runtime reconciler and [[Prior Art]] seams (widget SDK, single contract source, central enablement) in the [refactor prompt](../prompts/prior-art-alignment-refactor.md). ~~Proposed sequence; not started.~~ Agreed and in progress (steps 1–6 developed). Behaviour-preserving only.
+- 2026-12-05: remaining steps resequenced around the runtime reconciler and [[Prior Art]] seams (widget SDK, single contract source, central enablement) in the [refactor prompt](../prompts/prior-art-alignment-refactor.md). ~~Proposed sequence; not started.~~ Agreed and in progress (steps 1–6 developed; step 7 partly). Behaviour-preserving only.
 
 [Hardening prompt](../prompts/first-shell-hardening.md) ·
 [Feature agreement](../features/first-shell-scenario.md) ·

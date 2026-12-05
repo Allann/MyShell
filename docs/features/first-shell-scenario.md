@@ -308,7 +308,38 @@ it and update usage. Compilation/setup failures are not red steps.
   waited the 30 s host shutdown timeout. This predates the change feed.
   `ShutdownTests` with real Kestrel was red at 30.0 s. The stream now also ends on
   `ApplicationStopping`, and shutdown takes 0.2 s.
-- Remaining (alignment steps 7–8): push change feed, ingress slice and thin host;
+- Prior-art alignment step 7, part 1: change feed, notifications and limits
+  (2026-12-05; owner chose to deliver RH10–RH12 in this step).
+  - `Registry.Subscribe`: each observer gets a bounded latest-revision channel
+    (capacity 1, DropOldest), with the current revision delivered first. Disposing
+    it releases the subscription. Storing an identical widget is no change. SSE waits
+    on its subscription instead of polling every 250 ms.
+  - `RuntimeLoop`: ticks on settled folder notifications or the 5 s safety rescan.
+  - `RuntimeLimits`: at most 4 installations and 4 health probes in flight. Health
+    refresh uses `TryReplace`, so it cannot overwrite a concurrent removal.
+  - Bindings were red, then green:
+    - RH10: a lost notification is found by the 5 s rescan on a fake clock.
+    - RH11: slow subscriber, unchanged registry, disconnect.
+    - RH12: activation limit, health limit, slow activation. Slow activation passed
+      before any change; the agent never awaited install jobs.
+  - The RH11 disconnected-shell fallback scenario is shell behaviour. It is covered
+    by Playwright `lifecycle.spec.ts` and stays unbound in Reqnroll.
+  - A hang during RH12 development was a harness defect: a step awaited a tick that
+    was waiting on held probes. It is fixed in `RuntimeWorld.BeginTick`.
+  - Mutants killed: 2 in the change feed, 3 in the loop (one only after a stronger
+    coalescing check) and 2 in the limits.
+  - Results (`TestResults/2026-12-05/refactor-step7`):
+    - domain 47;
+    - infrastructure 8;
+    - contracts 46;
+    - calculator HTTP 12;
+    - runtime 32, including real Podman;
+    - acceptance 23 of 24 (the 1 is the unbound fallback scenario);
+    - unit 26;
+    - shell browser 10;
+    - calculator browser 4;
+    - integrated Chrome/HTTPS/Podman 1.
+- Remaining (alignment steps 7–8): ~~push change feed,~~ ingress slice and thin host;
   the remaining Reqnroll bindings and aln gates. ~~Limitation: the shell origin is
   fixed per container at creation.~~ This limitation still holds.
 

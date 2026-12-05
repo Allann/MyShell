@@ -35,6 +35,7 @@ public class Program
             return new AllocationSettings(new Uri(configuration["Shell:Origin"] ?? "https://shell.dev.localhost:7443"), configuration["Shell:ResourcePrefix"] ?? "myshell-local");
         });
         builder.Services.AddSingleton<Containers>();
+        builder.Services.AddSingleton(RuntimeLimits.Default);
         builder.Services.AddSingleton<RuntimeAgent>();
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddSingleton(RuntimeLoopOptions.Default);

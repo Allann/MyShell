@@ -6,6 +6,12 @@ using MyShell.WidgetContracts;
 
 namespace MyShell.Runtime;
 
+/// <summary>How much installation and health work may run at once, whatever the number of widgets.</summary>
+public sealed record RuntimeLimits(int Installations, int HealthProbes)
+{
+    public static RuntimeLimits Default { get; } = new(4, 4);
+}
+
 /// <summary>
 /// Executor of the reconciler. On start it reconciles the installation catalog with the approved folder and the
 /// containers this runtime owns; on each tick it applies <see cref="Reconciler.Plan"/> to the approved folder.
@@ -13,7 +19,8 @@ namespace MyShell.Runtime;
 /// </summary>
 public sealed class RuntimeAgent(
     IReleaseSource source, IReleaseVerifier verifier, IReleaseCache cache, IInstallationCatalog catalog,
-    IContainerRuntime runtime, Registry registry, Containers containers, AllocationSettings allocation, ILogger<RuntimeAgent> logger) : IAsyncDisposable
+    IContainerRuntime runtime, Registry registry, Containers containers, AllocationSettings allocation, RuntimeLimits limits,
+    ILogger<RuntimeAgent> logger) : IAsyncDisposable
 {
     private sealed record Job(CancellationTokenSource Stop, Task Work);
 
@@ -22,6 +29,9 @@ public sealed class RuntimeAgent(
     private readonly ConcurrentQueue<string> _completedRemovals = new();
     private Tracking _tracking = Tracking.Empty;
     private RuntimeIdentity? _owner;
+    public RuntimeLimits Limits { get; } = limits;
+    private readonly SemaphoreSlim _installationSlots = new(limits.Installations, limits.Installations);
+    private Task _healthCycle = Task.CompletedTask;
 
     private RuntimeIdentity Owner => _owner ?? throw new InvalidOperationException("The runtime agent has not started.");
 
@@ -62,6 +72,7 @@ public sealed class RuntimeAgent(
         _tracking = plan.Next;
         // Withdrawals start after the whole plan is applied, so their widgets are already marked removing.
         var withdrawals = new List<string>();
+        var probes = new List<string>();
         foreach (var action in plan.Actions)
         {
             switch (action)
@@ -80,19 +91,28 @@ public sealed class RuntimeAgent(
                     var reported = registry.Read().Widgets.FirstOrDefault(widget => widget.ReleasePath == partial.Folder)?.Id ?? Path.GetFileName(partial.Folder);
                     registry.Log(reported, "Invalid release: files missing; running widget retained");
                     break;
-                case ReconcileAction.ProbeHealth probe when Widget(probe.WidgetId) is { } widget:
-                    await containers.Refresh(widget, token);
+                case ReconcileAction.ProbeHealth probe:
+                    probes.Add(probe.WidgetId);
                     break;
             }
         }
         foreach (var folder in withdrawals) _removals[folder] = Withdraw(folder);
+        // A health cycle still running (a slow probe) is not stacked on: the next tick probes again.
+        if (_healthCycle.IsCompleted) _healthCycle = ProbeHealth(probes, token);
         await RecordInstalled(token);
     }
+
+    /// <summary>Probes widgets with at most <see cref="RuntimeLimits.HealthProbes"/> probes in flight, however many widgets there are.</summary>
+    private Task ProbeHealth(IReadOnlyList<string> ids, CancellationToken token) =>
+        Parallel.ForEachAsync(ids, new ParallelOptions { MaxDegreeOfParallelism = Limits.HealthProbes, CancellationToken = token }, async (id, ct) =>
+        {
+            if (Widget(id) is { } widget) await containers.Refresh(widget, ct);
+        });
 
     /// <summary>Waits for in-flight installations and removals.</summary>
     public async Task Settle()
     {
-        foreach (var work in _jobs.Values.Select(job => job.Work).Concat(_removals.Values).ToArray()) await Observe(work);
+        foreach (var work in _jobs.Values.Select(job => job.Work).Concat(_removals.Values).Append(_healthCycle).ToArray()) await Observe(work);
     }
 
     public async ValueTask DisposeAsync()
@@ -101,14 +121,23 @@ public sealed class RuntimeAgent(
         await Settle();
         foreach (var job in _jobs.Values) job.Stop.Dispose();
         _jobs.Clear();
+        _installationSlots.Dispose();
     }
 
     private InstalledWidget? Widget(string id) => registry.Read().Widgets.SingleOrDefault(widget => widget.Id == id);
 
+    /// <summary>Starts installation work for the folder; at most <see cref="RuntimeLimits.Installations"/> run at once, the rest wait for a slot.</summary>
     private void StartJob(string folder, Func<CancellationToken, Task> work, CancellationToken token)
     {
         var stop = CancellationTokenSource.CreateLinkedTokenSource(token);
-        _jobs[folder] = new(stop, work(stop.Token));
+        _jobs[folder] = new(stop, WithSlot(work, stop.Token));
+    }
+
+    private async Task WithSlot(Func<CancellationToken, Task> work, CancellationToken token)
+    {
+        await _installationSlots.WaitAsync(token);
+        try { await work(token); }
+        finally { _installationSlots.Release(); }
     }
 
     /// <summary>Reuses the installation's owned container, recreates a missing one from the verified cache, or fails.</summary>
