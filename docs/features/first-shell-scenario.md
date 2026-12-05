@@ -256,7 +256,16 @@ it and update usage. Compilation/setup failures are not red steps.
     - runtime 20, including real Podman;
     - calculator HTTP 12;
     - integrated Chrome/HTTPS/Podman 1.
-- Remaining (alignment steps 4b–8): pure reconciliation `Plan`; ports, adapters and
+- Prior-art alignment step 4b, pure reconciliation plan (2026-12-05):
+  - `Reconciler.Plan(scan, tracking, widgets) → actions + next tracking`
+    reproduces `ReleaseMonitor`'s folder rules.
+  - Tests: 9 examples, 8 CsCheck properties and the existing lifecycle tests, 37
+    in all. 10 failed against an empty plan; the rest are "nothing happens" rules.
+  - 6 hand-made mutants were killed.
+  - The settle property exposed a preserved quirk: a missing archive is also
+    reported as partial on the next scan (see the vault's Widget Execution note).
+  - Not yet wired in; no runtime behaviour changed.
+- Remaining (alignment steps 5–8): ports, adapters and
   the SQLite catalog with allocation; an executor replacing `ReleaseMonitor` and
   `Containers`; push change feed, ingress slice and thin host; Reqnroll bindings
   and aln gates. Limitation: the shell origin is fixed per container at creation.
