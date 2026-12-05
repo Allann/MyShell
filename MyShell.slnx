@@ -22,6 +22,7 @@
     <Project Path="tests/Calculator.Tests/Calculator.Tests.csproj" />
     <Project Path="tests/Runtime.Acceptance/Runtime.Acceptance.csproj" />
     <Project Path="tests/Runtime.Domain.Tests/Runtime.Domain.Tests.csproj" />
+    <Project Path="tests/Runtime.Infrastructure.Tests/Runtime.Infrastructure.Tests.csproj" />
     <Project Path="tests/Runtime.Tests/Runtime.Tests.csproj" />
     <Project Path="tests/Widget.Contracts.Tests/Widget.Contracts.Tests.csproj" />
   </Folder>

@@ -2,4 +2,7 @@
   <!-- Adapters for Runtime.Domain ports: Podman CLI, file system and HTTP. -->
   <PropertyGroup><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><TreatWarningsAsErrors>true</TreatWarningsAsErrors><RootNamespace>MyShell.Runtime.Infrastructure</RootNamespace></PropertyGroup>
   <ItemGroup><ProjectReference Include="../Runtime.Domain/Runtime.Domain.csproj" /></ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.0" />
+  </ItemGroup>
 </Project>
