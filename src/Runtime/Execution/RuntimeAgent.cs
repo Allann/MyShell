@@ -27,6 +27,9 @@ public sealed class RuntimeAgent(
     private readonly ConcurrentDictionary<string, Job> _jobs = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, Task> _removals = new(StringComparer.Ordinal);
     private readonly ConcurrentQueue<string> _completedRemovals = new();
+    // Widget id → the approved release folder that owns it. Claimed atomically, so of two simultaneous releases with
+    // the same id exactly one installs; the claim ends when that folder's installation fails or is cleaned up.
+    private readonly ConcurrentDictionary<string, string> _owners = new(StringComparer.Ordinal);
     private Tracking _tracking = Tracking.Empty;
     private RuntimeIdentity? _owner;
     public RuntimeLimits Limits { get; } = limits;
@@ -59,9 +62,32 @@ public sealed class RuntimeAgent(
                 registry.Log(installation.Release.Manifest.Id, "Approved release removed while stopped; uninstalled");
                 continue;
             }
-            _tracking = _tracking with { Tracked = _tracking.Tracked.SetItem(installation.ReleaseFolder, new TrackedRelease(PartialReported: false)) };
+            Track(installation.ReleaseFolder);
+            _owners[installation.Release.Manifest.Id] = installation.ReleaseFolder;
             await Resume(installation, token);
         }
+
+        foreach (var rejection in await catalog.Rejections(token))
+            await RestoreRejection(rejection, token);
+    }
+
+    private void Track(string folder) =>
+        _tracking = _tracking with { Tracked = _tracking.Tracked.SetItem(folder, new TrackedRelease(PartialReported: false)) };
+
+    /// <summary>A release rejected before the restart stays rejected, and visible, until its folder is removed.</summary>
+    private async Task RestoreRejection(RejectedRelease rejection, CancellationToken token)
+    {
+        if (!source.Exists(rejection.ReleaseFolder))
+        {
+            await catalog.ForgetRejection(rejection.ReleaseFolder, token);
+            return;
+        }
+        Track(rejection.ReleaseFolder);
+        if (_owners.TryGetValue(rejection.WidgetId, out var owner) && owner != rejection.ReleaseFolder)
+            registry.Log(rejection.WidgetId, "Release in " + rejection.ReleaseFolder + " remains rejected: " + rejection.Error);
+        else
+            registry.Put(new InstalledWidget(rejection.WidgetId, rejection.Title, rejection.Version, rejection.ReleaseFolder, rejection.Image,
+                new WidgetLifecycle.Failed(rejection.Error)));
     }
 
     /// <summary>
@@ -208,6 +234,16 @@ public sealed class RuntimeAgent(
             var problems = WidgetContractValidation.Validate(release);
             if (problems.Count > 0) throw new InvalidDataException(string.Join(" ", problems.Select(problem => problem.Message)));
             widget = widget with { Id = release!.Manifest.Id, Title = release.Manifest.Title, Version = release.Manifest.Version, ReleaseImage = release.Image };
+            var owner = _owners.GetOrAdd(widget.Id, folder);
+            if (owner != folder)
+            {
+                // The installed widget's registry entry, container and origin are left exactly as they are.
+                var problem = $"Duplicate widget identity '{widget.Id}': the release in {folder} is rejected because the widget is installed from {owner}.";
+                registry.Log(widget.Id, problem);
+                logger.LogWarning("{Problem}", problem);
+                await catalog.Reject(new(folder, widget.Id, widget.Title, widget.Version, widget.ReleaseImage, problem), token);
+                return;
+            }
             registry.Put(widget);
             var archive = source.Archive(folder);
             await Verify(archive, release.Sha256, token);
@@ -220,7 +256,12 @@ public sealed class RuntimeAgent(
             await catalog.Save(installation, token);
             await containers.Activate(widget, installation, Owner, cached, token);
             await catalog.Save(installation with { Phase = InstallationPhase.Installed }, token);
-        }, onFailure: () => Forget(installation));
+        }, onFailure: async error =>
+        {
+            _owners.TryRemove(new KeyValuePair<string, string>(widget.Id, folder));
+            await Forget(installation);
+            await catalog.Reject(new(folder, widget.Id, widget.Title, widget.Version, widget.ReleaseImage, error), CancellationToken.None);
+        });
     }
 
     /// <summary>A failed installation leaves nothing behind to retry: its cache and catalog entry are discarded.</summary>
@@ -242,6 +283,7 @@ public sealed class RuntimeAgent(
         using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         try
         {
+            await catalog.ForgetRejection(folder, cleanup.Token);
             var installation = (await catalog.Installations(cleanup.Token)).SingleOrDefault(record => record.ReleaseFolder == folder);
             if (installation is not null) await catalog.Save(installation with { Phase = InstallationPhase.Uninstalling }, cleanup.Token);
             foreach (var widget in registry.Read().Widgets.Where(widget => widget.ReleasePath == folder && widget.Lifecycle is not WidgetLifecycle.Removed))
@@ -255,6 +297,8 @@ public sealed class RuntimeAgent(
                 }
             }
             if (installation is not null) await Uninstall(installation, cleanup.Token);
+            // Only after cleanup: until then the withdrawn installation still owns its widget id.
+            foreach (var claim in _owners.Where(claim => claim.Value == folder)) _owners.TryRemove(claim);
         }
         finally { _completedRemovals.Enqueue(folder); }
     }
@@ -278,23 +322,27 @@ public sealed class RuntimeAgent(
                 await catalog.Save(installation with { Phase = InstallationPhase.Installed }, token);
     }
 
-    private async Task Guard(InstalledWidget widget, CancellationToken token, Func<Task> work, Func<Task>? onFailure = null)
+    private async Task Guard(InstalledWidget widget, CancellationToken token, Func<Task> work, Func<string, Task>? onFailure = null)
     {
         try
         {
             await work();
         }
-        catch (Exception error) when (error is IOException or InvalidDataException or JsonException or UnauthorizedAccessException or InvalidOperationException or HttpRequestException || (error is OperationCanceledException && !token.IsCancellationRequested))
+        catch (Exception error) when (error is IOException or InvalidDataException or JsonException or UnauthorizedAccessException or InvalidOperationException or HttpRequestException or TimeoutException || (error is OperationCanceledException && !token.IsCancellationRequested))
         {
             var failed = registry.Read().Widgets.SingleOrDefault(current => current.ReleasePath == widget.ReleasePath) ?? widget;
             Fail(failed, error.Message);
-            if (onFailure is not null) await onFailure();
+            if (onFailure is not null) await onFailure(error.Message);
         }
     }
 
     private void Fail(InstalledWidget widget, string error)
     {
-        registry.Put(widget with { Lifecycle = new WidgetLifecycle.Failed(error) });
+        // A release named after another folder's widget (for example an unreadable one, known only by its folder name)
+        // must not replace that widget's entry: its failure is logged instead.
+        var other = Widget(widget.Id);
+        if (other is null || other.ReleasePath == widget.ReleasePath || other.Lifecycle is WidgetLifecycle.Removed)
+            registry.Put(widget with { Lifecycle = new WidgetLifecycle.Failed(error) });
         registry.Log(widget.Id, error);
         logger.LogWarning("Widget {Id} failed: {Message}", widget.Id, error);
     }

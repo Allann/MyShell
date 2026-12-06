@@ -8,7 +8,8 @@ namespace MyShell.Runtime.Infrastructure;
 
 /// <summary>
 /// Installation catalog in a runtime-owned SQLite file: operational metadata only (runtime identity,
-/// installation identity, approved release, cache location, allocation, owned resource names, phase).
+/// installation identity, approved release, cache location, allocation, owned resource names, phase, and rejected
+/// release folders with their diagnosis).
 /// Never widget or user data. Each call opens its own connection, so a restarted runtime simply reopens the file.
 /// </summary>
 public sealed class SqliteInstallationCatalog(string path) : IInstallationCatalog
@@ -18,6 +19,8 @@ public sealed class SqliteInstallationCatalog(string path) : IInstallationCatalo
         CREATE TABLE IF NOT EXISTS installations (
             id TEXT PRIMARY KEY, release_folder TEXT NOT NULL, release TEXT NOT NULL, cached_archive TEXT NOT NULL,
             origin TEXT NOT NULL UNIQUE, container TEXT NOT NULL UNIQUE, owned_image TEXT NOT NULL UNIQUE, phase TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS rejections (
+            release_folder TEXT PRIMARY KEY, widget_id TEXT NOT NULL, title TEXT NOT NULL, version TEXT NOT NULL, image TEXT, error TEXT NOT NULL);
         """;
 
     public string Path { get; } = System.IO.Path.GetFullPath(path);
@@ -47,35 +50,57 @@ public sealed class SqliteInstallationCatalog(string path) : IInstallationCatalo
 
     public async Task Save(InstallationRecord installation, CancellationToken token)
     {
-        await using var connection = await Open(token);
-        var command = connection.CreateCommand();
-        command.CommandText = """
+        const string sql = """
             INSERT INTO installations (id, release_folder, release, cached_archive, origin, container, owned_image, phase)
             VALUES ($id, $folder, $release, $cache, $origin, $container, $image, $phase)
             ON CONFLICT (id) DO UPDATE SET release_folder = $folder, release = $release, cached_archive = $cache,
                 origin = $origin, container = $container, owned_image = $image, phase = $phase;
             """;
-        command.Parameters.AddWithValue("$id", installation.Id.Value);
-        command.Parameters.AddWithValue("$folder", installation.ReleaseFolder);
-        command.Parameters.AddWithValue("$release", JsonSerializer.Serialize(installation.Release, WidgetContractJson.Options));
-        command.Parameters.AddWithValue("$cache", installation.CachedArchive);
-        command.Parameters.AddWithValue("$origin", installation.Origin);
-        command.Parameters.AddWithValue("$container", installation.Container);
-        command.Parameters.AddWithValue("$image", installation.OwnedImage);
-        command.Parameters.AddWithValue("$phase", installation.Phase.ToString());
-        try { await command.ExecuteNonQueryAsync(token); }
+        try
+        {
+            await Execute(sql, token, ("$id", installation.Id.Value), ("$folder", installation.ReleaseFolder),
+                ("$release", JsonSerializer.Serialize(installation.Release, WidgetContractJson.Options)), ("$cache", installation.CachedArchive),
+                ("$origin", installation.Origin), ("$container", installation.Container), ("$image", installation.OwnedImage),
+                ("$phase", installation.Phase.ToString()));
+        }
         catch (SqliteException error) when (error.SqliteErrorCode == 19)
         {
             throw new InvalidOperationException("Installation allocation conflicts with another installation: " + error.Message, error);
         }
     }
 
-    public async Task Delete(InstallationId id, CancellationToken token)
+    public Task Delete(InstallationId id, CancellationToken token) =>
+        Execute("DELETE FROM installations WHERE id = $id;", token, ("$id", id.Value));
+
+    public async Task<IReadOnlyList<RejectedRelease>> Rejections(CancellationToken token)
     {
         await using var connection = await Open(token);
         var command = connection.CreateCommand();
-        command.CommandText = "DELETE FROM installations WHERE id = $id;";
-        command.Parameters.AddWithValue("$id", id.Value);
+        command.CommandText = "SELECT release_folder, widget_id, title, version, image, error FROM rejections ORDER BY release_folder;";
+        await using var reader = await command.ExecuteReaderAsync(token);
+        var rejections = new List<RejectedRelease>();
+        while (await reader.ReadAsync(token))
+            rejections.Add(new(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetString(3),
+                reader.IsDBNull(4) ? null : reader.GetString(4), reader.GetString(5)));
+        return rejections;
+    }
+
+    public Task Reject(RejectedRelease rejection, CancellationToken token) => Execute("""
+        INSERT INTO rejections (release_folder, widget_id, title, version, image, error) VALUES ($folder, $id, $title, $version, $image, $error)
+        ON CONFLICT (release_folder) DO UPDATE SET widget_id = $id, title = $title, version = $version, image = $image, error = $error;
+        """, token, ("$folder", rejection.ReleaseFolder), ("$id", rejection.WidgetId), ("$title", rejection.Title),
+        ("$version", rejection.Version), ("$image", rejection.Image), ("$error", rejection.Error));
+
+    public Task ForgetRejection(string releaseFolder, CancellationToken token) =>
+        Execute("DELETE FROM rejections WHERE release_folder = $folder;", token, ("$folder", releaseFolder));
+
+    /// <summary>Runs one statement on its own connection; a null value is stored as NULL.</summary>
+    private async Task Execute(string sql, CancellationToken token, params (string Name, object? Value)[] parameters)
+    {
+        await using var connection = await Open(token);
+        var command = connection.CreateCommand();
+        command.CommandText = sql;
+        foreach (var (name, value) in parameters) command.Parameters.AddWithValue(name, value ?? DBNull.Value);
         await command.ExecuteNonQueryAsync(token);
     }
 

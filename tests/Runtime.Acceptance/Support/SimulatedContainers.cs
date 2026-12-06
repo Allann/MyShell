@@ -77,6 +77,16 @@ public sealed class SimulatedContainers(EffectLog effects) : IContainerRuntime
     /// <summary>Containers started from these source images never become responsive.</summary>
     public HashSet<string> UnresponsiveImages { get; } = new(StringComparer.Ordinal);
     public int Loads { get; private set; }
+    /// <summary>Archives of these source images fail to import.</summary>
+    public HashSet<string> FailingImports { get; } = new(StringComparer.Ordinal);
+    /// <summary>Containers started from these source images are created, but their port is never published.</summary>
+    public HashSet<string> UnpublishedImages { get; } = new(StringComparer.Ordinal);
+    /// <summary>Removing these containers fails once each, as a Podman error would.</summary>
+    public HashSet<string> FailingRemovals { get; } = new(StringComparer.Ordinal);
+    /// <summary>Containers started from these source images publish this host port, where a real backend may listen.</summary>
+    public Dictionary<string, int> HostPorts { get; } = new(StringComparer.Ordinal);
+    /// <summary>A start already handed to Podman completes even if the caller cancels it.</summary>
+    public bool StartsCompleteDespiteCancellation { get; set; }
 
     public static byte[] ArchiveFor(string image) => Encoding.UTF8.GetBytes("image:" + image);
 
@@ -91,6 +101,11 @@ public sealed class SimulatedContainers(EffectLog effects) : IContainerRuntime
     {
         var content = Encoding.UTF8.GetString(await File.ReadAllBytesAsync(archive, token));
         if (!content.StartsWith("image:", StringComparison.Ordinal)) throw new InvalidOperationException("Podman load: not an image archive");
+        if (FailingImports.Contains(content["image:".Length..]))
+        {
+            effects.Add("load failed " + archive);
+            throw new InvalidOperationException("Podman load: archive could not be imported");
+        }
         lock (_gate) { _imageSources[content["image:".Length..]] = content["image:".Length..]; Loads++; }
         effects.Add("load " + archive);
     }
@@ -112,19 +127,20 @@ public sealed class SimulatedContainers(EffectLog effects) : IContainerRuntime
         {
             if (!_imageSources.TryGetValue(spec.Image, out var source)) throw new InvalidOperationException("Podman run: no image " + spec.Image);
             if (_containers.ContainsKey(spec.Name)) throw new InvalidOperationException("Podman run: name in use " + spec.Name);
-            _containers[spec.Name] = new(spec.Name, spec.Image, spec.ContainerPort, _nextPort++, spec.Labels) { Responsive = !UnresponsiveImages.Contains(source) };
+            _containers[spec.Name] = new(spec.Name, spec.Image, spec.ContainerPort, HostPorts.TryGetValue(source, out var port) ? port : _nextPort++, spec.Labels) { Responsive = !UnresponsiveImages.Contains(source) };
             Starts++;
         }
         effects.Add("start " + spec.Name);
         return true;
-    }, token);
+    }, StartsCompleteDespiteCancellation ? CancellationToken.None : token);
 
     public Task<string> PublishedAddress(string container, int containerPort, CancellationToken token)
     {
         lock (_gate)
         {
             if (!_containers.TryGetValue(container, out var found) || !found.Running) throw new InvalidOperationException("Podman port: " + container + " is not running");
-            if (found.ContainerPort != containerPort) throw new InvalidOperationException("Podman port: no published port " + containerPort);
+            if (found.ContainerPort != containerPort || UnpublishedImages.Contains(_imageSources.GetValueOrDefault(found.Image) ?? ""))
+                throw new InvalidOperationException("Podman port: no published port " + containerPort);
             return Task.FromResult("http://127.0.0.1:" + found.HostPort);
         }
     }
@@ -143,7 +159,15 @@ public sealed class SimulatedContainers(EffectLog effects) : IContainerRuntime
 
     public Task RemoveContainer(string container, CancellationToken token)
     {
-        lock (_gate) _containers.Remove(container);
+        lock (_gate)
+        {
+            if (FailingRemovals.Remove(container))
+            {
+                effects.Add("rm failed " + container);
+                throw new InvalidOperationException("Podman rm: " + container + " could not be removed");
+            }
+            _containers.Remove(container);
+        }
         effects.Add("rm " + container);
         return Task.CompletedTask;
     }

@@ -45,6 +45,8 @@ public sealed class RuntimeWorld : IAsyncDisposable
     public MyShell.Runtime.Containers? Endpoints { get; private set; }
     public RuntimeLoop? Loop { get; private set; }
     public RuntimeLimits Limits { get; set; } = RuntimeLimits.Default;
+    /// <summary>The clock for activation deadlines and readiness polling; a scenario may set it to <see cref="Time"/>.</summary>
+    public TimeProvider ActivationTime { get; set; } = TimeProvider.System;
     /// <summary>The loop's clock; it moves only when a scenario advances it.</summary>
     public FakeTimeProvider Time { get; } = new();
     /// <summary>Folder notifications from the real watcher, which a scenario can stop delivering.</summary>
@@ -57,17 +59,59 @@ public sealed class RuntimeWorld : IAsyncDisposable
     /// <summary>Publishes a complete approved release folder for the widget: archive first, release.json last.</summary>
     public async Task<string> Publish(string id, int containerPort = 8080)
     {
-        var folder = Path.Combine(Approved, id);
-        Directory.CreateDirectory(folder);
-        var image = "localhost/" + id + ":1.0.0";
-        var archive = SimulatedContainers.ArchiveFor(image);
-        await File.WriteAllBytesAsync(Path.Combine(folder, "image.tar"), archive);
-        var manifest = ManifestFor(id);
-        _manifests[image] = manifest;
-        var release = new WidgetRelease(1, manifest, new WidgetHosting(containerPort, "/health", "/widget.json"), image, Convert.ToHexString(SHA256.HashData(archive)));
-        await File.WriteAllTextAsync(Path.Combine(folder, "release.json"), JsonSerializer.Serialize(release, WidgetContractJson.Options));
+        var folder = await PublishArchive(id);
+        await PublishDeclaration(id, change: release => release with { Hosting = release.Hosting with { ContainerPort = containerPort } });
         return folder;
     }
+
+    public string FolderOf(string folderName) => Path.Combine(Approved, folderName);
+    public static string ImageOf(string id) => "localhost/" + id + ":1.0.0";
+
+    /// <summary>Copies the widget's image archive into the approved folder (named after the widget unless given); its container will serve <see cref="ManifestFor"/>.</summary>
+    public async Task<string> PublishArchive(string id, string? folderName = null)
+    {
+        var folder = FolderOf(folderName ?? id);
+        Directory.CreateDirectory(folder);
+        await File.WriteAllBytesAsync(Path.Combine(folder, "image.tar"), SimulatedContainers.ArchiveFor(ImageOf(id)));
+        _manifests.TryAdd(ImageOf(id), ManifestFor(id));
+        return folder;
+    }
+
+    /// <summary>The release declaration a complete publication of the widget carries, optionally changed (for a defect).</summary>
+    public static WidgetRelease ReleaseFor(string id) => new(1, ManifestFor(id), new WidgetHosting(8080, "/health", "/widget.json"), ImageOf(id),
+        Convert.ToHexString(SHA256.HashData(SimulatedContainers.ArchiveFor(ImageOf(id)))));
+
+    /// <summary>Publishes release.json, which completes the publication.</summary>
+    public async Task PublishDeclaration(string id, string? folderName = null, Func<WidgetRelease, WidgetRelease>? change = null)
+    {
+        var folder = FolderOf(folderName ?? id);
+        Directory.CreateDirectory(folder);
+        var release = (change ?? (release => release))(ReleaseFor(id));
+        await File.WriteAllTextAsync(Path.Combine(folder, "release.json"), JsonSerializer.Serialize(release, WidgetContractJson.Options));
+    }
+
+    public const string Capability = "evaluate";
+
+    /// <summary>The widget's manifest declaring one domain capability, served by <see cref="WidgetBackend"/>.</summary>
+    public static WidgetManifest WithCapability(string id) => ManifestFor(id) with
+    {
+        Capabilities = [new WidgetCapability(Capability, "Evaluate", "POST", WidgetBackend.CapabilityPath)],
+    };
+
+    /// <summary>Publishes a release declaring <see cref="Capability"/>, whose container publishes the backend's real port.</summary>
+    public async Task PublishWithBackend(string id, WidgetBackend backend)
+    {
+        Containers.HostPorts[ImageOf(id)] = backend.Port;
+        Serve(id, WithCapability(id));
+        await PublishArchive(id);
+        await PublishDeclaration(id, change: release => release with { Manifest = WithCapability(id) });
+    }
+
+    /// <summary>Containers of this widget's image will serve this manifest instead of the one its release declares.</summary>
+    public void Serve(string id, WidgetManifest manifest) => _manifests[ImageOf(id)] = manifest;
+
+    /// <summary>Replaces the release cache the next started runtime uses, for example to change a release while it is cached.</summary>
+    public Func<IReleaseCache, IReleaseCache> CacheDecorator { get; set; } = cache => cache;
 
     public async Task Start()
     {
@@ -104,8 +148,8 @@ public sealed class RuntimeWorld : IAsyncDisposable
         {
             ["Shell:Origin"] = ShellOrigin, ["Shell:ResourcePrefix"] = Prefix,
         }).Build();
-        Endpoints = new MyShell.Runtime.Containers(configuration, Registry, Containers, Probe);
-        Agent = new RuntimeAgent(Source, new RecordingVerifier(new Sha256ReleaseVerifier(), Effects), Cache, Catalog,
+        Endpoints = new MyShell.Runtime.Containers(configuration, Registry, Containers, Probe, ActivationTime);
+        Agent = new RuntimeAgent(Source, new RecordingVerifier(new Sha256ReleaseVerifier(), Effects), CacheDecorator(Cache), Catalog,
             Containers, Registry, Endpoints, Allocation, Limits, NullLogger<RuntimeAgent>.Instance);
         _running = new CancellationTokenSource();
     }

@@ -1,6 +1,6 @@
 # Runtime hardening QA procedure
 
-Review artifact, 2026-12-05. This describes expected behavior, not a completed run.
+Review artifact, 2026-12-05. This describes expected behavior. ~~Not a completed run.~~ Automated 2026-12-06; see the automation status at the end.
 Use the [hardening design](../../docs/decisions/first-shell-hardening.md) and
 [feature agreement](../../docs/features/first-shell-scenario.md). The goal is to
 start, use and stop many independent widgets without breaking the ecosystem.
@@ -161,3 +161,29 @@ instrumented edge observations; UI screenshots alone cannot establish them.
 Do not count missing bindings, skipped scenarios or setup failure as red behavior
 evidence. Mutate lifecycle decisions and release validation at unit and acceptance
 seams; preserve CRAP ≤ 30, duplication and inward-dependency checks separately.
+
+## Automation status — 2026-12-06
+
+Each numbered step now runs as executable tests. The procedure above stays the
+manual acceptance bar; this table says where each step is automated.
+
+| Step | Automated by |
+| --- | --- |
+| 1 | `Installation.feature` "The shell starts without widgets" (runtime snapshot); Playwright `empty.spec.ts`; RH15 TLS scenario |
+| 2 | "Complete publication activates a widget only after readiness"; "An incomplete publication is ignored…"; "Folder names do not create phantom widget identities" |
+| 3, 13 | `Reconciliation.feature` RH09 scenarios; RH12 health bound |
+| 4 | "A duplicate identity cannot replace…"; "Simultaneous duplicate publications…" (AC-20) |
+| 5 | "Invalid publication cannot activate" (8 defects); "Failed installation requires removal and republication" |
+| 6 | "Partial release deletion…"; RH07 "A missing release file after restart…" |
+| 7–12 | `Reconciliation.feature` RH05–RH08; real Podman `RestartTests`, `PodmanOwnershipTests`; RH14 "Removing a release during activation…" |
+| 14–16 | RH10–RH12 scenarios; step 15's live removal by "Removing the entire release uninstalls…"; the fallback half by Playwright `lifecycle.spec.ts` |
+| 17–18 | RH04 "Readiness loss and recovery…"; RH13 scenarios against a real HTTP widget backend |
+| 19 | RH14 "Installation failure cleans up only its owned partial resources" (4 stages); "Cleanup failure remains visible…" |
+| 20 | RH15 scenarios through the real host; RH18 |
+| 21 | `@shell-suite`: Shell.Unit bridge and workspace tests, WidgetSdk.Unit, Playwright `commands.spec.ts` |
+| 22 | RH17 history through the real host; `@shell-suite`: Playwright `tools.spec.ts`, `inspection.spec.ts` |
+| 23 | Playwright `integrated.spec.ts` (real Chrome, HTTPS, Podman), calculator browser suite |
+
+`@shell-suite` scenarios are reported as skipped by the Reqnroll run, naming the
+shell tests that verify them, because the agreed test boundary for shell behaviour
+is the shell suites. Evidence: `TestResults/2026-12-06/bind-all`.

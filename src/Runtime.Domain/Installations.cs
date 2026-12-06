@@ -38,6 +38,12 @@ public sealed record InstallationRecord(
     InstallationId Id, string ReleaseFolder, WidgetRelease Release, string CachedArchive,
     string Origin, string Container, string OwnedImage, InstallationPhase Phase);
 
+/// <summary>
+/// An approved release that failed validation or activation, or claimed a widget id another release owns. It stays
+/// rejected, across restarts, until its folder is removed: a correction is a new publication.
+/// </summary>
+public sealed record RejectedRelease(string ReleaseFolder, string WidgetId, string Title, string Version, string? Image, string Error);
+
 public interface IInstallationCatalog
 {
     /// <summary>Created on first use and stable across restarts.</summary>
@@ -45,4 +51,8 @@ public interface IInstallationCatalog
     Task<IReadOnlyList<InstallationRecord>> Installations(CancellationToken token);
     Task Save(InstallationRecord installation, CancellationToken token);
     Task Delete(InstallationId id, CancellationToken token);
+    Task<IReadOnlyList<RejectedRelease>> Rejections(CancellationToken token);
+    /// <summary>Records the rejection, replacing any earlier one for the same folder.</summary>
+    Task Reject(RejectedRelease rejection, CancellationToken token);
+    Task ForgetRejection(string releaseFolder, CancellationToken token);
 }

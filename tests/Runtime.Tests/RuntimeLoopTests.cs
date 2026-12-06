@@ -30,6 +30,9 @@ public class RuntimeLoopTests
         public Task<IReadOnlyList<InstallationRecord>> Installations(CancellationToken token) => Task.FromResult<IReadOnlyList<InstallationRecord>>([]);
         public Task Save(InstallationRecord installation, CancellationToken token) => Task.CompletedTask;
         public Task Delete(InstallationId id, CancellationToken token) => Task.CompletedTask;
+        public Task<IReadOnlyList<RejectedRelease>> Rejections(CancellationToken token) => Task.FromResult<IReadOnlyList<RejectedRelease>>([]);
+        public Task Reject(RejectedRelease rejection, CancellationToken token) => Task.CompletedTask;
+        public Task ForgetRejection(string releaseFolder, CancellationToken token) => Task.CompletedTask;
     }
 
     private sealed class NoContainers : IContainerRuntime

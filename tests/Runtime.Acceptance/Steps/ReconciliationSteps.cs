@@ -79,7 +79,9 @@ public sealed class ReconciliationSteps(RuntimeWorld world)
         Assert.Equal(new[]
         {
             "installations.cached_archive", "installations.container", "installations.id", "installations.origin", "installations.owned_image",
-            "installations.phase", "installations.release", "installations.release_folder", "runtime.identity", "runtime.singleton",
+            "installations.phase", "installations.release", "installations.release_folder",
+            "rejections.error", "rejections.image", "rejections.release_folder", "rejections.title", "rejections.version", "rejections.widget_id",
+            "runtime.identity", "runtime.singleton",
         }, columns);
     }
 

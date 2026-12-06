@@ -177,7 +177,14 @@ runtime when following this walkthrough.
 - Missing files inside an existing folder report invalid input and retain a
   running widget. Incomplete new releases cannot activate.
 - Failed validation/import/readiness stays failed; remove the folder, wait for
-  cleanup, and republish. It does not retry endlessly.
+  cleanup, and republish. It does not retry endlessly, and since 2026-12-06 it is
+  not retried after a runtime restart either: it shows as failed again until its
+  folder is removed. A readiness failure says "Widget did not become ready within
+  50 s of activation".
+- A release whose widget id is already installed from another folder is rejected.
+  Dev tools show a "Duplicate widget identity" interaction naming both folders,
+  and the installed widget is unaffected. Delete the duplicate folder; nothing
+  else changes.
 - An installed unresponsive widget remains visible but disabled. Its open view
   shows **Unavailable**; readiness recovery enables it again.
 - Unavailable commands are not queued. **Outcome unknown** means dispatch may

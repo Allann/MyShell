@@ -74,6 +74,21 @@ public sealed class SqliteInstallationCatalogTests : IDisposable
         Assert.Single(await Open().Installations(CancellationToken.None));
     }
 
+    [Fact]
+    public async Task ARejectedReleaseIsRememberedAfterReopeningUntilForgotten()
+    {
+        var rejected = new RejectedRelease("C:/approved/broken", "calculator", "Calculator", "1.0.0", "localhost/calculator:1.0.0", "Image SHA-256 mismatch.");
+        var unreadable = new RejectedRelease("C:/approved/unreadable", "unreadable", "unreadable", "", null, "Release links are not accepted.");
+        await Open().Reject(rejected, CancellationToken.None);
+        await Open().Reject(unreadable, CancellationToken.None);
+        await Open().Reject(rejected with { Error = "Served manifest does not match approved release." }, CancellationToken.None);
+
+        Assert.Equal([unreadable, rejected with { Error = "Served manifest does not match approved release." }],
+            (await Open().Rejections(CancellationToken.None)).OrderByDescending(r => r.ReleaseFolder));
+        await Open().ForgetRejection("C:/approved/broken", CancellationToken.None);
+        Assert.Equal([unreadable], await Open().Rejections(CancellationToken.None));
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_folder)) Directory.Delete(_folder, true);

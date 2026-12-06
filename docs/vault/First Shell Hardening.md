@@ -123,10 +123,27 @@ as the first full-gauntlet stage; implementation and gates remain incomplete.
     - fresh end-to-end evidence.
   - The full run exposed a regression from step 6: a brief Podman outage at start
     stopped the runtime. It is fixed: start-up is retried (see [[Widget Execution]]).
-  - Open: bindings for RH01–RH04 and RH13–RH18, which will also cover the
-    executor's surviving mutants, and AC-20.
+  - ~~Open: bindings for RH01–RH04 and RH13–RH18, which will also cover the
+    executor's surviving mutants, and AC-20.~~ Done 2026-12-06; see below.
+- 2026-12-06: the remaining runtime-hardening scenarios are bound, and AC-20 is
+  developed.
+  - Reqnroll: 60 scenarios pass. The 15 shell-behaviour scenarios (RH16, RH17
+    docking and inspection, RH11 fallback) are tagged `@shell-suite`. They are
+    reported as skipped with the shell tests that verify them, because the agreed
+    boundary for shell behaviour is the shell suites. Three bridge unit tests were
+    added for gaps those scenarios exposed.
+  - Defects found and fixed test-first, details in [[Widget Execution]]:
+    - duplicate widget ids replaced the installed widget (AC-20);
+    - a failed release was retried after a restart;
+    - the readiness deadline reported only "A task was canceled";
+    - a late container start was reported as progress after withdrawal;
+    - a caller cancelling after dispatch left no recorded outcome.
+  - The QA procedure is now automated step by step; see its automation status.
+  - Gates: CRAP 0 of 215 above 30, no duplication. Not run: the executor's mutation
+    testing was stopped by Claude Code because memory was low; it is still to be
+    re-measured.
 
-- 2026-12-05: remaining steps resequenced around the runtime reconciler and [[Prior Art]] seams (widget SDK, single contract source, central enablement) in the [refactor prompt](../prompts/prior-art-alignment-refactor.md). ~~Proposed sequence; not started.~~ ~~Agreed and in progress (steps 1–7 developed).~~ All steps 1–8 developed 2026-12-06; remaining scenario bindings are listed above. Behaviour-preserving only.
+- 2026-12-05: remaining steps resequenced around the runtime reconciler and [[Prior Art]] seams (widget SDK, single contract source, central enablement) in the [refactor prompt](../prompts/prior-art-alignment-refactor.md). ~~Proposed sequence; not started.~~ ~~Agreed and in progress (steps 1–7 developed).~~ All steps 1–8 developed 2026-12-06; ~~remaining scenario bindings are listed above~~ the remaining scenarios were bound the same day. Behaviour-preserving only.
 
 [Hardening prompt](../prompts/first-shell-hardening.md) ·
 [Feature agreement](../features/first-shell-scenario.md) ·

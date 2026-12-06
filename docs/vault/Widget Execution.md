@@ -1,6 +1,6 @@
 ---
 status: agreed
-status_date: 2026-12-05
+status_date: 2026-12-06
 ---
 # Widget Execution
 
@@ -61,8 +61,29 @@ status_date: 2026-12-05
   - RH05–RH09 (16 Reqnroll scenarios) pass against real SQLite, real folders and a
     simulated container runtime. Three hand-made mutants (adopt unowned, skip cache
     verify, remove all owned) were each killed.
-  - Still open: duplicate widget ids across two folders (AC-20). ~~The push change
-    feed and filesystem notifications (step 7).~~ Developed 2026-12-05; see below.
+  - ~~Still open: duplicate widget ids across two folders (AC-20).~~ Developed
+    2026-12-06; see below. ~~The push change feed and filesystem notifications
+    (step 7).~~ Developed 2026-12-05; see below.
+- Developed 2026-12-06: identity, rejection and lost outcomes (RH01–RH04, RH13–RH15,
+  RH17 history, RH18 bound in Reqnroll).
+  - Each widget id has one owning release folder, claimed atomically after
+    validation. A second release with that id, published later or in the same scan,
+    is rejected with a "Duplicate widget identity" interaction. The installed
+    widget's entry, container and origin are left unchanged. The claim ends when the
+    owning folder's installation fails or its cleanup completes.
+  - A rejected release (failed validation or activation, or a duplicate id) is
+    recorded in the catalog's `rejections` table with its diagnosis. After a
+    restart it is shown as failed again and not reattempted, until its folder is
+    removed. Before this, a restart retried it.
+  - A failure reported under a folder name never replaces another folder's widget
+    entry; it is logged instead.
+  - An expired 50 s activation deadline now says "Widget did not become ready within
+    50 s of activation" instead of "A task was canceled". Deadlines and readiness
+    polling use the injected `TimeProvider`.
+  - A container start that completes after its release was withdrawn is cleaned
+    up and never reported as "Container started".
+  - A capability call whose caller leaves after dispatch is logged as outcome
+    unknown, as a relay timeout already was.
 - Developed 2026-12-05 (step 7): when the agent works, and how much at once.
   - `RuntimeLoop` ticks after a folder notification settles (250 ms, coalescing
     further notifications) or after the 5 s safety rescan, whichever comes first.

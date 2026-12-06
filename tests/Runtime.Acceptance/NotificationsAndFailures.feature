@@ -10,7 +10,7 @@ Feature: Observe changes and failures without sharing widget authority
     Then the next 5 second safety rescan detects that release
     And installation proceeds without manual intervention
 
-  @AC6 @RH11
+  @AC6 @RH11 @shell-suite
   Scenario: A disconnected shell observes removal through its fallback
     Given a ready widget with an open view
     And the shell's live notification connection is disconnected

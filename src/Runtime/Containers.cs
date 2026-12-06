@@ -5,8 +5,12 @@ using MyShell.WidgetContracts;
 namespace MyShell.Runtime;
 
 /// <summary>Activates, probes and removes widget containers through the container-runtime and probe ports, and relays capability calls.</summary>
-public sealed class Containers(IConfiguration configuration, Registry registry, IContainerRuntime runtime, IWidgetProbe probe) : IDisposable
+public sealed class Containers(IConfiguration configuration, Registry registry, IContainerRuntime runtime, IWidgetProbe probe, TimeProvider? time = null) : IDisposable
 {
+    /// <summary>How long an activation may take, from import to serving the approved manifest.</summary>
+    public static readonly TimeSpan ActivationDeadline = TimeSpan.FromSeconds(50);
+    private static readonly TimeSpan ReadinessPollInterval = TimeSpan.FromMilliseconds(200);
+    private readonly TimeProvider _time = time ?? TimeProvider.System;
     /// <summary>
     /// How to reach a widget's container. <see cref="Address"/> is null until resolved (a stopped container has no
     /// published port, and a restarted one may get a new one); <see cref="Verified"/> records that the container
@@ -22,8 +26,8 @@ public sealed class Containers(IConfiguration configuration, Registry registry, 
     /// <summary>Imports the archive under the installation's owned tag, starts its labelled container and waits until it serves the approved manifest.</summary>
     public async Task Activate(InstalledWidget widget, InstallationRecord installation, RuntimeIdentity owner, string archive, CancellationToken token)
     {
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
-        deadline.CancelAfter(TimeSpan.FromSeconds(50));
+        using var expiry = new CancellationTokenSource(ActivationDeadline, _time);
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token, expiry.Token);
         var ct = deadline.Token;
         var release = installation.Release;
         var declared = release.Manifest;
@@ -41,6 +45,8 @@ public sealed class Containers(IConfiguration configuration, Registry registry, 
             // The widget accepts presentation commands only from this shell origin.
             await runtime.StartContainer(new ContainerSpec(container, ownedImage, hosting.ContainerPort,
                 new Dictionary<string, string> { ["MYSHELL_SHELL_ORIGIN"] = ShellOrigin }, OwnershipLabels.For(owner, installation.Id)), ct);
+            // A start that completed after its release was withdrawn is cleaned up, never reported as progress.
+            ct.ThrowIfCancellationRequested();
             registry.Put(widget = widget with { Lifecycle = new WidgetLifecycle.Starting(deployment) });
             registry.Log(widget.Id, "Container started; waiting for readiness");
             var address = await runtime.PublishedAddress(container, hosting.ContainerPort, ct);
@@ -53,7 +59,7 @@ public sealed class Containers(IConfiguration configuration, Registry registry, 
             registry.Put(widget with { Lifecycle = new WidgetLifecycle.Ready(deployment, new Serving(installation.Origin, declared)) });
             registry.Log(widget.Id, "Widget ready");
         }
-        catch
+        catch (Exception error)
         {
             using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(10));
             // Never remove a container this runtime does not own, even one with the allocated name.
@@ -64,6 +70,8 @@ public sealed class Containers(IConfiguration configuration, Registry registry, 
             });
             await TryCleanup(() => runtime.RemoveImage(ownedImage, cleanup.Token));
             registry.Log(widget.Id, "Failed installation cleanup attempted");
+            if (error is OperationCanceledException && expiry.IsCancellationRequested && !token.IsCancellationRequested)
+                throw new TimeoutException($"Widget did not become ready within {ActivationDeadline.TotalSeconds:0} s of activation.", error);
             throw;
         }
     }
@@ -74,7 +82,7 @@ public sealed class Containers(IConfiguration configuration, Registry registry, 
         {
             token.ThrowIfCancellationRequested();
             if (await probe.IsHealthy(address, healthPath, token)) return;
-            await Task.Delay(200, token);
+            await Task.Delay(ReadinessPollInterval, _time, token);
         }
     }
 
@@ -129,6 +137,12 @@ public sealed class Containers(IConfiguration configuration, Registry registry, 
         {
             registry.Log(id, "Capability outcome unknown: " + capabilityId);
             return Results.Problem("Capability outcome unknown. Check widget state before retrying.", statusCode: 504);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            // The caller left after dispatch: the action may still complete, so its outcome is unknown, not cancelled.
+            registry.Log(id, "Capability outcome unknown: " + capabilityId + " (caller cancelled after dispatch)");
+            throw;
         }
     }
 

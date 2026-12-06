@@ -425,10 +425,54 @@ it and update usage. Compilation/setup failures are not red steps.
     - acceptance: 23 bound RH05–RH12 scenarios pass; the full project reports 52
       scenarios pending (no bindings yet, RH01–RH04 and RH13–RH18), plus the
       Playwright-covered fallback.
+- Remaining runtime-hardening bindings and AC-20 (2026-12-06).
+  - Bound in Reqnroll: RH01–RH04 (`InstallationSteps`), RH13 against a real
+    loopback HTTP widget backend, RH14, RH15 and RH18 through the real host with
+    simulated containers, and the RH17 history scenario. 60 scenarios pass.
+  - The 15 shell-behaviour scenarios (RH16, RH17 docking and inspection, RH11
+    fallback) are tagged `@shell-suite`. They are reported as skipped, naming the
+    shell unit and Playwright tests that verify them, which is their agreed
+    boundary. Three bridge unit tests were added for the gaps: unrelated command
+    id or page-initiated request, no credential in the message, and a delayed
+    acknowledgement for a different action.
+  - Red, then green (`TestResults/2026-12-06/bind-*-red`, `bind-*-green`):
+    - duplicate widget ids replaced the installed widget, and two simultaneous
+      duplicates both installed (AC-20). Ids are now claimed atomically per
+      release folder.
+    - a failed release was retried after a restart. Rejections are now stored in
+      the catalog (`rejections` table) until the folder is removed.
+    - the readiness deadline reported "A task was canceled". It now reports
+      "Widget did not become ready within 50 s of activation".
+    - a container start completing after withdrawal was logged as "Container
+      started". Activation now stops at the cancellation.
+    - a caller cancelling after dispatch left no outcome. It is now logged as
+      unknown.
+  - Scenarios that passed on first binding were checked with planted faults,
+    each of which failed them: no mutation-origin check, credential forwarded to
+    the widget, connection not required, and three in the shell bridge.
+  - Gates (`TestResults/2026-12-06/bind-gates`): CRAP 0 of 215 runtime methods
+    above 30; no duplicated region of 3 or more lines after factoring the
+    catalog's statement execution.
+  - Not run: Stryker on the executor (`RuntimeAgent`, `RuntimeLoop`,
+    `Containers`, 305 mutants) was stopped by Claude Code because the machine
+    was low on memory. The step 8 executor score (65.8%) has not been re-measured.
+  - Results (`TestResults/2026-12-06/bind-all`):
+    - contracts 77;
+    - domain 58;
+    - infrastructure 9;
+    - architecture 7;
+    - calculator HTTP 12;
+    - runtime 41, including real Podman;
+    - acceptance 60 passed, 15 skipped (`@shell-suite`);
+    - unit 29;
+    - shell browser 10;
+    - calculator browser 4;
+    - integrated Chrome/HTTPS/Podman 1.
 - Remaining (alignment steps 7–8): ~~push change feed, ingress slice and thin host;~~
   ~~the remaining Reqnroll bindings and aln gates.~~ The aln gates are done
-  (2026-12-06). Still remaining: the Reqnroll bindings for RH01–RH04 and RH13–RH18,
-  and AC-20 (duplicate widget ids across folders). ~~Limitation: the shell origin is
+  (2026-12-06). ~~Still remaining: the Reqnroll bindings for RH01–RH04 and RH13–RH18,
+  and AC-20 (duplicate widget ids across folders).~~ Done 2026-12-06 (above). Still
+  remaining: re-measuring executor mutation testing. ~~Limitation: the shell origin is
   fixed per container at creation.~~ This limitation still holds.
 
 ### Baseline before hardening — 2026-12-05
