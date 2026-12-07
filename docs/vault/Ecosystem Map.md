@@ -12,6 +12,8 @@ Start, use, and stop any number of cooperating widgets.
   - [[Widgets]]
   - [[Widget Presentations]]
   - [[Calendar Widget]]
+  - [[HR Widget Catalogue]]
+    - [[HR Shared Data]]
   - [[Shell]]
   - [[Browser Shell]]
   - [[Shell Contributions]]
@@ -19,6 +21,8 @@ Start, use, and stop any number of cooperating widgets.
   - [[Events and Commands]]
   - [[Widget Composition]]
   - [[Shared Context]]
+  - [[Identifiers]]
+  - [[Data Sharing]]
 - Execution and delivery
   - [[Widget Execution]]
   - [[Widget Connections]]

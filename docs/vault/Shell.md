@@ -13,6 +13,7 @@ status_date: 2026-12-05
 - Current preference: browser-first shell; see [[Browser Shell]].
 - Initial scope excludes extra device integration; hosting and approved installation belong to the runtime agent.
 - Agreed 2026-12-05: web shell first in a browser, then an Electron wrapper; see [[Browser Shell]].
+- Concept 2026-12-07, not agreed: an optional spatial layout for ultrawide monitors, beside the current layout; see [prototype 1 discussion](../Concept/prototype-1/Spatial%20Workspace%20Discussion.md). A throwaway prototype runs at `?prototype=spatial`; it is not a delivered feature.
 - ~~Open: contribution contracts and Electron configuration.~~ The first-slice contribution contract is implemented in [[Shell Contributions]]; broader contracts and Electron configuration remain open.
 
 ## First-slice scope
