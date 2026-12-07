@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { enablement, navigation, openView, visibleWidgets } from '../../src/Shell/src/workspace.ts';
+import { enablement, navigation, openView, visibleCommands, visibleWidgets } from '../../src/Shell/src/workspace.ts';
 import type { WidgetManifest, Widget } from '../../src/Shell/src/contracts.ts';
 
 const manifest: WidgetManifest = {
@@ -75,4 +75,14 @@ test('no view is open without a selection, or when the selection no longer exist
   assert.equal(openView([widget()], { widget: 'gone', view: 'main' }), null);
   assert.equal(openView([widget()], { widget: 'calculator', view: 'gone' }), null);
   assert.equal(openView([widget({ manifest: null })], { widget: 'calculator', view: 'pending' }), null);
+});
+
+test('developer-only commands are offered only while developer tools are open', () => {
+  const view = { id: 'calendars', title: 'Calendars', path: '/views/calendars', commands: [
+    { id: 'refresh', title: 'Refresh' },
+    { id: 'load-samples', title: 'Load samples', developerOnly: true },
+    { id: 'new', title: 'New', developerOnly: false },
+  ] };
+  assert.deepEqual(visibleCommands(view, false).map(c => c.id), ['refresh', 'new']);
+  assert.deepEqual(visibleCommands(view, true).map(c => c.id), ['refresh', 'load-samples', 'new']);
 });

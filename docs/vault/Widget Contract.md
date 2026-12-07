@@ -1,6 +1,6 @@
 ---
 status: developed
-status_date: 2026-12-05
+status_date: 2026-12-06
 ---
 # Widget Contract
 
@@ -27,6 +27,11 @@ other contributors build against, which the [[Project Goal]] needs.
   - TypeScript types are generated into the [[Widget SDK]] (`src/contract.ts`,
     `npm run contract:generate`). A unit test and the SDK build fail if they are
     stale.
+- Developed 2026-12-06, still contract version 1: a command may carry
+  `developerOnly` (optional, default false). It is the contract's first optional
+  property; the drift test allows one only when the schema and the C# record give it
+  the same default, so older documents keep their meaning. C# omits it when false.
+  See [[Shell Contributions]].
 - Rules the schema can't express are enforced by validation: unique view, command
   and capability ids.
 - Numbers must be JSON numbers. Since 2026-12-05, a port written as a string makes

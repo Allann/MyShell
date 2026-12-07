@@ -1,0 +1,20 @@
+{
+  "stryker-config": {
+    "project": "Calendars.Domain.csproj",
+    "mutate": [
+      "**/HolidayCalculation.cs",
+      "**/CustomCalculation.cs",
+      "**/HolidayRule.cs"
+    ],
+    "concurrency": 4,
+    "reporters": [
+      "Json",
+      "Html",
+      "ClearText"
+    ],
+    "test-projects": [
+      "Calendars.Acceptance.csproj"
+    ],
+    "test-case-filter": "Category=AC-5|Category=AC-6|Category=AC-7|Category=AC-8"
+  }
+}

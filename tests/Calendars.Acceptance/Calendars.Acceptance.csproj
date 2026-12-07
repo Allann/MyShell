@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsTestProject>true</IsTestProject>
+    <IsPackable>false</IsPackable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="Reqnroll.xUnit" Version="3.3.4" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" PrivateAssets="all" />
+    <PackageReference Include="coverlet.collector" Version="6.0.4" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.15" />
+    <ProjectReference Include="../../src/Calendars/Calendars.csproj" />
+    <ProjectReference Include="../../src/Calendars.Domain/Calendars.Domain.csproj" />
+  </ItemGroup>
+<ItemGroup><Compile Include="../Calendars.TestSupport/CalendarTestDocuments.cs" Link="Support/CalendarTestDocuments.cs" /></ItemGroup><ItemGroup><Compile Include="../Calendars.TestSupport/CalculationMutationContracts.cs" Link="Support/CalculationMutationContracts.cs" /></ItemGroup><ItemGroup><Compile Include="../Calendars.TestSupport/RangeCalculationContracts.cs" Link="Support/RangeCalculationContracts.cs" /></ItemGroup></Project>
+
+

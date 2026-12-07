@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_date: 2026-12-05
+status_date: 2026-12-06
 ---
 # Shell Contributions
 
@@ -10,6 +10,10 @@ status_date: 2026-12-05
 - Rich presentations are widget-served web pages embedded by the shell.
 - Agreed 2026-12-05, first shell slice: each widget serves a manifest from a fixed path on its own origin declaring identity (id, title, version), views (sidebar entry + embedded page) and commands (id, title; disabled while unavailable).
 - Deferred: menus, status items, settings, keybindings, commands with arguments/results.
+- Agreed 2026-12-06: a view command may be declared `developerOnly`. The shell shows
+  it only while developer tools are open and cannot dispatch it otherwise; it uses
+  the same bridge as other commands. First use: Calendars' sample-data loader
+  ([[Calendar Widget]]). Contract detail in [[Widget Contract]].
 - ~~Open: command execution route, dynamic updates, manifest versioning.~~ First-slice command routing is agreed in [[Events and Commands]]; live registry updates are agreed in [[Widget Availability]]. Manifest versioning remains open.
 - Agreed 2026-12-05: a command may target a widget's open view rather than its backend (first case: calculator Clear), delivered by a narrow shell→frame bridge. ~~Declaration format and bridge rules are open.~~ Bridge rules are agreed in [[Security and Isolation]]; command handling follows the MVVM clarification below.
 - VS Code is a reference model, not a selected shell implementation.

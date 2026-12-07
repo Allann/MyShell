@@ -1,0 +1,116 @@
+---
+status: in-progress
+status_date: 2026-12-06
+---
+# Calendar Usage
+
+[[Calendar Widget]] adds standalone calendars and holiday knowledge to the
+[[Project Goal]]. No organisation or site assignment is needed.
+
+## Start the scenario
+
+Use the prerequisites in [[Shell Usage]]: .NET 10.0.404, Node, Chrome, Podman's
+running `myshell-spike` connection and the existing trusted development certificate.
+In VS Code select **Calendar and calculator scenario**, then F5. Its task builds
+the shell/runtime and publishes, packages and exports both widgets. Equivalent
+preparation from the repository root:
+
+```powershell
+pwsh -NoProfile -File scripts/Prepare-CalendarScenario.ps1
+```
+
+While F5 runs, install either or both prepared releases:
+
+```powershell
+Copy-Item -LiteralPath artifacts/calendar-scenario/releases/calculator -Destination artifacts/calendar-scenario/approved -Recurse
+Copy-Item -LiteralPath artifacts/calendar-scenario/releases/calendars -Destination artifacts/calendar-scenario/approved -Recurse
+```
+
+Expect four Calendar entries and Calculator. The preparation path and real HTTPS
+install/use/restart/remove lifecycle pass automated checks; pressing F5 in VS Code
+itself has not been automated. Aspire/direct-process widget debugging stays deferred.
+
+## Load Australian sample data (developer tools)
+
+Developed 2026-12-06. With the Calendars view open, click **Developer tools** in the
+shell header. A **Load Australian holidays** button appears beside the view's other
+commands (it is hidden whenever developer tools are closed). It adds:
+- jurisdiction **Australia** (code AU, no time zone) and its eight states and
+  territories, each with Australia as parent and its own time zone;
+- about 20 holiday definitions as rules: national holidays plus each state's own,
+  with their local names (for example Eight Hours Day in Tasmania, May Day in the NT);
+- calendar **Aussie**: Australia, Australia/Sydney, Monday–Friday 9–17.
+
+Clicking it again adds only what is missing and never changes your edits. Open
+**Aussie** and view a month or the range 1 Dec 2026 – 30 Dec 2027: state holidays are
+labelled with their states (for example "Labour Day — QLD") and don't make the day
+a non-working day for the national calendar. Weekend holidays show their additional
+weekday ("additional day for 2027-12-25"); in 2027 Boxing Day's is Tuesday 28
+December, because Monday is Christmas's. The ACT's Anzac Day works the other way
+round: in 2027 Monday 26 April shows "Anzac Day — ACT" and Sunday 25 April shows
+"Additional public holiday for Anzac Day — ACT"; both are holidays. For every state and territory these dates
+match the Fair Work Ombudsman's published 2026–27 lists, except for holidays that
+are part-day, regional, set each year (Victoria's AFL Grand Final Friday) or for
+Tasmania's public service only (Easter Tuesday), which aren't loaded.
+
+## Manage and calculate
+
+- **Jurisdictions** → **New jurisdiction**: enter Name, Code, Type and time zone.
+  Use Parent jurisdiction to build a hierarchy.
+- **Calendars** → **New calendar**: choose a Primary jurisdiction, time zone,
+  working weekdays and start/end hours. **View** opens month/year/date-range views.
+- **Holiday definitions** → **New definition**: select fixed date, nth/last weekday,
+  Easter offset, Chinese/Islamic/Hebrew lunar, or custom calculation. Add jurisdiction
+  observation rules with substitutions, effective dates and local names.
+- **Preview** accepts comma-separated Gregorian years and shows calculated and
+  observed dates. **Generate holidays** queries jurisdiction/year knowledge; it
+  does not save generated calendar holidays.
+- **Calendar holidays** holds calendar-specific one-off or annual dates.
+
+Example verified against the real C# backend in Chrome: create jurisdiction `TEST`
+and a December 25 definition with Monday substitution and an observation rule for
+TEST. Generate 2027: calculated December 25, observed December 27. Create `Workshop`
+with Monday–Friday and 08:00–17:00. Add an annual December 24 closure dated 2026;
+the 2027 month/year/date-range views show it on December 24. Chinese month 1/day 1
+previews return February 17 in 2026 and February 6 in 2027.
+
+Failed stale edits retain inputs and show an error. Cancel and reload the current
+record before reconciling another editor's change. Filters and unsaved editor
+state belong to each presentation.
+
+## Storage and removal
+
+Calendar owns its SQLite database, selected by `CALENDARS_DATA_PATH`; the image
+uses `/data/calendars.db` in an anonymous container volume. Stopping/starting the
+same container preserves saved data (verified). This does not promise data
+reattachment after uninstall/reinstall. Page drafts are transient.
+
+To remove Calendar normally, remove only its approved release directory. Keep the
+shell running until developer tools report cleanup, then stop debugging:
+
+```powershell
+Remove-Item -LiteralPath artifacts/calendar-scenario/approved/calendars -Recurse
+```
+
+The active removed view returns home; Calculator keeps working. Rebuilding prepares
+a release outside the approved folder. Remove the previous release before copying
+an updated one, as in [[Shell Usage]].
+
+## Calculation profiles
+
+Dates are date-only values. Calendar time zones are metadata, not browser date
+conversions. Lunar calculations use .NET ChineseLunisolarCalendar,
+zero-adjustment HijriCalendar and HebrewCalendar; a Gregorian year can contain
+two Hijri occurrences. Unsupported dates produce explicit errors. Annual February
+29 holidays have no non-leap-year occurrence.
+
+Custom rule JSON retains the reference vocabulary, for example:
+
+```json
+{"ruleType":"Composite","compositeOperation":"AVERAGE","subRules":[{"name":"first","formula":"1/1 + 1"},{"name":"second","formula":"1/1 + 3"}]}
+```
+
+The result for 2026 is January 3. Supported forms and remaining acceptance evidence
+are tracked in the [feature specification](../features/calendar-widget.md).
+
+[[Usage Index]] · [[Shell Usage]] · [[Widget SDK]]

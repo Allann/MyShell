@@ -11,6 +11,7 @@ Start, use, and stop any number of cooperating widgets.
   - [[Architecture Direction]]
   - [[Widgets]]
   - [[Widget Presentations]]
+  - [[Calendar Widget]]
   - [[Shell]]
   - [[Browser Shell]]
   - [[Shell Contributions]]

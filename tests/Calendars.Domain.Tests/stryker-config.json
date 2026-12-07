@@ -1,0 +1,19 @@
+{
+  "stryker-config": {
+    "reporters": [
+      "Json",
+      "Html",
+      "ClearText"
+    ],
+    "mutate": [
+      "**/HolidayCalculation.cs",
+      "**/CustomCalculation.cs",
+      "**/HolidayRule.cs"
+    ],
+    "test-projects": [
+      "Calendars.Domain.Tests.csproj"
+    ],
+    "project": "Calendars.Domain.csproj",
+    "concurrency": 4
+  }
+}

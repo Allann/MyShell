@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Inspector } from './Inspector';
 import { usePresentationBridge, describeOutcome } from './usePresentationBridge';
-import { enablement, type OpenView } from './workspace';
+import { enablement, visibleCommands, type OpenView } from './workspace';
 
 /** Hosts the open view's frame and sends its declared commands through the presentation bridge. */
 export function ViewHost({ open, inspecting, onCommandError }: { open: OpenView; inspecting: boolean; onCommandError: (message: string) => void }) {
@@ -10,7 +10,9 @@ export function ViewHost({ open, inspecting, onCommandError }: { open: OpenView;
   const [loadedFrame, setLoadedFrame] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const frameLoaded = frame !== null && loadedFrame === frame.key;
-  const bridge = usePresentationBridge(element, widget.origin, view.commands.map(command => command.id), frameLoaded);
+  // Developer-only commands are offered, and dispatchable, only while developer tools are open.
+  const commands = visibleCommands(view, inspecting);
+  const bridge = usePresentationBridge(element, widget.origin, commands.map(command => command.id), frameLoaded);
   const commandsEnabled = enablement('command', { widgetState: widget.state, frameLoaded, busy });
 
   async function invoke(command: string) {
@@ -21,7 +23,7 @@ export function ViewHost({ open, inspecting, onCommandError }: { open: OpenView;
 
   return <section>
     <div className="view-heading"><h2>{view.title}</h2>{inspecting && <Inspector widget={widget} contribution={view} kind="view" />}</div>
-    <div className="commands">{view.commands.map(command => <div className="contribution" key={command.id}>
+    <div className="commands">{commands.map(command => <div className="contribution" key={command.id}>
       <button disabled={!commandsEnabled} onClick={() => void invoke(command.id)}>{command.title}</button>
       {inspecting && <Inspector widget={widget} contribution={command} kind="command" />}
     </div>)}</div>

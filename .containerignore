@@ -9,5 +9,7 @@ artifacts/*
 !artifacts/grpc-probe/**
 !artifacts/calculator/
 !artifacts/calculator/**
+!artifacts/calendars/
+!artifacts/calendars/**
 !artifacts/fault-widget/
 !artifacts/fault-widget/**

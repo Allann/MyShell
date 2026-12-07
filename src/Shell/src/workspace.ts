@@ -36,6 +36,11 @@ export function enablement(kind: ContributionKind, context: EnablementContext): 
   return kind === 'view' || (context.frameLoaded && !context.busy);
 }
 
+/** The commands of a view the shell shows and may dispatch. Developer-only commands need developer tools open. */
+export function visibleCommands(view: WidgetView, developerTools: boolean): WidgetView['commands'] {
+  return view.commands.filter(command => developerTools || !command.developerOnly);
+}
+
 export function openView(widgets: readonly Widget[], selection: Selection | null): OpenView | null {
   const widget = widgets.find(candidate => candidate.id === selection?.widget);
   const view = widget?.manifest?.views.find(candidate => candidate.id === selection?.view);

@@ -2,6 +2,22 @@
   "version": "0.2.0",
   "configurations": [
     {
+      "name": "Calendar and calculator scenario",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "prepare-calendar-scenario",
+      "program": "${workspaceFolder}/src/Runtime/bin/Debug/net10.0/Runtime.dll",
+      "cwd": "${workspaceFolder}",
+      "envFile": "${workspaceFolder}/artifacts/calendar-scenario/debug.env",
+      "console": "internalConsole",
+      "stopAtEntry": false,
+      "serverReadyAction": {
+        "action": "openExternally",
+        "pattern": "MyShell launch URL: (https?://\\S+)",
+        "uriFormat": "%s"
+      }
+    },
+    {
       "name": "First shell scenario",
       "type": "coreclr",
       "request": "launch",

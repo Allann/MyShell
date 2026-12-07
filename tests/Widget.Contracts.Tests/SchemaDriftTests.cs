@@ -77,12 +77,31 @@ public class SchemaDriftTests
             Assert.True(KindOfSchema(Resolve(property!)) == KindOf(exported[name]!), $"{definition}.{name} differs in JSON kind.");
     }
 
+    /// <summary>A property may be optional only if the schema gives it a default and the record's constructor has the same default, so older documents still mean the same thing.</summary>
     [Theory, MemberData(nameof(Records))]
-    public void EveryPropertyIsRequiredAndNoOthersAreAllowed(string definition, Type _)
+    public void EveryPropertyIsRequiredUnlessBothSidesDefaultItAndNoOthersAreAllowed(string definition, Type record)
     {
         var declared = Definition(definition);
-        Assert.Equal(declared["properties"]!.AsObject().Select(p => p.Key).Order(), declared["required"]!.AsArray().Select(n => n!.GetValue<string>()).Order());
+        var properties = declared["properties"]!.AsObject();
+        var optional = properties.Where(p => p.Value!["default"] is not null).Select(p => p.Key).ToArray();
+        Assert.Equal(properties.Select(p => p.Key).Except(optional).Order(), declared["required"]!.AsArray().Select(n => n!.GetValue<string>()).Order());
         Assert.False(declared["additionalProperties"]!.GetValue<bool>());
+        var parameters = record.GetConstructors().Single().GetParameters();
+        foreach (var name in optional)
+        {
+            var parameter = parameters.Single(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase));
+            Assert.True(parameter.HasDefaultValue, $"{definition}.{name} is optional in the schema but required by the record.");
+            Assert.Equal(properties[name]!["default"]!.ToJsonString(), JsonSerializer.Serialize(parameter.DefaultValue, WidgetContractJson.Options));
+        }
+    }
+
+    [Fact]
+    public void ADeveloperOnlyCommandRoundTripsAndOrdinaryCommandsKeepTheirOriginalShape()
+    {
+        var command = JsonSerializer.Deserialize<WidgetCommand>("""{"id":"load-samples","title":"Load samples","developerOnly":true}""", WidgetContractJson.Options)!;
+        Assert.Equal("""{"id":"load-samples","title":"Load samples","developerOnly":true}""", JsonSerializer.Serialize(command, WidgetContractJson.Options));
+        var ordinary = JsonSerializer.Deserialize<WidgetCommand>("""{"id":"clear","title":"Clear"}""", WidgetContractJson.Options)!;
+        Assert.Equal("""{"id":"clear","title":"Clear"}""", JsonSerializer.Serialize(ordinary, WidgetContractJson.Options));
     }
 
     [Fact]

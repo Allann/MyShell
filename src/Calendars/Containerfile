@@ -1,0 +1,10 @@
+FROM mcr.microsoft.com/dotnet/aspnet:10.0
+WORKDIR /app
+COPY artifacts/calendars/ .
+RUN mkdir -p /data && chown app:app /data
+ENV ASPNETCORE_URLS=http://+:8090
+ENV CALENDARS_DATA_PATH=/data/calendars.db
+VOLUME /data
+USER app
+EXPOSE 8090
+ENTRYPOINT ["dotnet", "Calendars.dll"]

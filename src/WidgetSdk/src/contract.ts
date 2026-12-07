@@ -91,6 +91,10 @@ export interface WidgetView {
 export interface WidgetCommand {
   id: Id;
   title: Text;
+  /**
+   * Shown and dispatchable only while the shell's developer tools are open, for example to load test data.
+   */
+  developerOnly?: boolean;
 }
 /**
  * A backend operation invoked through the runtime.

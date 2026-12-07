@@ -6,7 +6,9 @@ public sealed record WidgetManifest(int ContractVersion, string Id, string Title
 /// <summary>Runtime-facing: how to reach a started widget container. Declared by the release, not the manifest.</summary>
 public sealed record WidgetHosting(int ContainerPort, string HealthPath, string ManifestPath);
 public sealed record WidgetView(string Id, string Title, string Path, IReadOnlyList<WidgetCommand> Commands);
-public sealed record WidgetCommand(string Id, string Title);
+/// <summary>A view command. A developer-only command is shown and dispatched only while the shell's developer tools are open; it is omitted from JSON when false.</summary>
+public sealed record WidgetCommand(string Id, string Title,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] bool DeveloperOnly = false);
 public sealed record WidgetCapability(string Id, string Title, string Method, string Path);
 /// <summary>An approved release: the widget's manifest plus what the runtime needs to install and run it.</summary>
 public sealed record WidgetRelease(int ContractVersion, WidgetManifest Manifest, WidgetHosting Hosting, string Image, string Sha256);

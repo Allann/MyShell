@@ -11,6 +11,9 @@
     <Project Path="spikes/Release.Agent/Release.Agent.csproj" />
   </Folder>
   <Folder Name="/src/">
+    <Project Path="src/Calendars.Domain/Calendars.Domain.csproj" />
+    <Project Path="src/Calendars.Infrastructure/Calendars.Infrastructure.csproj" />
+    <Project Path="src/Calendars/Calendars.csproj" />
     <Project Path="src/Calculator.Domain/Calculator.Domain.csproj" />
     <Project Path="src/Calculator/Calculator.csproj" />
     <Project Path="src/Runtime.Domain/Runtime.Domain.csproj" />
@@ -19,6 +22,10 @@
     <Project Path="src/Widget.Contracts/Widget.Contracts.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Calendars.Acceptance/Calendars.Acceptance.csproj" />
+    <Project Path="tests/Calendars.ArchitectureTests/Calendars.ArchitectureTests.csproj" />
+    <Project Path="tests/Calendars.Domain.Tests/Calendars.Domain.Tests.csproj" />
+    <Project Path="tests/Calendars.Tests/Calendars.Tests.csproj" />
     <Project Path="tests/Calculator.Tests/Calculator.Tests.csproj" />
     <Project Path="tests/Runtime.Acceptance/Runtime.Acceptance.csproj" />
     <Project Path="tests/Runtime.Domain.Tests/Runtime.Domain.Tests.csproj" />

@@ -70,7 +70,8 @@
       "required": ["id", "title"],
       "properties": {
         "id": { "$ref": "#/$defs/Id" },
-        "title": { "$ref": "#/$defs/Text" }
+        "title": { "$ref": "#/$defs/Text" },
+        "developerOnly": { "type": "boolean", "default": false, "description": "Shown and dispatchable only while the shell's developer tools are open, for example to load test data." }
       }
     },
     "WidgetCapability": {
