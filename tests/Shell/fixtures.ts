@@ -22,3 +22,18 @@ export function presentationPage(mode: 'acknowledge' | 'reject' | 'silent') {
     });
   </script>`;
 }
+
+/** A multi-view widget shaped like Calendars, with an ordinary and a developer-only command. */
+export const calendarsManifest = {
+  contractVersion: 1, id: 'calendars', title: 'Calendars', version: '1.0.0',
+  views: [
+    { id: 'calendars', title: 'Calendars', path: '/views/calendars', commands: [{ id: 'refresh', title: 'Refresh calendars' }, { id: 'load-sample', title: 'Load sample data', developerOnly: true }] },
+    { id: 'jurisdictions', title: 'Jurisdictions', path: '/views/jurisdictions', commands: [{ id: 'refresh-jurisdictions', title: 'Refresh jurisdictions' }] },
+  ],
+  capabilities: [],
+};
+export const calendars = {
+  id: 'calendars', title: 'Calendars', version: '1.0.0', origin: 'https://calendars.dev.localhost:7443', state: 'ready',
+  container: 'owned-calendars', image: 'localhost/owned-calendars:installed', releasePath: 'approved/calendars',
+  manifest: calendarsManifest, error: null,
+};

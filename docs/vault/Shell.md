@@ -13,7 +13,8 @@ status_date: 2026-12-05
 - Current preference: browser-first shell; see [[Browser Shell]].
 - Initial scope excludes extra device integration; hosting and approved installation belong to the runtime agent.
 - Agreed 2026-12-05: web shell first in a browser, then an Electron wrapper; see [[Browser Shell]].
-- Concept 2026-12-07, not agreed: an optional spatial layout for ultrawide monitors, beside the current layout; see [prototype 1 discussion](../Concept/prototype-1/Spatial%20Workspace%20Discussion.md). A throwaway prototype runs at `?prototype=spatial`; it is not a delivered feature.
+- ~~Concept 2026-12-07, not agreed: an optional spatial layout for ultrawide monitors, beside the current layout; see [prototype 1 discussion](../Concept/prototype-1/Spatial%20Workspace%20Discussion.md). A throwaway prototype runs at `?prototype=spatial`; it is not a delivered feature.~~
+- Agreed 2026-12-08: a spatial workspace layout that turns on automatically on spanned monitors or an ultrawide in F11, with an Auto/Classic/Spatial override; see the [feature specification](../features/spatial-workspace.md). ~~Implementation in progress; the throwaway prototype at `?prototype=spatial` remains until the feature replaces it.~~ Implemented 2026-12-08 and the prototype removed; automated tests pass, and the owner's manual check on the three monitor setups is pending. See [[Spatial Workspace Usage]].
 - ~~Open: contribution contracts and Electron configuration.~~ The first-slice contribution contract is implemented in [[Shell Contributions]]; broader contracts and Electron configuration remain open.
 
 ## First-slice scope

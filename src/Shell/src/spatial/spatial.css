@@ -1,0 +1,83 @@
+/* Spatial workspace. Selectors start with .spatial or .sw- to stay clear of Classic's global styles. */
+.spatial{position:fixed;inset:0;padding:0;background:radial-gradient(ellipse at center,#0d1433 0,#060914 70%);color:#e7ecf5;overflow:hidden;font-size:13px}
+.spatial button{font:inherit;font-size:12px;border:1px solid #3a4560;border-radius:7px;background:#1b2236;color:#e7ecf5;padding:4px 9px;cursor:pointer}
+.spatial button:hover:not(:disabled){background:#28324d}
+.spatial button.developer{border-style:dashed;border-color:#c7893e;color:#ffd49a}
+.sw-muted{color:#8a96b2;font-size:12px;white-space:nowrap}
+
+/* Zones: side bands between the work area and the icon strips; bezels between monitors. */
+.sw-band{position:absolute;top:0;bottom:0;background:#00000059;pointer-events:none}
+.sw-band-left{border-right:2px dashed #5b73d8aa}.sw-band-right{border-left:2px dashed #5b73d8aa}
+.sw-bezel{position:absolute;top:0;bottom:0;width:8px;background:#000;pointer-events:none;z-index:1}
+.sw-monitor-label{position:absolute;bottom:8px;font-size:11px;color:#6f7ba0;pointer-events:none}
+
+/* Menu bar and dock span the work area. */
+.sw-menubar{position:absolute;top:6px;left:calc(var(--focus-left) + 6px);width:calc(var(--focus-width) - 12px);height:32px;z-index:100000;display:flex;align-items:center;gap:10px;padding:0 10px;
+  background:#1a1f2ee6;border:1px solid #2c3550;border-radius:9px;white-space:nowrap;overflow:hidden;backdrop-filter:blur(8px)}
+.sw-menu-title{font-weight:600}
+.sw-menu-commands{display:flex;gap:6px;overflow:hidden}
+.sw-spacer{flex:1}
+.layout-setting{display:flex;align-items:center;gap:6px;font-size:12px}
+.spatial .layout-setting{color:#b9c3da}
+.spatial select{font:inherit;font-size:12px;background:#1b2236;color:#e7ecf5;border:1px solid #3a4560;border-radius:6px;padding:2px 4px}
+
+.sw-dock{position:absolute;bottom:14px;left:calc(var(--focus-left) + var(--focus-width) / 2);transform:translateX(-50%);max-width:calc(var(--focus-width) - 12px);z-index:100000;display:flex;gap:4px;padding:6px;
+  background:#1a1f2ee6;border:1px solid #2c3550;border-radius:14px;backdrop-filter:blur(8px);overflow:visible}
+.sw-dock-slot{position:relative;flex:0 1 78px;min-width:0}
+.spatial .sw-dock-slot>button{width:100%;display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 2px;border-color:transparent;background:transparent;position:relative}
+.sw-dock-glyph{font-size:24px;font-weight:650;transition:transform .12s ease-out;transform-origin:bottom center}
+.sw-dock-slot>button:hover .sw-dock-glyph{transform:scale(1.3) translateY(-3px)}
+.sw-dock-slot>button small{font-size:10px;color:#b9c3da;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.sw-dock-slot>button.running::after{content:'';position:absolute;bottom:0;width:4px;height:4px;border-radius:50%;background:#8fb4ff}
+.sw-dock-count{position:absolute;top:1px;right:6px;font-style:normal;font-size:9px;min-width:15px;height:15px;line-height:15px;border-radius:8px;background:#3a4a80;color:#dfe6ff}
+.sw-dock-menu{position:absolute;bottom:calc(100% + 12px);left:50%;transform:translateX(-50%);min-width:240px;padding:6px;background:#1f2536f7;border:1px solid #3a4560;border-radius:10px;box-shadow:0 12px 30px #000b}
+.sw-dock-menu p{margin:4px 8px 6px;font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#8a96b2}
+.spatial .sw-dock-menu button{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:0;background:transparent;padding:7px 8px;white-space:nowrap}
+.spatial .sw-dock-menu button:hover{background:#2c3656}
+.sw-dock-menu small{margin-left:auto;padding-left:16px;color:#8a96b2;font-size:11px}
+.sw-dock-menu .dot{width:6px;height:6px;border-radius:50%;background:#8fb4ff;flex-shrink:0}.sw-dock-menu .dot.closed{background:transparent;border:1px solid #5b6683}
+
+/* Windows: placed by left/top, scaled by transform from the top-left corner. */
+.sw-window{position:absolute;display:flex;flex-direction:column;background:#f5f6f2;color:#203538;border-radius:10px;overflow:hidden;transform-origin:0 0;
+  box-shadow:0 18px 50px #000a,0 0 0 1px #ffffff1f;transition:transform .16s ease-out}
+.sw-window.focused{box-shadow:0 22px 60px #000c,0 0 0 2px #8fb4ff}
+.sw-window.hidden{visibility:hidden;pointer-events:none}
+.sw-title{height:30px;flex-shrink:0;display:flex;align-items:center;gap:10px;padding:0 0 0 10px;background:#e4e7ec;color:#29303d;cursor:grab;user-select:none}
+.sw-title h2{font-size:13px;font-weight:600;letter-spacing:0;margin:0;white-space:nowrap}
+.sw-title small{color:#6a7385;margin-left:auto;white-space:nowrap}
+.sw-buttons{display:flex;height:100%}
+.spatial .sw-buttons button{height:100%;width:40px;padding:0;border:0;border-radius:0;background:transparent;color:#29303d;font-size:14px}
+.spatial .sw-buttons button:hover{background:#d3d8e0}
+.spatial .sw-buttons .sw-close:hover{background:#e81123;color:#fff}
+.sw-body{flex:1;min-height:0;position:relative}
+.spatial .sw-body iframe{display:block;width:100%;height:100%;margin:0;border:0;border-radius:0;background:#fff}
+.sw-unavailable{height:100%;display:grid;place-content:center;text-align:center;color:#5a6672}
+.spatial.pressed iframe{pointer-events:none}
+/* While dragging, scale follows the pointer directly; animating it would lag and flash the old size. */
+.spatial.dragging .sw-window{transition:none}
+.spatial.dragging .sw-title{cursor:grabbing}
+
+/* Resize handles sit just inside the window's edges. */
+.sw-handle{position:absolute;z-index:2}
+.sw-handle-n,.sw-handle-s{left:8px;right:8px;height:5px;cursor:ns-resize}.sw-handle-n{top:0}.sw-handle-s{bottom:0}
+.sw-handle-e,.sw-handle-w{top:8px;bottom:8px;width:5px;cursor:ew-resize}.sw-handle-e{right:0}.sw-handle-w{left:0}
+.sw-handle-ne,.sw-handle-nw,.sw-handle-se,.sw-handle-sw{width:10px;height:10px}
+.sw-handle-nw{top:0;left:0;cursor:nwse-resize}.sw-handle-se{bottom:0;right:0;cursor:nwse-resize}
+.sw-handle-ne{top:0;right:0;cursor:nesw-resize}.sw-handle-sw{bottom:0;left:0;cursor:nesw-resize}
+
+/* Edge icons: windows pushed all the way out. The window stays mounted, its page loaded, behind the icon. */
+.sw-icons{position:absolute;top:var(--top);bottom:var(--bottom);display:flex;flex-direction:column;align-items:center;gap:12px;z-index:90000;padding-top:8px}
+.sw-icons-left{left:0;width:var(--icon-left)}.sw-icons-right{right:0;width:var(--icon-right)}
+.spatial .sw-icon{width:calc(100% - 18px);max-width:96px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px;border-radius:12px;background:#1a1f2ee6;
+  border:1px solid #2c3550;cursor:grab;user-select:none;text-align:center;color:#e7ecf5}
+.sw-icon.dragging{position:absolute;width:80px;z-index:100001;cursor:grabbing;box-shadow:0 10px 30px #000a}
+.sw-icon span{font-size:24px;font-weight:650}.sw-icon small{font-size:10px;color:#b9c3da;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+
+/* Developer tools, docked on the right of the work area. */
+.sw-tools{position:absolute;top:calc(var(--top) + 4px);bottom:calc(var(--bottom) + 4px);left:calc(var(--focus-left) + var(--focus-width) - 376px);width:370px;z-index:100001;color:#203538;border-radius:10px;overflow:auto}
+.sw-tools .tools{max-height:none;min-height:100%}
+
+.sw-toast{position:absolute;top:50px;left:calc(var(--focus-left) + var(--focus-width) / 2);transform:translateX(-50%);z-index:100002;margin:0;padding:10px 14px;background:#fff0dc;color:#7b3c16;border-radius:8px;cursor:pointer}
+
+/* Classic: the hint to stretch the window across monitors. */
+.hint{padding:10px 12px;background:#e8f0fb;color:#24426b;border-radius:8px;font-size:13px}

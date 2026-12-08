@@ -5,6 +5,7 @@ status_date: 2026-12-05
 # Usage Index
 
 - [[Shell Usage]] — first real shell scenario; install → calculate → bridge Clear → uninstall verified end to end.
+- [[Spatial Workspace Usage]] — the spatial layout for ultrawide and multi-monitor setups; automated checks pass, manual check on the owner's setups pending.
 - [[Widget SDK]] — what the shared bridge package owns and how widgets bundle it.
 - [[Calendar Usage]] — standalone Calendar management and calculation workflows; integration verification in progress.
 - [[Podman Spike Usage]] — native per-user feasibility harness.
