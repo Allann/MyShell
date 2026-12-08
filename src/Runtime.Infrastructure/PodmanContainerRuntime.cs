@@ -39,8 +39,19 @@ public sealed class PodmanContainerRuntime(PodmanOptions options) : IContainerRu
     private static IReadOnlyDictionary<string, string> Labels(JsonNode? labels) =>
         labels is JsonObject values ? values.ToDictionary(entry => entry.Key, entry => entry.Value?.GetValue<string>() ?? "") : new Dictionary<string, string>();
 
-    public async Task<string> PublishedAddress(string container, int containerPort, CancellationToken token) =>
-        "http://" + (await Run(token, "port", container, containerPort + "/tcp")).Trim();
+    /// <summary>
+    /// The loopback address of the container's published port. A container that is not serving yet (starting,
+    /// stopped) prints nothing: that is reported as InvalidOperationException, as any other Podman failure is.
+    /// </summary>
+    public async Task<string> PublishedAddress(string container, int containerPort, CancellationToken token)
+    {
+        var published = (await Run(token, "port", container, containerPort + "/tcp"))
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault();
+        var address = "http://" + published;
+        if (published is null || !Uri.TryCreate(address, UriKind.Absolute, out var uri) || uri.Port <= 0 || uri.AbsolutePath != "/")
+            throw new InvalidOperationException("Podman port: " + container + " has no published port " + containerPort + " yet.");
+        return address;
+    }
 
     public Task RemoveContainer(string container, CancellationToken token) => Run(token, "rm", "--force", "--ignore", container);
     public Task RemoveImage(string image, CancellationToken token) => Run(token, "rmi", "--ignore", image);
