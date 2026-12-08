@@ -13,7 +13,12 @@ It proves composition and dependency loss on a real workflow, which advances the
 ## Proposed scope
 
 Included:
-- Leave types: annual, personal/carer's, long service, unpaid, and configurable others.
+- Leave types: the Australian National Employment Standards (NES) set, decided by the owner on 2026-12-08.
+  That set is annual, personal/carer's (including unpaid carer's), compassionate, family and domestic violence, community service, and unpaid parental leave.
+  ~~Annual, personal/carer's, long service, unpaid, and configurable others.~~ Superseded 2026-12-08.
+  The NES types do not all accrue: annual and personal/carer's accrue with ordinary hours, while others are granted per occasion or per year.
+  First slice, decided 2026-12-08: only the two accruing types, paid annual leave and paid personal/carer's leave.
+  The per-occasion and yearly-allowance types (compassionate, unpaid carer's, family and domestic violence, community service, unpaid parental) come in a later slice.
   Each type sets its unit (hours), its accrual rate per year at 1.0 FTE, its accrual frequency, whether it needs approval, and how far the balance may go negative.
 - Work arrangements, owned by Leave: hours per working day for a person.
   The person's calendar comes from Organisation's `workCalendar` fact: the calendar of their primary placement's location.
@@ -26,6 +31,7 @@ Included:
 - Approval: requested, then approved, declined or cancelled.
   The approver is the person's manager from Organisation; when a job-shared position gives several managers, any one of them may approve.
   When there is no manager, the request goes to the HR administrator role.
+- Permissions, decided 2026-12-08: managers approve; only the HR administrator role adjusts balances and configures leave types.
 - Self-service through the user's own person context ("who am I"): my balances and my requests.
   A manager's queue.
   A team "who's away" view for a unit.
@@ -111,10 +117,12 @@ View-model tests for my-leave, the approval queue and team views.
 
 1. ~~Should Calendar publish holiday facts for Leave to replicate (recommended, following the agreed rule), or should Leave call Calendar live?~~ Resolved 2026-12-07: Calendar publishes; Leave replicates.
 2. ~~Is the work-arrangement link from a person to a calendar Leave's (recommended), or Organisation's through locations?~~ Resolved 2026-12-07: Organisation's, through locations.
-3. Which leave types and accrual rules does the first slice need?
-   The Australian National Employment Standards are a candidate example set.
-4. Who may approve, adjust balances and configure types?
-   This depends on the role model that People also needs.
+3. ~~Which leave types and accrual rules does the first slice need?~~ Resolved 2026-12-08: the NES leave types.
+4. ~~Who may approve, adjust balances and configure types?~~ Resolved 2026-12-08: managers approve their team's requests; the HR administrator role adjusts balances and configures leave types.
+   The wider role model is still shared with People.
+5. ~~How should non-accruing NES types (per-occasion compassionate leave, a yearly family and domestic violence entitlement, unpaid parental leave) be modelled?~~ Resolved 2026-12-08: deferred; the first slice has only annual and personal/carer's leave, which accrue.
+6. Are casual employees excluded from paid annual and personal/carer's leave, as the NES does?
+7. Long service leave comes from state and territory law, not the NES: is it out of the first slice?
 
 ## Verification
 
