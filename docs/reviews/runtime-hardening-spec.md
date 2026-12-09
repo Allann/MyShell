@@ -14,25 +14,25 @@ architecture decision or a claim of delivered behavior.
 
 ## Reviewable artifacts
 
-- [Installation.feature](../../tests/Runtime.Acceptance/Installation.feature):
+- [Installation.feature](../../tests/Runtime/Runtime.Acceptance/Installation.feature):
   publication, validation, readiness, duplicates, arbitrary-folder regression,
   removal, partial deletion and independent health recovery.
-- [Reconciliation.feature](../../tests/Runtime.Acceptance/Reconciliation.feature):
+- [Reconciliation.feature](../../tests/Runtime/Runtime.Acceptance/Reconciliation.feature):
   durable runtime/installation identity, reuse, stopped containers, cache repair,
   offline withdrawal, ownership-safe cleanup and 24-widget allocation.
-- [NotificationsAndFailures.feature](../../tests/Runtime.Acceptance/NotificationsAndFailures.feature):
+- [NotificationsAndFailures.feature](../../tests/Runtime/Runtime.Acceptance/NotificationsAndFailures.feature):
   missed events, disconnect/fallback, bounded work, cancellation, unknown outcome,
   failure cleanup, authorization and trusted TLS.
-- [ShellPreservation.feature](../../tests/Runtime.Acceptance/ShellPreservation.feature):
+- [ShellPreservation.feature](../../tests/Runtime/Runtime.Acceptance/ShellPreservation.feature):
   narrow presentation action bridge, exact source/origin/correlation, developer
   tools, overlay and explicit connection configuration.
-- [RuntimeHardening.qa.md](../../tests/Runtime.Acceptance/RuntimeHardening.qa.md):
+- [RuntimeHardening.qa.md](../../tests/Runtime/Runtime.Acceptance/RuntimeHardening.qa.md):
   numbered human UI/API procedure and evidence boundaries for the QA stage.
-- [Runtime.Acceptance.csproj](../../tests/Runtime.Acceptance/Runtime.Acceptance.csproj):
+- [Runtime.Acceptance.csproj](../../tests/Runtime/Runtime.Acceptance/Runtime.Acceptance.csproj):
   .NET 10/xUnit project modeled on Runtime.Tests, Reqnroll.xUnit 3.3.4 restored
   through the configured NuGet source. No production references until bindings
   select their public boundary. Register it in MyShell.slnx during integration;
-  this stage was scoped to this artifact and tests/Runtime.Acceptance only.
+  this stage was scoped to this artifact and tests/Runtime/Runtime.Acceptance only.
 
 ## Criterion and boundary mapping
 
@@ -97,11 +97,11 @@ does not assert the baseline launch smoke has been rerun.
 
 Executed before handoff:
 
-1. `dotnet add tests/Runtime.Acceptance/Runtime.Acceptance.csproj package Reqnroll.xUnit`
+1. `dotnet add tests/Runtime/Runtime.Acceptance/Runtime.Acceptance.csproj package Reqnroll.xUnit`
    restored Reqnroll.xUnit 3.3.4 successfully.
-2. `dotnet build tests/Runtime.Acceptance/Runtime.Acceptance.csproj --no-restore`
+2. `dotnet build tests/Runtime/Runtime.Acceptance/Runtime.Acceptance.csproj --no-restore`
    generated Gherkin tests and built with zero warnings and zero errors.
-3. `dotnet test tests/Runtime.Acceptance/Runtime.Acceptance.csproj --no-build --list-tests`
+3. `dotnet test tests/Runtime/Runtime.Acceptance/Runtime.Acceptance.csproj --no-build --list-tests`
    discovered 75 generated scenario cases after final scenario edits. This is
    discovery, not scenario execution.
 4. Relative links in this handoff and the QA procedure all resolved to existing

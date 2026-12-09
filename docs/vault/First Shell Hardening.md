@@ -86,7 +86,7 @@ as the first full-gauntlet stage; implementation and gates remain incomplete.
 - 2026-12-05: alignment step 3 is developed. There is a single contract source,
   and `hosting` is split from the manifest, still contract v1. See [[Widget Contract]].
 - 2026-12-05: alignment step 4a is developed. The runtime stores a closed lifecycle
-  (`src/Runtime.Domain`) instead of string states, the snapshot joins the schema,
+  (`src/Runtime/Runtime.Domain`) instead of string states, the snapshot joins the schema,
   and the shell uses the generated union. See [[Widget Availability]]. Next is 4b,
   the pure reconciliation `Plan`.
 - 2026-12-05: alignment step 4b is developed. The pure `Reconciler.Plan` and its

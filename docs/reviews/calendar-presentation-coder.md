@@ -43,10 +43,10 @@ interacting with its fixed dialog; no forced clicks or disabled TLS validation.
 
 ## Verified commands and boundaries
 
-- `node --test tests/Calendars.Ui.Tests/*.test.mjs`: 21 passed, including recovery
+- `node --test tests/Calendar/Calendars.Ui.Tests/*.test.mjs`: 21 passed, including recovery
   when an unavailable proxy returns non-JSON (observed failing regression first).
-- From `src/Shell`, Playwright CLI with
-  `../../tests/Calendars.Browser/playwright.config.ts`: stub-service management,
+- From `src/Platform/Shell`, Playwright CLI with
+  `../../tests/Calendar/Calendars.Browser/playwright.config.ts`: stub-service management,
   error/retry/stale, filters, foreign dates, independent view and real cross-origin
   parent bridge tests. Eight tests; no skip conditions.
 - `real.config.ts`: two real C# HTTP/SQLite browser workflows pass, covering
@@ -58,7 +58,7 @@ interacting with its fixed dialog; no forced clicks or disabled TLS validation.
   start the same container and read saved data, remove the active Calendar view,
   return home and keep calculating, then remove Calculator. Only unique run-owned
   containers/images/volumes are cleaned up. Existing certificate trust is unchanged.
-- `dotnet test tests/Calendars.Acceptance/Calendars.Acceptance.csproj`: 122 passed,
+- `dotnet test tests/Calendar/Calendars.Acceptance/Calendars.Acceptance.csproj`: 122 passed,
   zero failed/skipped. `PresentationSteps` delegates complete UI scenarios to named
   browser workflows, checks reporter counts and rejects skipped/flaky/error runs.
   Identical aggregate workflows run once per suite; overlapping Gherkin scenarios

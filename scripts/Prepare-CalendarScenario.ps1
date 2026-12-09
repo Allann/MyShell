@@ -22,10 +22,10 @@ if ($podmanCommand) {
 if (!$podmanExecutable) {
     throw 'Podman was not found. Install Podman Desktop or add podman.exe to PATH.'
 }
-& dotnet publish (Join-Path $workspace 'src/Calendars/Calendars.csproj') -c Release -o (Join-Path $workspace 'artifacts/calendars')
+& dotnet publish (Join-Path $workspace 'src/Calendar/Calendars/Calendars.csproj') -c Release -o (Join-Path $workspace 'artifacts/calendars')
 if ($LASTEXITCODE -ne 0) { throw 'Calendar publish failed.' }
 $image = 'localhost/myshell-calendars-dev:1.0.0'
-& $podmanExecutable --connection $Connection build --tag $image --file (Join-Path $workspace 'src/Calendars/Containerfile') $workspace
+& $podmanExecutable --connection $Connection build --tag $image --file (Join-Path $workspace 'src/Calendar/Calendars/Containerfile') $workspace
 if ($LASTEXITCODE -ne 0) { throw 'Calendar image build failed.' }
 $releaseFolder = Join-Path $ScenarioRoot 'releases/calendars'
 New-Item -ItemType Directory -Path $releaseFolder -Force | Out-Null

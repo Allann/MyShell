@@ -5,9 +5,9 @@ written; no acceptance pass claimed. This substantive independent widget proves
 the Project Goal beyond calculator: start/use/stop cooperating widgets with
 headless capabilities and independent presentations.
 
-Artifacts: [feature](../../tests/Calendars.Acceptance/Calendars.feature),
-[QA procedure](../../tests/Calendars.Acceptance/Calendars.qa.md),
-[acceptance project](../../tests/Calendars.Acceptance/Calendars.Acceptance.csproj).
+Artifacts: [feature](../../tests/Calendar/Calendars.Acceptance/Calendars.feature),
+[QA procedure](../../tests/Calendar/Calendars.Acceptance/Calendars.qa.md),
+[acceptance project](../../tests/Calendar/Calendars.Acceptance/Calendars.Acceptance.csproj).
 Scenario tags use the canonical AC-1 through AC-20 identifiers from
 [the feature specification](../features/calendar-widget.md). AC-19 is the later
 pipeline/coverage gate, not a claim these unbound scenarios already pass.
@@ -16,7 +16,7 @@ Public acceptance boundary: Calendar capabilities for durable records, preview,
 generation and typed expected errors; page view-model tests for per-view state;
 browser plus real release/container/shell boundary for SDK commands, installation,
 calculator coexistence and lifecycle. Bindings and the future production reference
-`../../src/Calendars/Calendars.csproj` belong to the coder stage. The project copies
+`../../src/Calendar/Calendars/Calendars.csproj` belong to the coder stage. The project copies
 existing net10.0/Reqnroll 3.3.4/xUnit 2.9.3 conventions. It intentionally has no
 nonexistent project reference and is not added to the owner's solution in this
 isolated stage. Unbound scenarios are pending work, never a legitimate green gate.

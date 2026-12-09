@@ -91,7 +91,7 @@ That means Spatial changes how many widget frames are live at once, which affect
 
 Question to answer: *does a browser-hosted spatial workspace feel worth having on an ultrawide, and do the browser traps above bite in practice?*
 
-- ~~Standalone page outside `src/Shell`, disposable, and explicitly not production code, so it does not go through the feature-delivery flow.~~ Changed while building: Calendar frames only allow the shell origin to embed them (`frame-ancestors`), so the prototype is mounted inside the real shell behind a URL parameter.
+- ~~Standalone page outside `src/Platform/Shell`, disposable, and explicitly not production code, so it does not go through the feature-delivery flow.~~ Changed while building: Calendar frames only allow the shell origin to embed them (`frame-ancestors`), so the prototype is mounted inside the real shell behind a URL parameter.
   It is still throwaway and outside the feature-delivery flow; see [What was built](#what-was-built).
 - ~~Six to ten fake windows: mostly same-origin pages, plus at least one real cross-origin frame (the calculator on `*.dev.localhost`) to test drag, scaling, input and focus across origins.~~ Superseded 2026-12-07 by the owner's suggestion below.
 - Real windows from the **Calendars** widget, which declares four views (Calendars, Jurisdictions, Holiday definitions, Calendar holidays), each with its own commands.
@@ -114,9 +114,9 @@ The sections below describe the prototype as it was.
 
 Throwaway code, marked `PROTOTYPE` in every file:
 
-- `src/Shell/src/prototype-spatial/` (layout geometry, window catalogue, component, styles).
-- `src/Shell/public/prototype-spatial/` (fake media player and filler-page styles).
-- A three-line opt-in in `src/Shell/src/main.tsx`: the normal shell is unchanged unless the URL has `?prototype=spatial`.
+- `src/Platform/Shell/src/prototype-spatial/` (layout geometry, window catalogue, component, styles).
+- `src/Platform/Shell/public/prototype-spatial/` (fake media player and filler-page styles).
+- A three-line opt-in in `src/Platform/Shell/src/main.tsx`: the normal shell is unchanged unless the URL has `?prototype=spatial`.
 - A VS Code launch entry, **PROTOTYPE 1: spatial workspace (Calendar scenario)**.
 
 ### Run it
@@ -337,7 +337,7 @@ Answers so far:
   Minimise shrinks the window towards its widget's dock icon and hides it; its page stays loaded.
   Dock click focuses the most recent visible window, or restores the most recently minimised one to its old place and size when all are minimised; the view list shows **Minimised** and restores on pick; the running dot stays.
   Shake and re-tidying leave minimised windows alone; minimised state is remembered.
-- Q11, 2026-12-08: test with unit tests on a pure layout module (`tests/Shell.Unit`) and Playwright browser tests (`tests/Shell`) with the runtime and widget pages faked and screen information faked for ultrawide, F11 and multi-monitor cases; the prototype's `?screens=` parameter does not ship.
+- Q11, 2026-12-08: test with unit tests on a pure layout module (`tests/Platform/Shell.Unit`) and Playwright browser tests (`tests/Platform/Shell`) with the runtime and widget pages faked and screen information faked for ultrawide, F11 and multi-monitor cases; the prototype's `?screens=` parameter does not ship.
   Final manual acceptance by the owner on their three setups.
   No new real-runtime test.
 - Confirmed 2026-12-08: the owner confirmed the full summary ("ye confirmed, but don't start yet").

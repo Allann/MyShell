@@ -35,7 +35,7 @@ The final checker reports **zero violations across nine source projects**.
 
 ## Permanent tests
 
-`tests/Calendars.ArchitectureTests` is registered in `MyShell.slnx`. Its eight tests
+`tests/Calendar/Calendars.ArchitectureTests` is registered in `MyShell.slnx`. Its eight tests
 combine compiled project-reference allow-lists with actual NetArchTest.Rules
 assertions for domain purity, adapter-to-host separation, host independence and
 contract independence. The host namespace is `MyShell.Calendars`, while the domain
@@ -57,12 +57,12 @@ All runs were serialized. The final domain rerun verifies the fixed-seed propert
 configuration. TRX and logs are retained in the evidence directory above.
 
 ```powershell
-dotnet test tests/Calendars.ArchitectureTests/Calendars.ArchitectureTests.csproj --nologo --verbosity quiet --logger 'trx;LogFileName=architecture.trx' --results-directory TestResults/2026-12-06/calendar-architect
-dotnet test tests/Calendars.Domain.Tests/Calendars.Domain.Tests.csproj --nologo --verbosity quiet --logger 'trx;LogFileName=domain-seeded.trx' --results-directory TestResults/2026-12-06/calendar-architect
-dotnet test tests/Calendars.Tests/Calendars.Tests.csproj --nologo --verbosity quiet --logger 'trx;LogFileName=Calendars.Tests.trx' --results-directory TestResults/2026-12-06/calendar-architect
-dotnet test tests/Widget.Contracts.Tests/Widget.Contracts.Tests.csproj --nologo --verbosity quiet --logger 'trx;LogFileName=Widget.Contracts.Tests.trx' --results-directory TestResults/2026-12-06/calendar-architect
-dotnet test tests/Calculator.Tests/Calculator.Tests.csproj --nologo --verbosity quiet --logger 'trx;LogFileName=Calculator.Tests.trx' --results-directory TestResults/2026-12-06/calendar-architect
-dotnet test tests/Calendars.Acceptance/Calendars.Acceptance.csproj --nologo --verbosity quiet --logger 'trx;LogFileName=acceptance.trx' --results-directory TestResults/2026-12-06/calendar-architect
+dotnet test tests/Calendar/Calendars.ArchitectureTests/Calendars.ArchitectureTests.csproj --nologo --verbosity quiet --logger 'trx;LogFileName=architecture.trx' --results-directory TestResults/2026-12-06/calendar-architect
+dotnet test tests/Calendar/Calendars.Domain.Tests/Calendars.Domain.Tests.csproj --nologo --verbosity quiet --logger 'trx;LogFileName=domain-seeded.trx' --results-directory TestResults/2026-12-06/calendar-architect
+dotnet test tests/Calendar/Calendars.Tests/Calendars.Tests.csproj --nologo --verbosity quiet --logger 'trx;LogFileName=Calendars.Tests.trx' --results-directory TestResults/2026-12-06/calendar-architect
+dotnet test tests/Platform/Widget.Contracts.Tests/Widget.Contracts.Tests.csproj --nologo --verbosity quiet --logger 'trx;LogFileName=Widget.Contracts.Tests.trx' --results-directory TestResults/2026-12-06/calendar-architect
+dotnet test tests/Calculator/Calculator.Tests/Calculator.Tests.csproj --nologo --verbosity quiet --logger 'trx;LogFileName=Calculator.Tests.trx' --results-directory TestResults/2026-12-06/calendar-architect
+dotnet test tests/Calendar/Calendars.Acceptance/Calendars.Acceptance.csproj --nologo --verbosity quiet --logger 'trx;LogFileName=acceptance.trx' --results-directory TestResults/2026-12-06/calendar-architect
 ```
 
 | Suite | Passed | Failed/skipped |
@@ -92,12 +92,12 @@ stage (only the architecture test registration was added here).
 `tools/architecture/dependency-rules.json` and other `tools/**` files are external,
 untracked work; only the three Calendar entries/four edges were added here.
 Preserve their existing content and coordinate ownership before staging them.
-`tests/Runtime.ArchitectureTests` and
-`tests/Runtime.Domain.Tests/AllocationPropertyTests.cs` were read only, unchanged.
+`tests/Runtime/Runtime.ArchitectureTests` and
+`tests/Runtime/Runtime.Domain.Tests/AllocationPropertyTests.cs` were read only, unchanged.
 No files were committed by this stage.
 
 During this stage, external edits also appeared in
-`src/Runtime/Execution/RuntimeAgent.cs`, `src/Runtime/Execution/RuntimeLoop.cs` and
-`tests/Runtime.Tests/RuntimeLoopTests.cs`. These were not changed or staged by the
+`src/Runtime/Runtime/Execution/RuntimeAgent.cs`, `src/Runtime/Runtime/Execution/RuntimeLoop.cs` and
+`tests/Runtime/Runtime.Tests/RuntimeLoopTests.cs`. These were not changed or staged by the
 Calendar architect. Parent owns final feature/vault status reconciliation after
 all gates; this report leaves mutation and final QA explicitly pending.

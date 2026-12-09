@@ -26,18 +26,18 @@ Push-Location $workspace
 try {
     $suites = @('Organisation.Domain.Tests', 'Organisation.Infrastructure.Tests', 'Organisation.Tests')
     foreach ($suite in $suites) {
-        Checked dotnet @('build', "tests/$suite/$suite.csproj", '--no-incremental', '--nologo', '--verbosity', 'quiet')
-        Checked dotnet @('test', "tests/$suite/$suite.csproj", '--no-build', '--nologo', '--verbosity', 'quiet', '--logger', "trx;LogFileName=$suite.trx", '--results-directory', $EvidenceRoot)
+        Checked dotnet @('build', "tests/Organisation/$suite/$suite.csproj", '--no-incremental', '--nologo', '--verbosity', 'quiet')
+        Checked dotnet @('test', "tests/Organisation/$suite/$suite.csproj", '--no-build', '--nologo', '--verbosity', 'quiet', '--logger', "trx;LogFileName=$suite.trx", '--results-directory', $EvidenceRoot)
         [xml]$trx = Get-Content -LiteralPath (Join-Path $EvidenceRoot "$suite.trx")
         $counts = $trx.TestRun.ResultSummary.Counters
         if ([int]$counts.total -eq 0 -or [int]$counts.passed -ne [int]$counts.total) { throw "Incomplete .NET proof: $suite" }
     }
-    $uiTests = @(Get-ChildItem -LiteralPath (Join-Path $workspace 'tests/Organisation.Ui.Tests') -Filter '*.test.mjs' | ForEach-Object { $_.FullName })
+    $uiTests = @(Get-ChildItem -LiteralPath (Join-Path $workspace 'tests/Organisation/Organisation.Ui.Tests') -Filter '*.test.mjs' | ForEach-Object { $_.FullName })
     if ($uiTests.Count -eq 0) { throw 'No Organisation UI tests were found.' }
     Checked node (@('--test') + $uiTests)
     if ($Package) {
         & (Join-Path $PSScriptRoot 'Prepare-OrganisationScenario.ps1') -ScenarioRoot (Join-Path $EvidenceRoot 'prepared') -ResourcePrefix 'myshell-organisation-qa' 2>&1 | Tee-Object -FilePath (Join-Path $EvidenceRoot 'preparation.log')
-        foreach ($asset in Get-ChildItem -LiteralPath (Join-Path $workspace 'src/WidgetSdk/dist') -Filter '*.js') {
+        foreach ($asset in Get-ChildItem -LiteralPath (Join-Path $workspace 'src/Platform/WidgetSdk/dist') -Filter '*.js') {
             $bundled = Join-Path $workspace "artifacts/organisation/wwwroot/sdk/$($asset.Name)"
             if ((Get-FileHash -LiteralPath $asset.FullName).Hash -ne (Get-FileHash -LiteralPath $bundled).Hash) { throw "Bundled SDK differs: $($asset.Name)" }
             Write-Host "Bundled SDK matches: $($asset.Name)"

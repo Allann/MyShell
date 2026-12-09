@@ -7,7 +7,7 @@ status_date: 2026-12-05
 - Agreed: the same interface and behavior for local and remote widgets.
 - Candidate: gRPC for shell-to-widget and widget-to-widget calls.
 - Agreed: durable event catch-up; commands require an available target and are not queued.
-- Proposed topology: direct calls for commands/queries, brokered delivery for events.
+- ~~Proposed topology: direct calls for commands/queries, brokered delivery for events.~~ Agreed 2026-12-09 for events: brokered delivery through the runtime-owned NATS JetStream, with widgets connecting directly and snapshots relayed by the runtime ([event-delivery agreement](../features/event-delivery.md)). Commands and queries are unchanged.
 - See [[Events and Commands]] for the agreed distinction.
 - Event sourcing is a persistence choice, not a competing transport; see [[Architecture Direction]].
 - Location still affects latency, availability, discovery, and authentication.

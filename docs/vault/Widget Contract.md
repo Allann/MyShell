@@ -8,7 +8,7 @@ The versioned contract every widget release follows. It is the stable interface
 other contributors build against, which the [[Project Goal]] needs.
 
 - Source of truth (agreed and developed 2026-12-05): the hand-written JSON Schema at
-  `src/Widget.Contracts/widget-contract.schema.json`. Contributors in any language
+  `src/Platform/Widget.Contracts/widget-contract.schema.json`. Contributors in any language
   read this file.
 - Contract version 1 has two parts:
   - the **manifest**: id, title, version, views with their commands, and
@@ -21,7 +21,7 @@ other contributors build against, which the [[Project Goal]] needs.
   still contract version 1: no real widgets needed compatibility.
 - How the copies are kept in step:
   - C# records and validation live in `Widget.Contracts`.
-    `tests/Widget.Contracts.Tests/SchemaDriftTests` fails if property names, JSON
+    `tests/Platform/Widget.Contracts.Tests/SchemaDriftTests` fails if property names, JSON
     kinds, required fields, id/path/hash patterns, the port range or the HTTP
     methods differ from the schema.
   - TypeScript types are generated into the [[Widget SDK]] (`src/contract.ts`,
@@ -32,6 +32,7 @@ other contributors build against, which the [[Project Goal]] needs.
   property; the drift test allows one only when the schema and the C# record give it
   the same default, so older documents keep their meaning. C# omits it when false.
   See [[Shell Contributions]].
+- Agreed and developed 2026-12-09: contract version 2 adds an optional manifest `events` section (`publishes` type names such as `calendar.created`; `consumes`, each a source widget id with type names or `.*` patterns; an optional `snapshot` route). Versions 1 and 2 are both accepted, a release and its manifest must use the same version (`contract_version_mismatch`), and events on a version 1 manifest are `invalid_events`. Absent `events` and `snapshot` are omitted from JSON, so version 1 manifests keep their exact shape; the drift test now treats `"default": null` as a declared default. The runtime does not act on `events` yet. See the [event-delivery agreement](../features/event-delivery.md).
 - Rules the schema can't express are enforced by validation: unique view, command
   and capability ids.
 - Numbers must be JSON numbers. Since 2026-12-05, a port written as a string makes
@@ -42,7 +43,7 @@ other contributors build against, which the [[Project Goal]] needs.
     and each branch states which fields are guaranteed. For example, `ready` always
     has an origin and a manifest, and `failed` always has an error.
   - The JSON is unchanged. The shell uses the generated union types.
-  - `tests/Runtime.Domain.Tests` checks that every reachable lifecycle state
+  - `tests/Runtime/Runtime.Domain.Tests` checks that every reachable lifecycle state
     conforms to its branch.
 
 [[Third-Party Widgets]] · [[Widget Distribution]] · [[Shell Contributions]] · [[Ecosystem Map]]

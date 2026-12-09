@@ -24,10 +24,10 @@ if ($podmanCommand) {
 if (!$podmanExecutable) {
     throw 'Podman was not found. Install Podman Desktop or add podman.exe to PATH.'
 }
-& dotnet publish (Join-Path $workspace 'src/Organisation/Organisation.csproj') -c Release -o (Join-Path $workspace 'artifacts/organisation')
+& dotnet publish (Join-Path $workspace 'src/Organisation/Organisation/Organisation.csproj') -c Release -o (Join-Path $workspace 'artifacts/organisation')
 if ($LASTEXITCODE -ne 0) { throw 'Organisation publish failed.' }
 $image = 'localhost/myshell-organisation-dev:1.0.0'
-& $podmanExecutable --connection $Connection build --tag $image --file (Join-Path $workspace 'src/Organisation/Containerfile') $workspace
+& $podmanExecutable --connection $Connection build --tag $image --file (Join-Path $workspace 'src/Organisation/Organisation/Containerfile') $workspace
 if ($LASTEXITCODE -ne 0) { throw 'Organisation image build failed.' }
 $releaseFolder = Join-Path $ScenarioRoot 'releases/organisation'
 New-Item -ItemType Directory -Path $releaseFolder -Force | Out-Null

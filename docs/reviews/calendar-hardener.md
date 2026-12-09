@@ -7,7 +7,7 @@ Date: 2026-12-06 (Australia/Brisbane).
 ## Scope and purpose
 
 This stage applies `aln-hardener` to **every method in**
-`src/Calendars.Domain/HolidayCalculation.cs`, `CustomCalculation.cs` and
+`src/Calendar/Calendars.Domain/HolidayCalculation.cs`, `CustomCalculation.cs` and
 `HolidayRule.cs`: Gregorian/lunar/substitution kernels, the closed custom AST and
 its evaluation, and validated rule parsing. This is AC-19's **focused critical
 calculation mutation scope**, supporting the independent substantial Calendar
@@ -15,8 +15,8 @@ widget and [Project Goal](../vault/Project%20Goal.md). It does not establish mut
 proof for the entire HTTP API, SQLite adapter, widget UI or runtime.
 
 Stryker.NET 4.16.0 was actually run at unit and Reqnroll acceptance levels. The
-checked-in `tests/Calendars.Domain.Tests/stryker-config.json` and
-`tests/Calendars.Acceptance/stryker-config.json` retain all three whole-file targets;
+checked-in `tests/Calendar/Calendars.Domain.Tests/stryker-config.json` and
+`tests/Calendar/Calendars.Acceptance/stryker-config.json` retain all three whole-file targets;
 no mutation operator, method or survivor is excluded. The default Standard mutation
 level and coverage analysis were retained. Each run uses four test sessions.
 The local CLI help was inspected: output and skip-version-check are CLI-only;

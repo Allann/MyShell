@@ -1,0 +1,127 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://myshell.local/schemas/widget-contract/2",
+  "title": "WidgetRelease",
+  "description": "MyShell widget contract, versions 1 and 2 (version 2 adds optional event declarations). An approved release (release.json) embeds the widget's manifest, which the widget also serves unchanged at hosting.manifestPath. RuntimeSnapshot describes what the runtime reports to the shell.",
+  "$ref": "#/$defs/WidgetRelease",
+  "$defs": {
+    "Id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,62}$", "description": "Lowercase identifier: a letter, then letters, digits or hyphens; at most 63 characters." },
+    "OriginRelativePath": { "type": "string", "pattern": "^/(?!/)[^\\\\]*$", "description": "A path on the widget's own origin: starts with one '/', contains no backslash." },
+    "Text": { "type": "string", "minLength": 1, "pattern": "\\S" },
+    "ContractVersion": { "type": "integer", "enum": [1, 2], "description": "1, or 2 when the manifest declares events. A release and its manifest use the same version." },
+    "EventType": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*(\\.[a-z][A-Za-z0-9]*)+$", "description": "An event type name such as calendar.created or reportingLine.changed. It needs no widget prefix: events are published under the publishing widget's id." },
+    "EventTypeFilter": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*(\\.[a-z][A-Za-z0-9]*)*\\.([a-z][A-Za-z0-9]*|\\*)$", "description": "An event type name, or a name prefix ending in .* such as calendar.*." },
+    "WidgetRelease": {
+      "title": "WidgetRelease",
+      "description": "What the runtime needs to install and run an approved widget.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contractVersion", "manifest", "hosting", "image", "sha256"],
+      "properties": {
+        "contractVersion": { "$ref": "#/$defs/ContractVersion" },
+        "manifest": { "$ref": "#/$defs/WidgetManifest" },
+        "hosting": { "$ref": "#/$defs/WidgetHosting" },
+        "image": { "$ref": "#/$defs/Text", "description": "Image name inside the archive." },
+        "sha256": { "type": "string", "pattern": "^[a-fA-F0-9]{64}$", "description": "SHA-256 of image.tar." }
+      }
+    },
+    "WidgetHosting": {
+      "title": "WidgetHosting",
+      "description": "Runtime-facing: how to reach a started widget container.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["containerPort", "healthPath", "manifestPath"],
+      "properties": {
+        "containerPort": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "healthPath": { "$ref": "#/$defs/OriginRelativePath" },
+        "manifestPath": { "$ref": "#/$defs/OriginRelativePath" }
+      }
+    },
+    "WidgetManifest": {
+      "title": "WidgetManifest",
+      "description": "What the shell and other widgets see.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contractVersion", "id", "title", "version", "views", "capabilities"],
+      "properties": {
+        "contractVersion": { "$ref": "#/$defs/ContractVersion" },
+        "id": { "$ref": "#/$defs/Id" },
+        "title": { "$ref": "#/$defs/Text" },
+        "version": { "$ref": "#/$defs/Text" },
+        "views": { "type": "array", "items": { "$ref": "#/$defs/WidgetView" }, "description": "View ids are unique within the manifest." },
+        "capabilities": { "type": "array", "items": { "$ref": "#/$defs/WidgetCapability" }, "description": "Capability ids are unique within the manifest." },
+        "events": { "$ref": "#/$defs/WidgetEvents", "default": null, "description": "Version 2 only: the events this widget publishes and consumes. The runtime provisions delivery from it at install." }
+      }
+    },
+    "WidgetEvents": {
+      "title": "WidgetEvents",
+      "description": "Event declarations. Published types are unique; consumed sources are unique; a snapshot route needs published types.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["publishes", "consumes"],
+      "properties": {
+        "publishes": { "type": "array", "items": { "$ref": "#/$defs/EventType" } },
+        "consumes": { "type": "array", "items": { "$ref": "#/$defs/EventSubscription" } },
+        "snapshot": { "$ref": "#/$defs/OriginRelativePath", "default": null, "description": "Route serving the widget's published state and its outbox position, relayed by the runtime to new consumers." }
+      }
+    },
+    "EventSubscription": {
+      "title": "EventSubscription",
+      "description": "Events consumed from one source widget, which need not be installed.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["from", "types"],
+      "properties": {
+        "from": { "$ref": "#/$defs/Id" },
+        "types": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/EventTypeFilter" } }
+      }
+    },
+    "WidgetView": {
+      "title": "WidgetView",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "path", "commands"],
+      "properties": {
+        "id": { "$ref": "#/$defs/Id" },
+        "title": { "$ref": "#/$defs/Text" },
+        "path": { "$ref": "#/$defs/OriginRelativePath" },
+        "commands": { "type": "array", "items": { "$ref": "#/$defs/WidgetCommand" }, "description": "Command ids are unique within the view." }
+      }
+    },
+    "WidgetCommand": {
+      "title": "WidgetCommand",
+      "description": "A command handled by the open view, delivered through the presentation bridge.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title"],
+      "properties": {
+        "id": { "$ref": "#/$defs/Id" },
+        "title": { "$ref": "#/$defs/Text" },
+        "developerOnly": { "type": "boolean", "default": false, "description": "Shown and dispatchable only while the shell's developer tools are open, for example to load test data." }
+      }
+    },
+    "WidgetCapability": {
+      "title": "WidgetCapability",
+      "description": "A backend operation invoked through the runtime.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "method", "path"],
+      "properties": {
+        "id": { "$ref": "#/$defs/Id" },
+        "title": { "$ref": "#/$defs/Text" },
+        "method": { "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] },
+        "path": { "$ref": "#/$defs/OriginRelativePath" }
+      }
+    },
+    "WidgetStarting": {"title": "WidgetStarting", "description": "Release being verified, or container started and awaiting readiness.", "type": "object", "additionalProperties": false, "required": ["id", "title", "version", "origin", "state", "container", "image", "releasePath", "manifest", "error"], "properties": {"id": {"type": "string", "minLength": 1}, "title": {"type": "string"}, "version": {"type": "string"}, "origin": {"type": "null"}, "state": {"const": "starting"}, "container": {"type": ["string", "null"]}, "image": {"type": "string"}, "releasePath": {"type": "string"}, "manifest": {"type": "null"}, "error": {"type": "null"}}},
+    "WidgetImporting": {"title": "WidgetImporting", "description": "Image archive being imported.", "type": "object", "additionalProperties": false, "required": ["id", "title", "version", "origin", "state", "container", "image", "releasePath", "manifest", "error"], "properties": {"id": {"type": "string", "minLength": 1}, "title": {"type": "string"}, "version": {"type": "string"}, "origin": {"type": "null"}, "state": {"const": "importing"}, "container": {"type": "string"}, "image": {"type": "string"}, "releasePath": {"type": "string"}, "manifest": {"type": "null"}, "error": {"type": "null"}}},
+    "WidgetReady": {"title": "WidgetReady", "description": "Serving its views and capabilities.", "type": "object", "additionalProperties": false, "required": ["id", "title", "version", "origin", "state", "container", "image", "releasePath", "manifest", "error"], "properties": {"id": {"type": "string", "minLength": 1}, "title": {"type": "string"}, "version": {"type": "string"}, "origin": {"type": "string"}, "state": {"const": "ready"}, "container": {"type": "string"}, "image": {"type": "string"}, "releasePath": {"type": "string"}, "manifest": {"$ref": "#/$defs/WidgetManifest"}, "error": {"type": "null"}}},
+    "WidgetUnavailable": {"title": "WidgetUnavailable", "description": "Installed, but its health check is failing.", "type": "object", "additionalProperties": false, "required": ["id", "title", "version", "origin", "state", "container", "image", "releasePath", "manifest", "error"], "properties": {"id": {"type": "string", "minLength": 1}, "title": {"type": "string"}, "version": {"type": "string"}, "origin": {"type": "string"}, "state": {"const": "unavailable"}, "container": {"type": "string"}, "image": {"type": "string"}, "releasePath": {"type": "string"}, "manifest": {"$ref": "#/$defs/WidgetManifest"}, "error": {"type": "null"}}},
+    "WidgetFailed": {"title": "WidgetFailed", "description": "Release rejected or installation failed; nothing is running.", "type": "object", "additionalProperties": false, "required": ["id", "title", "version", "origin", "state", "container", "image", "releasePath", "manifest", "error"], "properties": {"id": {"type": "string", "minLength": 1}, "title": {"type": "string"}, "version": {"type": "string"}, "origin": {"type": "null"}, "state": {"const": "failed"}, "container": {"type": "null"}, "image": {"type": ["string", "null"]}, "releasePath": {"type": "string"}, "manifest": {"type": "null"}, "error": {"type": "string"}}},
+    "WidgetRemoving": {"title": "WidgetRemoving", "description": "Release withdrawn; container cleanup in progress or failed (error). Keeps what the prior state had.", "type": "object", "additionalProperties": false, "required": ["id", "title", "version", "origin", "state", "container", "image", "releasePath", "manifest", "error"], "properties": {"id": {"type": "string", "minLength": 1}, "title": {"type": "string"}, "version": {"type": "string"}, "origin": {"type": ["string", "null"]}, "state": {"const": "removing"}, "container": {"type": ["string", "null"]}, "image": {"type": ["string", "null"]}, "releasePath": {"type": "string"}, "manifest": {"oneOf": [{"$ref": "#/$defs/WidgetManifest"}, {"type": "null"}]}, "error": {"type": ["string", "null"]}}},
+    "WidgetRemoved": {"title": "WidgetRemoved", "description": "Container and owned image removed.", "type": "object", "additionalProperties": false, "required": ["id", "title", "version", "origin", "state", "container", "image", "releasePath", "manifest", "error"], "properties": {"id": {"type": "string", "minLength": 1}, "title": {"type": "string"}, "version": {"type": "string"}, "origin": {"type": "null"}, "state": {"const": "removed"}, "container": {"type": ["string", "null"]}, "image": {"type": ["string", "null"]}, "releasePath": {"type": "string"}, "manifest": {"oneOf": [{"$ref": "#/$defs/WidgetManifest"}, {"type": "null"}]}, "error": {"type": ["string", "null"]}}},
+    "WidgetStatus": {"title": "WidgetStatus", "description": "A widget as the runtime reports it. Fields guaranteed in each lifecycle state are stated by its branch.", "oneOf": [{"$ref": "#/$defs/WidgetStarting"}, {"$ref": "#/$defs/WidgetImporting"}, {"$ref": "#/$defs/WidgetReady"}, {"$ref": "#/$defs/WidgetUnavailable"}, {"$ref": "#/$defs/WidgetFailed"}, {"$ref": "#/$defs/WidgetRemoving"}, {"$ref": "#/$defs/WidgetRemoved"}]},
+    "Interaction": {"title": "Interaction", "type": "object", "additionalProperties": false, "required": ["at", "id", "message"], "properties": {"at": {"type": "string", "format": "date-time"}, "id": {"type": "string"}, "message": {"type": "string"}}},
+    "RuntimeSnapshot": {"title": "RuntimeSnapshot", "description": "The runtime registry as the shell receives it (GET /api/snapshot and the change stream).", "type": "object", "additionalProperties": false, "required": ["widgets", "logs", "revision"], "properties": {"widgets": {"type": "array", "items": {"$ref": "#/$defs/WidgetStatus"}}, "logs": {"type": "array", "items": {"$ref": "#/$defs/Interaction"}}, "revision": {"type": "integer"}}}
+  }
+}

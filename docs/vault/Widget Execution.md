@@ -10,7 +10,7 @@ status_date: 2026-12-06
 - The performance tradeoff of connection-based execution is accepted.
 - Widgets can be updated independently.
 - Agreed direction 2026-12-05: the runtime is a reconciler. A pure plan compares desired state (approved releases, catalog) with observed state (owned containers, probes); an executor applies it. ~~Evaluate `podman kube play` or Quadlet-style units as executor before building more.~~ Decided 2026-12-05: no spike. Use a direct Podman adapter behind a container-runtime port. Today's flow needs archive load and re-tag, a random published port read back, a per-container shell origin and fine-grained cleanup. Quadlet also needs systemd, which this Windows/WSL host doesn't reliably provide. A `kube play` adapter can replace the direct one later without touching `Plan`. See [[Prior Art]].
-- Developed 2026-12-05: `Reconciler.Plan` in `src/Runtime.Domain`. ~~Not yet wired in.~~ Wired in 2026-12-05 by the executor below.
+- Developed 2026-12-05: `Reconciler.Plan` in `src/Runtime/Runtime.Domain`. ~~Not yet wired in.~~ Wired in 2026-12-05 by the executor below.
   - It reproduces only today's folder rules:
     - withdraw folders that disappeared, and mark their widgets removing;
     - wait while a folder's cleanup runs;
@@ -25,7 +25,7 @@ status_date: 2026-12-06
 - Developed 2026-12-05, no behaviour change: ports in `Runtime.Domain`
   (`IContainerRuntime`, `IWidgetProbe`, `IReleaseSource`, `IReleaseVerifier`,
   ~~`IArtifactStaging`~~ `IReleaseCache`, `IInstallationCatalog`) with adapters in
-  `src/Runtime.Infrastructure`:
+  `src/Runtime/Runtime.Infrastructure`:
   - the Podman CLI, including ownership labels, inspect and labelled listing;
   - HTTP probing;
   - the approved folder;
