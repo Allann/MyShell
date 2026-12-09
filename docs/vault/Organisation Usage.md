@@ -1,0 +1,143 @@
+---
+status: in-progress
+status_date: 2026-12-09
+---
+# Organisation Usage
+
+The [Organisation widget](../features/organisation-widget.md) keeps an
+effective-dated structure: units, positions, locations, placements and reporting
+lines. It adds a working HR foundation widget to the [[Project Goal]] and runs on
+its own. You need neither People nor a Calendar release (see [[HR Widget Catalogue]]).
+
+This guide covers slice 1. The domain, storage, API and views pass their automated
+tests, and the packaged image has been run and probed. Using it inside the shell in
+Chrome has not been checked yet.
+
+## Start the scenario
+
+Prerequisites are as in [[Shell Usage]]. In VS Code choose **Organisation scenario**,
+then press F5. Or prepare it from the repository root:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/Prepare-OrganisationScenario.ps1
+```
+
+This prepares the first shell scenario in `artifacts/organisation-scenario` and adds
+`releases/organisation`. While the runtime runs, install the widget:
+
+```powershell
+Copy-Item -LiteralPath artifacts/organisation-scenario/releases/organisation -Destination artifacts/organisation-scenario/approved -Recurse
+```
+
+The widget listens on 8091 in its container. Its data lives in `/data/organisation.db`.
+
+To run it on its own, outside the shell:
+
+```powershell
+$env:ORGANISATION_DATA_PATH = "$PWD/artifacts/organisation-dev.db"
+dotnet run --project src/Organisation
+```
+
+Then open `/views/structure`. The shell commands aren't available there.
+
+## Load the sample organisation (developer tools)
+
+Open the Structure view, click **Developer tools** in the shell header, then
+**Load sample organisation**. Without the shell, send `POST /api/sample`.
+
+The sample loads Nova Holdings: 11 units, 5 locations, 25 positions and 25 people.
+Every name ends in "(sample)". It covers every agreed case:
+- a job-shared head: Payroll Lead, Hannah Scott and Ravi Patel at 0.5 each;
+- acting cover: Tom Fischer acts as Delivery Manager for Noah Taylor, from two weeks
+  ago to 60 days ahead;
+- a vacant head: Support Lead, so Support staff escalate to the Delivery Manager;
+- an explicit "reports to": the Data Analyst in Platform reports to the Chief Data
+  Officer in Paris;
+- the **HR** designation on People & Culture;
+- a future move: Platform moves under Technology on the first of next month.
+
+The locations are Brisbane (calendar **Aussie (sample)**), with Tower One and Levels
+10 and 11 inheriting it, and Paris (**France (sample)**).
+
+Loading again adds only records whose codes are missing. It never changes your edits.
+
+## Views
+
+Every view has an **As at** date, which is today by default, and a **Refresh**
+command. Change the date to see the structure on any past or future day.
+
+- **Structure**: the org chart as a tree of units. Each unit lists its positions
+  with the head first. Markers show **Head**, **Job share**, **Acting**, **Covered by
+  acting** and **Vacant**, plus any designation. Click a unit to open it. Click a
+  person to see their reporting line.
+- **Unit**: the unit's positions, placements and linked locations. From here you can
+  change, correct or close the unit, its positions and placements. **Place someone**
+  on a position starts a placement in it. **Link a location** and **End link** manage
+  where the unit operates.
+- **Locations**: the location tree with each location's calendar, marked
+  *(inherited)* when it comes from an ancestor, plus its zone, address and units.
+  **Needs attention: calendar retired** flags a location whose calendar is retired.
+- **Reporting line**: choose a person to see their managers, the managing position
+  and each step taken. For example: "Unit head: Support Lead (SUP-LEAD), vacant, so
+  the line escalates". A person with no manager is told so.
+
+## Change, correct and close
+
+- **Change** (or **Change from a date**) applies from the date you give, which is the
+  As at date by default. Fields you change carry forward through later versions;
+  everything else keeps its own history.
+- **Correct** fixes the version in force on the As at date in place. It doesn't
+  create a new effective date.
+- **Close** (**End** for placements and links) ends the record after the last day you
+  give.
+- Every save sends the record's revision. If someone else changed it first, the
+  editor says so, and you refresh and try again.
+- The server enforces the rules (AC-2 to AC-8 in the
+  [agreement](../features/organisation-widget.md)). A rejected save keeps the editor
+  open with the reason. For example, a unit can't close while it has open child
+  units, positions or location links.
+
+## API
+
+All routes are under `/api` and accept `?asAt=yyyy-MM-dd` where a date applies.
+
+| Resource | Routes |
+| --- | --- |
+| Units, positions, locations | `GET` list · `GET /{id}` history · `POST` create · `PUT /{id}` change · `PUT /{id}/versions/{from}` correct · `POST /{id}/close` |
+| Placements | as above, but `POST /{id}/end` |
+| Unit–location links | `GET /unit-locations` · `POST /unit-locations` · `POST /unit-locations/end` |
+| People | `GET /people` · `GET /people/{id}/reporting-line` |
+| Calendars | `GET /calendars` |
+| Publishing | `GET /snapshot` · `GET /facts?after=&limit=` |
+| Developer | `POST /sample` |
+
+Errors are ProblemDetails with a snake_case `code`. Conflicts such as
+`stale_revision` return 409, other rule breaches return 400, and an unknown record
+returns 404.
+
+## Checks
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/Test-OrganisationQa.ps1 [-Package]
+```
+
+The script rebuilds and runs the domain, infrastructure and HTTP suites and the UI
+tests, saving evidence under `TestResults/<date>/organisation-qa`. `-Package` also
+prepares the release and checks the bundled SDK. Last run 2026-12-09: 95 domain,
+6 infrastructure, 6 HTTP and 24 UI tests passed.
+
+## Limitations in slice 1
+
+- **No event delivery.** Calendar and People don't publish to Organisation yet. Its
+  calendars and people come only from the sample. Real people can't be placed until
+  the platform event-delivery feature exists. The facts Organisation publishes are
+  recorded and served at `/api/facts`, but nothing consumes them yet.
+- **No editing rights.** Any signed-in user can edit. Authorization must exist before
+  shared use with real HR data.
+- **Not yet checked in the shell.** Install, command and view use in Chrome inside the
+  shell is a pending manual check, and there is no browser test suite.
+- **Performance.** Reporting-loop checks and fact derivation scan every position and
+  person on each boundary date. This suits sample-sized organisations; large
+  structures have not been measured.
+
+[[Usage Index]] · [[Ecosystem Map]]

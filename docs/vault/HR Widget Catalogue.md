@@ -107,7 +107,8 @@ The proposed order is People → Organisation → Leave (using the existing Cale
 These three exercise shared context, events, composition and dependency loss.
 The owner agreed on 2026-12-07 that these are good foundation boundaries.
 [Organisation](../features/organisation-widget.md) and [People](../features/people-widget.md) were agreed on 2026-12-07.
-The [Leave](../features/leave-widget.md) draft and the shared-data pattern in [[HR Shared Data]] are not yet agreed; Leave is next.
+The [Leave](../features/leave-widget.md) draft and the shared-data pattern in [[HR Shared Data]] are not yet agreed.
+~~Leave is next.~~ Decided 2026-12-09: Organisation is built next, using the [[Calendar Widget]] as its template, and must work independently of People. Slice 1 is built and its automated checks pass; see [[Organisation Usage]].
 
 Open: which other widgets matter to the owner, and the target jurisdiction.
 

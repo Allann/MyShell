@@ -12,5 +12,6 @@ artifacts/
 docs/vault/.obsidian/workspace.json
 src/Calculator/wwwroot/sdk/
 src/Calendars/wwwroot/sdk/
+src/Organisation/wwwroot/sdk/
 **/.vite/
 tests/Calendars.Acceptance/*.feature.cs

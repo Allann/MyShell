@@ -7,7 +7,7 @@ the features that depend on it.
 
 > **Status:** early development. The first browser shell scenario works end to end
 > on Windows with Chrome and Podman: empty shell → install → use → uninstall. A
-> Calendar widget is in progress. Production identity/TLS, remote shells, widget
+> Calendar widget and a standalone Organisation widget are in progress. Production identity/TLS, remote shells, widget
 > events and the Electron wrapper are planned but not built yet.
 
 ## How it works
@@ -29,8 +29,10 @@ the features that depend on it.
   format, with a JSON schema.
 - **Widget SDK** (`src/WidgetSdk`): the `postMessage` bridge between the shell and
   widget frames. Each widget bundles it.
-- **Sample widgets**: `src/Calculator*` (stateless calculator) and
-  `src/Calendars*` (jurisdictions, public-holiday rules and working-day calendars).
+- **Sample widgets**: `src/Calculator*` (stateless calculator),
+  `src/Calendars*` (jurisdictions, public-holiday rules and working-day calendars)
+  and `src/Organisation*` (units, positions, locations, placements and reporting
+  lines, effective-dated).
 - **Spikes** (`spikes/`): feasibility experiments kept as evidence. They are not
   production code.
 
@@ -47,12 +49,13 @@ The tests never change certificate trust.
 
 ## Quick start
 
-There are two scenarios. Each one has its own folder under `artifacts/`:
+There are three scenarios. Each one has its own folder under `artifacts/`:
 
 | Scenario | Preparation script | Scenario folder |
 | --- | --- | --- |
 | First shell (Calculator) | `scripts/Prepare-FirstShellScenario.ps1` | `artifacts/first-shell` |
 | Calendar and calculator | `scripts/Prepare-CalendarScenario.ps1` | `artifacts/calendar-scenario` |
+| Organisation | `scripts/Prepare-OrganisationScenario.ps1` | `artifacts/organisation-scenario` |
 
 Each preparation script builds the runtime and shell, packages the widget images
 into `releases/` and writes the runtime settings, with a fresh session token, to
@@ -61,7 +64,8 @@ into `releases/` and writes the runtime settings, with a fresh session token, to
 ### From VS Code
 
 1. Open the folder and install the recommended **C#** extension.
-2. In **Run and Debug**, choose **Calendar and calculator scenario**, then press **F5**.
+2. In **Run and Debug**, choose **Calendar and calculator scenario** or
+   **Organisation scenario**, then press **F5**.
 3. The pre-launch task runs the preparation script, and the shell opens in your
    default browser.
 
@@ -88,7 +92,8 @@ Open the printed URL in Chrome. The URL contains the session token, so don't sha
 it. Press **Ctrl+C** to stop the runtime.
 
 For the Calendar scenario, run `Prepare-CalendarScenario.ps1` instead and set
-`$scenario = 'artifacts/calendar-scenario'`.
+`$scenario = 'artifacts/calendar-scenario'`. For Organisation, run
+`Prepare-OrganisationScenario.ps1` and set `$scenario = 'artifacts/organisation-scenario'`.
 
 ### Install and uninstall widgets
 
@@ -101,7 +106,8 @@ Copy-Item -LiteralPath "$scenario/releases/calculator" `
   -Destination "$scenario/approved" -Recurse
 ```
 
-The Calendar scenario also has `releases/calendars`. To uninstall a widget, delete
+The Calendar scenario also has `releases/calendars`. The Organisation scenario also has
+`releases/organisation`. To uninstall a widget, delete
 its folder from `approved`. Wait for cleanup to finish, as shown in developer tools,
 before you stop the runtime.
 
@@ -111,7 +117,8 @@ reused on the next start.
 
 For publishing your own release, running the runtime with explicit `--Shell:*`
 arguments and troubleshooting, see [Shell Usage](docs/vault/Shell%20Usage.md) and
-[Calendar Usage](docs/vault/Calendar%20Usage.md).
+[Calendar Usage](docs/vault/Calendar%20Usage.md) and
+[Organisation Usage](docs/vault/Organisation%20Usage.md).
 
 ## Build and test
 

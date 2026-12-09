@@ -13,3 +13,5 @@ artifacts/*
 !artifacts/calendars/**
 !artifacts/fault-widget/
 !artifacts/fault-widget/**
+!artifacts/organisation/
+!artifacts/organisation/**

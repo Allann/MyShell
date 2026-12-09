@@ -16,6 +16,9 @@
     <Project Path="src/Calendars/Calendars.csproj" />
     <Project Path="src/Calculator.Domain/Calculator.Domain.csproj" />
     <Project Path="src/Calculator/Calculator.csproj" />
+    <Project Path="src/Organisation.Domain/Organisation.Domain.csproj" />
+    <Project Path="src/Organisation.Infrastructure/Organisation.Infrastructure.csproj" />
+    <Project Path="src/Organisation/Organisation.csproj" />
     <Project Path="src/Runtime.Domain/Runtime.Domain.csproj" />
     <Project Path="src/Runtime.Infrastructure/Runtime.Infrastructure.csproj" />
     <Project Path="src/Runtime/Runtime.csproj" />
@@ -27,6 +30,9 @@
     <Project Path="tests/Calendars.Domain.Tests/Calendars.Domain.Tests.csproj" />
     <Project Path="tests/Calendars.Tests/Calendars.Tests.csproj" />
     <Project Path="tests/Calculator.Tests/Calculator.Tests.csproj" />
+    <Project Path="tests/Organisation.Domain.Tests/Organisation.Domain.Tests.csproj" />
+    <Project Path="tests/Organisation.Infrastructure.Tests/Organisation.Infrastructure.Tests.csproj" />
+    <Project Path="tests/Organisation.Tests/Organisation.Tests.csproj" />
     <Project Path="tests/Runtime.Acceptance/Runtime.Acceptance.csproj" />
     <Project Path="tests/Runtime.Domain.Tests/Runtime.Domain.Tests.csproj" />
     <Project Path="tests/Runtime.Infrastructure.Tests/Runtime.Infrastructure.Tests.csproj" />
