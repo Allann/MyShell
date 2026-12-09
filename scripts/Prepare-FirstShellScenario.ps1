@@ -9,7 +9,20 @@ $ErrorActionPreference = 'Stop'
 $workspace = Split-Path -Parent $PSScriptRoot
 if (!$ScenarioRoot) { $ScenarioRoot = Join-Path $workspace 'artifacts/first-shell' }
 $ScenarioRoot = [System.IO.Path]::GetFullPath($ScenarioRoot)
-$podmanExecutable = Join-Path $env:LOCALAPPDATA 'Programs/Podman/podman.exe'
+$podmanCommand = Get-Command podman.exe -ErrorAction SilentlyContinue
+if ($podmanCommand) {
+    $podmanExecutable = $podmanCommand.Source
+} else {
+    $podmanCandidates = @(
+        (Join-Path $env:LOCALAPPDATA 'Programs/Podman/podman.exe'),
+        (Join-Path $env:ProgramFiles 'RedHat\Podman\podman.exe'),
+        (Join-Path $env:ProgramFiles 'Podman\podman.exe')
+    )
+    $podmanExecutable = $podmanCandidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+}
+if (!$podmanExecutable) {
+    throw 'Podman was not found. Install Podman Desktop or add podman.exe to PATH.'
+}
 
 & dotnet build (Join-Path $workspace 'src/Runtime/Runtime.csproj')
 if ($LASTEXITCODE -ne 0) { throw 'Runtime build failed.' }
@@ -48,7 +61,10 @@ $release = [ordered]@{
 }
 $release | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $marker
 New-Item -ItemType Directory -Path (Join-Path $ScenarioRoot 'approved') -Force | Out-Null
-$token = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+$tokenBytes = New-Object byte[] 32
+$random = [Security.Cryptography.RandomNumberGenerator]::Create()
+try { $random.GetBytes($tokenBytes) } finally { $random.Dispose() }
+$token = -join ($tokenBytes | ForEach-Object { $_.ToString('X2') })
 $settings = @(
     'ASPNETCORE_ENVIRONMENT=Development'
     'Shell__Origin=https://shell.dev.localhost:7443'
@@ -56,6 +72,7 @@ $settings = @(
     "Shell__Token=$token"
     "Shell__ResourcePrefix=$ResourcePrefix"
     "Shell__Connection=$Connection"
+    "Shell__Podman=$podmanExecutable"
     "Shell__ApprovedFolder=$ScenarioRoot/approved"
     "Shell__CacheFolder=$ScenarioRoot/cache"
     "Shell__StaticFiles=$workspace/src/Shell/dist"

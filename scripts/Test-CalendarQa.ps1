@@ -21,7 +21,18 @@ function Checked([string]$Executable, [string[]]$Arguments) {
 Push-Location $workspace
 try {
     # QA 1, 14: existing machine only; no VM creation, configuration or certificate changes.
-    $podman = Join-Path $env:LOCALAPPDATA 'Programs/Podman/podman.exe'
+    $podmanCommand = Get-Command podman.exe -ErrorAction SilentlyContinue
+    if ($podmanCommand) {
+        $podman = $podmanCommand.Source
+    } else {
+        $podmanCandidates = @(
+            (Join-Path $env:LOCALAPPDATA 'Programs/Podman/podman.exe'),
+            (Join-Path $env:ProgramFiles 'RedHat\Podman\podman.exe'),
+            (Join-Path $env:ProgramFiles 'Podman\podman.exe')
+        )
+        $podman = $podmanCandidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    }
+    if (!$podman) { throw 'Podman was not found. Install Podman Desktop or add podman.exe to PATH.' }
     $machine = (& $podman machine inspect myshell-spike | ConvertFrom-Json)[0]
     if ($LASTEXITCODE -ne 0) { throw 'The existing myshell-spike machine is required.' }
     if ($machine.State -ne 'running') { Checked $podman @('machine', 'start', 'myshell-spike') }

@@ -8,7 +8,20 @@ $workspace = Split-Path -Parent $PSScriptRoot
 if (!$ScenarioRoot) { $ScenarioRoot = Join-Path $workspace 'artifacts/calendar-scenario' }
 $ScenarioRoot = [IO.Path]::GetFullPath($ScenarioRoot)
 & (Join-Path $PSScriptRoot 'Prepare-FirstShellScenario.ps1') -ScenarioRoot $ScenarioRoot -ResourcePrefix $ResourcePrefix -Connection $Connection
-$podmanExecutable = Join-Path $env:LOCALAPPDATA 'Programs/Podman/podman.exe'
+$podmanCommand = Get-Command podman.exe -ErrorAction SilentlyContinue
+if ($podmanCommand) {
+    $podmanExecutable = $podmanCommand.Source
+} else {
+    $podmanCandidates = @(
+        (Join-Path $env:LOCALAPPDATA 'Programs/Podman/podman.exe'),
+        (Join-Path $env:ProgramFiles 'RedHat\Podman\podman.exe'),
+        (Join-Path $env:ProgramFiles 'Podman\podman.exe')
+    )
+    $podmanExecutable = $podmanCandidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+}
+if (!$podmanExecutable) {
+    throw 'Podman was not found. Install Podman Desktop or add podman.exe to PATH.'
+}
 & dotnet publish (Join-Path $workspace 'src/Calendars/Calendars.csproj') -c Release -o (Join-Path $workspace 'artifacts/calendars')
 if ($LASTEXITCODE -ne 0) { throw 'Calendar publish failed.' }
 $image = 'localhost/myshell-calendars-dev:1.0.0'

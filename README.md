@@ -61,18 +61,17 @@ into `releases/` and writes the runtime settings, with a fresh session token, to
 ### From VS Code
 
 1. Open the folder and install the recommended **C#** extension.
-2. In **Run and Debug**, choose **First shell scenario** or **Calendar and
-   calculator scenario**, then press **F5**.
+2. In **Run and Debug**, choose **Calendar and calculator scenario**, then press **F5**.
 3. The pre-launch task runs the preparation script, and the shell opens in your
    default browser.
 
 ### From the command line
 
-From the repository root in PowerShell 7:
+From the repository root in Windows PowerShell:
 
 ```powershell
 # 1. Prepare: build, package the widgets and write debug.env
-pwsh -NoProfile -File scripts/Prepare-FirstShellScenario.ps1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/Prepare-FirstShellScenario.ps1
 $scenario = 'artifacts/first-shell'
 
 # 2. Load the generated settings into this session
