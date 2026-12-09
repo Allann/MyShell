@@ -69,7 +69,7 @@ Automated tests pass for AC-1 to AC-19; the owner's manual check on the three mo
 
 ## Tests
 
-- Unit tests: `npm run test:unit` in `src/Shell` (the `spatial*.test.ts` files in `tests/Shell.Unit`).
-- Browser tests: `npx playwright test spatial.spec.ts` in `src/Shell`, with screen information faked for 16:9, ultrawide F11, three stretched monitors and exact dual monitors.
+- Unit tests: `npm run test:unit` in `src/Platform/Shell` (the `spatial*.test.ts` files in `tests/Platform/Shell.Unit`).
+- Browser tests: `npx playwright test spatial.spec.ts` in `src/Platform/Shell`, with screen information faked for 16:9, ultrawide F11, three stretched monitors and exact dual monitors.
 
 [[Usage Index]] · [[Shell]] · [[Shell Usage]]

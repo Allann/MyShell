@@ -43,7 +43,7 @@ Excluded from this version:
 - Moving windows into side bands or edge icons by keyboard. The dock list and maximise give keyboard routes back to the centre.
 - The Electron wrapper.
 
-The prototype code (`src/Shell/src/prototype-spatial`, `src/Shell/public/prototype-spatial`, the opt-in in `main.tsx` and the PROTOTYPE launch entry) is removed once this feature replaces it.
+The prototype code (`src/Platform/Shell/src/prototype-spatial`, `src/Platform/Shell/public/prototype-spatial`, the opt-in in `main.tsx` and the PROTOTYPE launch entry) is removed once this feature replaces it.
 
 ## Acceptance criteria
 
@@ -72,20 +72,20 @@ The prototype code (`src/Shell/src/prototype-spatial`, `src/Shell/public/prototy
 
 Agreed 2026-12-08:
 
-- Unit tests in `tests/Shell.Unit` (Node's built-in test runner) on a pure layout module: activation rules, monitor estimation and exact monitors, zones, the logarithmic curve, drop settling, shake, resize limits, maximise/restore, minimise/restore and re-tidying.
-- Browser tests in `tests/Shell` (Playwright against the Vite dev server), with the runtime API and widget pages faked as in the existing tests, and screen information faked for ultrawide, F11 and multi-monitor cases. They cover pointer drags, resizing, the dock, menu-bar commands reaching a widget page, Unavailable and removal, and persistence across reloads.
+- Unit tests in `tests/Platform/Shell.Unit` (Node's built-in test runner) on a pure layout module: activation rules, monitor estimation and exact monitors, zones, the logarithmic curve, drop settling, shake, resize limits, maximise/restore, minimise/restore and re-tidying.
+- Browser tests in `tests/Platform/Shell` (Playwright against the Vite dev server), with the runtime API and widget pages faked as in the existing tests, and screen information faked for ultrawide, F11 and multi-monitor cases. They cover pointer drags, resizing, the dock, menu-bar commands reaching a widget page, Unavailable and removal, and persistence across reloads.
 - No new real-runtime test; the existing integrated tests cover real frames and commands.
 - AC-20 is verified manually by the owner and recorded here.
 
 ## Verification
 
-Run on 2026-12-08 in `src/Shell`:
+Run on 2026-12-08 in `src/Platform/Shell`:
 
-- `npm run test:unit`: 81 tests pass, including 51 spatial unit tests in `tests/Shell.Unit/spatial*.test.ts`.
+- `npm run test:unit`: 81 tests pass, including 51 spatial unit tests in `tests/Platform/Shell.Unit/spatial*.test.ts`.
 - `npx playwright test`: 38 pass and 1 is skipped. The skipped test is the existing real-runtime test (`integrated.spec.ts`), which runs only with `SHELL_INTEGRATED` set and was not run for this feature.
 - `npm run build` (type check and production build) passes.
 
-Criteria and their tests (browser tests in `tests/Shell/spatial.spec.ts`, unit tests in `tests/Shell.Unit`):
+Criteria and their tests (browser tests in `tests/Platform/Shell/spatial.spec.ts`, unit tests in `tests/Platform/Shell.Unit`):
 
 | Criterion | Browser tests | Unit tests |
 | --- | --- | --- |

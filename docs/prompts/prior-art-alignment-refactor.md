@@ -36,7 +36,7 @@ more widgets and features are added. Follow `AGENTS.md` and
 - `docs/vault/First Shell Hardening.md`, `docs/decisions/first-shell-hardening.md`,
   `docs/reviews/runtime-hardening-spec.md` and the `## Verification` section of
   `docs/features/first-shell-scenario.md`, which records what is already done.
-- The acceptance features in `tests/Runtime.Acceptance/*.feature`. They remain
+- The acceptance features in `tests/Runtime/Runtime.Acceptance/*.feature`. They remain
   the behavioural specification; this refactor must not weaken them.
 - Skills: `codebase-design`, `making-illegal-states-unrepresentable`,
   `aln-gauntlet` (full path for the runtime, light path for the calculator), `tdd`.
@@ -75,14 +75,14 @@ covered in §6: they need owner confirmation first.
 These are facts as of 2026-12-05. Re-verify each one before acting.
 
 **Contracts**
-1. `src/Shell/src/contracts.ts` is a hand-written mirror of `Widget.Contracts`.
+1. `src/Platform/Shell/src/contracts.ts` is a hand-written mirror of `Widget.Contracts`.
    Its `Widget.state` is `string`, with nullable fields that depend on it.
 2. `WidgetManifest.Hosting` (container port, health and manifest paths) is
    runtime-facing data, but it sits inside the widget-facing manifest that the
    shell receives. The hardening design says *the release* declares these.
 3. `bridgeProtocolVersion` and the message shapes are defined separately in
-   `src/Shell/src/presentationBridge.ts` and
-   `src/Calculator/wwwroot/presentation-commands.js`.
+   `src/Platform/Shell/src/presentationBridge.ts` and
+   `src/Calculator/Calculator.Ui/wwwroot/presentation-commands.js`.
 
 **Runtime**
 4. `Registry` stores `Widget` records with string states and nullable fields
@@ -151,7 +151,7 @@ Aim for this structure. Decide the exact names through `codebase-design`.
   still pass.
 
 **Widget SDK: after the TeamsJS SDK**
-- Create a package (for example `src/WidgetSdk`, TypeScript and published as ES
+- Create a package (for example `src/Platform/WidgetSdk`, TypeScript and published as ES
   modules). It owns the bridge protocol version, the message types and the
   presentation-side `PresentationCommandReceiver`. The shell imports the same
   types for its side.

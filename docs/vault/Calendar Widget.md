@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_date: 2026-12-06
+status_date: 2026-12-09
 ---
 # Calendar Widget
 
@@ -21,7 +21,10 @@ Full non-organisation scope is confirmed; the [feature agreement](../features/ca
   Exclude organisation and site identifiers, selectors, resolution services and integration dependencies.
   Decided 2026-12-07: Calendar will publish events (calendars created, changed and retired; working days and holidays per calendar and year) so consumers such as Organisation and Leave keep their own copies.
   This extends the agreed scope and needs adding to the [feature agreement](../features/calendar-widget.md) before implementation.
-  Gap 2026-12-07: the agreed [[Identifiers]] rules require UUIDv7 entity ids; Calendar issues random (v4) GUIDs today, and aligning it is pending.
+  Deferred 2026-12-09 to the platform event-delivery feature; Organisation's first slice uses sample calendars instead (see [Organisation delivery slices](../features/organisation-widget.md#delivery-slices)).
+  Agreed 2026-12-09 in the [event-delivery agreement](../features/event-delivery.md): Calendar publishes `calendar.created`, `calendar.changed` and `calendar.retired` (id, name, active state, version) and serves a snapshot; **Retire** replaces **Delete** for calendars; working days and holidays are not published in that slice.
+  Developed 2026-12-09: retire, **Show retired**, the transactional outbox of calendar facts and `/api/snapshot` are built and tested (see [[Calendar Usage]]). Publishing to the broker is not built yet, and the browser check is outstanding.
+  Gap 2026-12-07: the agreed [[Identifiers]] rules require UUIDv7 entity ids; Calendar issues random (v4) GUIDs today, and aligning it is pending. Agreed 2026-12-09: new records get UUIDv7 ids in the event-delivery slice; existing ids are kept.
   Agreed 2026-12-07: the location-to-calendar link lives in the [Organisation widget](../features/organisation-widget.md), so Calendar stays unaware of organisations; see [[HR Shared Data]].
 - Jurisdiction and public-holiday rule management, date generation/preview and calendar presentation based on the reference's non-organisation concepts.
 - Use the current [[Widget Contract]], bundled [[Widget SDK]], MVVM presentation and [[Backend Engineering Standards]].

@@ -7,7 +7,7 @@ the features that depend on it.
 
 > **Status:** early development. The first browser shell scenario works end to end
 > on Windows with Chrome and Podman: empty shell → install → use → uninstall. A
-> Calendar widget is in progress. Production identity/TLS, remote shells, widget
+> Calendar widget and a standalone Organisation widget are in progress. Production identity/TLS, remote shells, widget
 > events and the Electron wrapper are planned but not built yet.
 
 ## How it works
@@ -20,17 +20,19 @@ the features that depend on it.
    └─ Shell (React) hosts each widget view in an isolated frame on its own origin
 ```
 
-- **Runtime** (`src/Runtime*`): a per-user local agent. It watches an
+- **Runtime** (`src/Runtime/Runtime*`): a per-user local agent. It watches an
   admin-approved folder for widget releases, verifies and imports their images, runs
   them in Podman, and reconciles state after a restart.
-- **Shell** (`src/Shell`): a TypeScript, React and Vite UI. It shows installed
+- **Shell** (`src/Platform/Shell`): a TypeScript, React and Vite UI. It shows installed
   widgets, their commands, availability and developer tools.
-- **Widget contract** (`src/Widget.Contracts`): the versioned release and manifest
+- **Widget contract** (`src/Platform/Widget.Contracts`): the versioned release and manifest
   format, with a JSON schema.
-- **Widget SDK** (`src/WidgetSdk`): the `postMessage` bridge between the shell and
+- **Widget SDK** (`src/Platform/WidgetSdk`): the `postMessage` bridge between the shell and
   widget frames. Each widget bundles it.
-- **Sample widgets**: `src/Calculator*` (stateless calculator) and
-  `src/Calendars*` (jurisdictions, public-holiday rules and working-day calendars).
+- **Sample widgets**: `src/Calculator/Calculator.Ui*` (stateless calculator),
+  `src/Calendar/Calendars*` (jurisdictions, public-holiday rules and working-day calendars)
+  and `src/Organisation/Organisation*` (units, positions, locations, placements and reporting
+  lines, effective-dated).
 - **Spikes** (`spikes/`): feasibility experiments kept as evidence. They are not
   production code.
 
@@ -47,12 +49,13 @@ The tests never change certificate trust.
 
 ## Quick start
 
-There are two scenarios. Each one has its own folder under `artifacts/`:
+There are three scenarios. Each one has its own folder under `artifacts/`:
 
 | Scenario | Preparation script | Scenario folder |
 | --- | --- | --- |
 | First shell (Calculator) | `scripts/Prepare-FirstShellScenario.ps1` | `artifacts/first-shell` |
 | Calendar and calculator | `scripts/Prepare-CalendarScenario.ps1` | `artifacts/calendar-scenario` |
+| Organisation | `scripts/Prepare-OrganisationScenario.ps1` | `artifacts/organisation-scenario` |
 
 Each preparation script builds the runtime and shell, packages the widget images
 into `releases/` and writes the runtime settings, with a fresh session token, to
@@ -61,18 +64,18 @@ into `releases/` and writes the runtime settings, with a fresh session token, to
 ### From VS Code
 
 1. Open the folder and install the recommended **C#** extension.
-2. In **Run and Debug**, choose **First shell scenario** or **Calendar and
-   calculator scenario**, then press **F5**.
+2. In **Run and Debug**, choose **Calendar and calculator scenario** or
+   **Organisation scenario**, then press **F5**.
 3. The pre-launch task runs the preparation script, and the shell opens in your
    default browser.
 
 ### From the command line
 
-From the repository root in PowerShell 7:
+From the repository root in Windows PowerShell:
 
 ```powershell
 # 1. Prepare: build, package the widgets and write debug.env
-pwsh -NoProfile -File scripts/Prepare-FirstShellScenario.ps1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/Prepare-FirstShellScenario.ps1
 $scenario = 'artifacts/first-shell'
 
 # 2. Load the generated settings into this session
@@ -82,14 +85,15 @@ Get-Content "$scenario/debug.env" | ForEach-Object {
 }
 
 # 3. Start the runtime; it prints "MyShell launch URL: https://..."
-dotnet src/Runtime/bin/Debug/net10.0/Runtime.dll
+dotnet src/Runtime/Runtime/bin/Debug/net10.0/Runtime.dll
 ```
 
 Open the printed URL in Chrome. The URL contains the session token, so don't share
 it. Press **Ctrl+C** to stop the runtime.
 
 For the Calendar scenario, run `Prepare-CalendarScenario.ps1` instead and set
-`$scenario = 'artifacts/calendar-scenario'`.
+`$scenario = 'artifacts/calendar-scenario'`. For Organisation, run
+`Prepare-OrganisationScenario.ps1` and set `$scenario = 'artifacts/organisation-scenario'`.
 
 ### Install and uninstall widgets
 
@@ -102,7 +106,8 @@ Copy-Item -LiteralPath "$scenario/releases/calculator" `
   -Destination "$scenario/approved" -Recurse
 ```
 
-The Calendar scenario also has `releases/calendars`. To uninstall a widget, delete
+The Calendar scenario also has `releases/calendars`. The Organisation scenario also has
+`releases/organisation`. To uninstall a widget, delete
 its folder from `approved`. Wait for cleanup to finish, as shown in developer tools,
 before you stop the runtime.
 
@@ -112,15 +117,16 @@ reused on the next start.
 
 For publishing your own release, running the runtime with explicit `--Shell:*`
 arguments and troubleshooting, see [Shell Usage](docs/vault/Shell%20Usage.md) and
-[Calendar Usage](docs/vault/Calendar%20Usage.md).
+[Calendar Usage](docs/vault/Calendar%20Usage.md) and
+[Organisation Usage](docs/vault/Organisation%20Usage.md).
 
 ## Build and test
 
 ```powershell
 dotnet build MyShell.slnx
-dotnet test tests/Calculator.Tests
-dotnet test tests/Runtime.Tests        # needs Podman
-Push-Location src/Shell
+dotnet test tests/Calculator/Calculator.Tests
+dotnet test tests/Runtime/Runtime.Tests        # needs Podman
+Push-Location src/Platform/Shell
 npm ci
 npm run test:unit
 npm test -- --grep-invert 'real HTTPS shell'
@@ -141,8 +147,8 @@ browser suites.
 
 | Path | Contents |
 | --- | --- |
-| `src/` | Runtime, shell, contracts, SDK and sample widgets |
-| `tests/` | Unit, acceptance, architecture, integration and browser tests |
+| `src/` | One folder per feature (`Calculator`, `Calendar`, `Organisation`, `Runtime`) holding its projects, plus `Platform` for the shell, widget contract, widget SDK and shared event library |
+| `tests/` | Unit, acceptance, architecture, integration and browser tests, in the same feature folders as `src/`; `tests/Fixtures` holds shared test widgets |
 | `spikes/` | Feasibility experiments and their tests |
 | `scripts/` | Scenario preparation and QA scripts (PowerShell) |
 | `docs/vault/` | Obsidian vault: the source of truth for goals, decisions, status and usage |

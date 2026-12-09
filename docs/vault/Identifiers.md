@@ -35,6 +35,6 @@ Whether the persistence key equals the entity id is each widget's private choice
 
 Prior art: Kimball surrogate versus natural keys, Data Vault hubs, master-data cross-references, and entity identity in domain-driven design.
 
-Gap: the [[Calendar Widget]] issues random (v4) GUIDs today; aligning it to UUIDv7 is pending.
+Gap: the [[Calendar Widget]] issues random (v4) GUIDs today; ~~aligning it to UUIDv7 is pending~~ agreed 2026-12-09 to issue UUIDv7 for new records in the [event-delivery slice](../features/event-delivery.md), keeping existing ids.
 
 [[Ecosystem Map]] · [[Shared Context]] · [[HR Shared Data]] · [[Events and Commands]]

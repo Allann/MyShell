@@ -104,8 +104,8 @@ the candidate set. It also checks envelope soundness and narrow single-offset
 searches. HTTP tests cover both year boundaries, +/-800-day offsets and a +1095
 holiday calculated on 2028-01-01 but observed on 2027-12-31 from nominal 2025.
 
-Commands used `dotnet test` against `tests/Calendars.Domain.Tests`,
-`tests/Calendars.Tests` and `tests/Calendars.Acceptance`, with TRX logging and
+Commands used `dotnet test` against `tests/Calendar/Calendars.Domain.Tests`,
+`tests/Calendar/Calendars.Tests` and `tests/Calendar/Calendars.Acceptance`, with TRX logging and
 the evidence directories above. Focused acceptance filters match
 `CalendarDateRangesPreserveSignedCustomOffsets` and
 `DateViewsIncludeCustomOccurrencesBeyondAdjacentNominalYears`.

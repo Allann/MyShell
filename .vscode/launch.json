@@ -6,7 +6,7 @@
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "prepare-calendar-scenario",
-      "program": "${workspaceFolder}/src/Runtime/bin/Debug/net10.0/Runtime.dll",
+      "program": "${workspaceFolder}/src/Runtime/Runtime/bin/Debug/net10.0/Runtime.dll",
       "cwd": "${workspaceFolder}",
       "envFile": "${workspaceFolder}/artifacts/calendar-scenario/debug.env",
       "console": "internalConsole",
@@ -18,13 +18,29 @@
       }
     },
     {
-      "name": "First shell scenario",
+      "name": "Events scenario (Calendar and Organisation)",
       "type": "coreclr",
       "request": "launch",
-      "preLaunchTask": "prepare-first-shell-scenario",
-      "program": "${workspaceFolder}/src/Runtime/bin/Debug/net10.0/Runtime.dll",
+      "preLaunchTask": "prepare-events-scenario",
+      "program": "${workspaceFolder}/src/Runtime/Runtime/bin/Debug/net10.0/Runtime.dll",
       "cwd": "${workspaceFolder}",
-      "envFile": "${workspaceFolder}/artifacts/first-shell/debug.env",
+      "envFile": "${workspaceFolder}/artifacts/events-scenario/debug.env",
+      "console": "internalConsole",
+      "stopAtEntry": false,
+      "serverReadyAction": {
+        "action": "openExternally",
+        "pattern": "MyShell launch URL: (https?://\\S+)",
+        "uriFormat": "%s"
+      }
+    },
+    {
+      "name": "Organisation scenario",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "prepare-organisation-scenario",
+      "program": "${workspaceFolder}/src/Runtime/Runtime/bin/Debug/net10.0/Runtime.dll",
+      "cwd": "${workspaceFolder}",
+      "envFile": "${workspaceFolder}/artifacts/organisation-scenario/debug.env",
       "console": "internalConsole",
       "stopAtEntry": false,
       "serverReadyAction": {

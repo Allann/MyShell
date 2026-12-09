@@ -4,8 +4,26 @@
     {
       "label": "prepare-calendar-scenario",
       "type": "process",
-      "command": "pwsh",
-      "args": ["-NoProfile", "-File", "${workspaceFolder}/scripts/Prepare-CalendarScenario.ps1"],
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/scripts/Prepare-CalendarScenario.ps1"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": "$msCompile",
+      "presentation": { "reveal": "always", "panel": "dedicated" }
+    },
+    {
+      "label": "prepare-organisation-scenario",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/scripts/Prepare-OrganisationScenario.ps1"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": "$msCompile",
+      "presentation": { "reveal": "always", "panel": "dedicated" }
+    },
+    {
+      "label": "prepare-events-scenario",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/scripts/Prepare-EventsScenario.ps1"],
       "options": { "cwd": "${workspaceFolder}" },
       "problemMatcher": "$msCompile",
       "presentation": { "reveal": "always", "panel": "dedicated" }
@@ -13,8 +31,8 @@
     {
       "label": "prepare-first-shell-scenario",
       "type": "process",
-      "command": "pwsh",
-      "args": ["-NoProfile", "-File", "${workspaceFolder}/scripts/Prepare-FirstShellScenario.ps1"],
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/scripts/Prepare-FirstShellScenario.ps1"],
       "options": { "cwd": "${workspaceFolder}" },
       "problemMatcher": "$msCompile",
       "presentation": { "reveal": "always", "panel": "dedicated" }

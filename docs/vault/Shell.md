@@ -19,7 +19,7 @@ status_date: 2026-12-05
 
 ## First-slice scope
 
-Agreed exclusions, 2026-12-05: Electron; installed-version updates/replacement; multiple runtimes or remote shells; widget-to-widget sharing; events/broker; production identity/certificate provisioning; startup at logon; Aspire orchestration and direct-process development mode. These remain later work, not delivered behavior. See [[Development Workflow]] for Aspire details.
+Agreed exclusions, 2026-12-05: Electron; installed-version updates/replacement; multiple runtimes or remote shells; widget-to-widget sharing; events/broker (agreed 2026-12-09 as the [event-delivery feature](../features/event-delivery.md)); production identity/certificate provisioning; startup at logon; Aspire orchestration and direct-process development mode. These remain later work, not delivered behavior. See [[Development Workflow]] for Aspire details.
 
 ## First-slice developer tools
 

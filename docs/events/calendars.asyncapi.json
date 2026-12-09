@@ -1,0 +1,133 @@
+{
+  "asyncapi": "3.0.0",
+  "info": {
+    "title": "Calendar events",
+    "version": "1.0.0",
+    "description": "Events the Calendar widget (`calendars`) publishes. Only what consumers hold is published: a calendar's id, name, active state and version. Other edits advance the version silently. A consumer bootstraps from `GET /api/snapshot`, relayed by the runtime: `{ \"position\": <outbox position>, \"calendars\": [Calendar + \"isRetired\"] }`.\n\nEach message travels as a CloudEvents 1.0 envelope in structured JSON mode (content type application/cloudevents+json): `id` (UUIDv7, also the JetStream message id), `source` (the publishing widget id), `type` (the message name), `time`, `sequence` (the publisher's outbox position, increasing) and `data`, described here as the payload. Delivery is at least once and in order per publisher; consumers apply each id once."
+  },
+  "defaultContentType": "application/json",
+  "channels": {
+    "calendarCreated": {
+      "address": "calendars.calendar.created",
+      "messages": {
+        "calendarCreated": {
+          "$ref": "#/components/messages/calendarCreated"
+        }
+      }
+    },
+    "calendarChanged": {
+      "address": "calendars.calendar.changed",
+      "messages": {
+        "calendarChanged": {
+          "$ref": "#/components/messages/calendarChanged"
+        }
+      }
+    },
+    "calendarRetired": {
+      "address": "calendars.calendar.retired",
+      "messages": {
+        "calendarRetired": {
+          "$ref": "#/components/messages/calendarRetired"
+        }
+      }
+    }
+  },
+  "operations": {
+    "sendCalendarCreated": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/calendarCreated"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/calendarCreated/messages/calendarCreated"
+        }
+      ]
+    },
+    "sendCalendarChanged": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/calendarChanged"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/calendarChanged/messages/calendarChanged"
+        }
+      ]
+    },
+    "sendCalendarRetired": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/calendarRetired"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/calendarRetired/messages/calendarRetired"
+        }
+      ]
+    }
+  },
+  "components": {
+    "messages": {
+      "calendarCreated": {
+        "name": "calendar.created",
+        "title": "calendar.created",
+        "summary": "A calendar was created.",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "#/components/schemas/Calendar"
+        }
+      },
+      "calendarChanged": {
+        "name": "calendar.changed",
+        "title": "calendar.changed",
+        "summary": "A calendar's name or active state changed.",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "#/components/schemas/Calendar"
+        }
+      },
+      "calendarRetired": {
+        "name": "calendar.retired",
+        "title": "calendar.retired",
+        "summary": "A calendar was retired. Retirement is final; the calendar keeps its holidays and date queries.",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "#/components/schemas/Calendar"
+        }
+      }
+    },
+    "schemas": {
+      "Calendar": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "isActive",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The calendar id."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "False while deactivated; an inactive calendar is still valid."
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Increases with every change; consumers ignore a version at or below the one they hold."
+          }
+        }
+      }
+    }
+  }
+}

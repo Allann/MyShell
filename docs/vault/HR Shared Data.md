@@ -54,7 +54,7 @@ flowchart LR
 | Organisation | People; leave approvals using the last known manager | Restructures and new placements |
 | Leave | People and Organisation | Leave actions and the leave panels they would show |
 
-Open: authorization and roles; snapshot mechanics; how erasure is verified (the erasure rule itself is in [[Data Sharing]]).
+Open: authorization and roles; ~~snapshot mechanics~~ (agreed 2026-12-09 in the [event-delivery agreement](../features/event-delivery.md): runtime-relayed snapshot with a `sequence` position, once per source); how erasure is verified (the erasure rule itself is in [[Data Sharing]]).
 See the [People](../features/people-widget.md), [Organisation](../features/organisation-widget.md) and [Leave](../features/leave-widget.md) drafts.
 
 [[HR Widget Catalogue]] · [[Shared Context]] · [[Widget Cooperation]] · [[Events and Commands]]

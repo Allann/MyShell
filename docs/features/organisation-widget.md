@@ -1,12 +1,35 @@
 # Organisation widget
 
-Status: Agreed, 2026-12-07.
-The owner confirmed shared understanding ("yes, confirmed") of this document.
+Status: Agreed, 2026-12-07; amended 2026-12-09 (slice 1 scope, AC-3a, AC-12; Calendar replica and sample for event delivery). Slice 1 developed; shell check pending. Event-delivery slice agreed.
+The owner confirmed shared understanding ("yes, confirmed") of this document on 2026-12-07, and of the 2026-12-09 amendments ("yes, confirmed").
 
 Dependencies to resolve before implementation:
 - Authorization: who may edit the structure.
-  The owner has introduced a first visibility concept in the [People draft](people-widget.md); editing rights for Organisation remain undecided.
+  The owner has introduced a first visibility concept in the [People draft](people-widget.md).
+  ~~Editing rights for Organisation remain undecided.~~ Decided 2026-12-09: in slice 1 any authenticated user may edit, as in Calendar; editing rights are deferred to the later authorization feature and must exist before shared-backend use with real HR data.
 - Calendar events: Calendar must publish calendar facts, an addition to its [feature agreement](calendar-widget.md).
+  Decided 2026-12-09: deferred to the event-delivery feature, together with Calendar's UUIDv7 alignment.
+  In slice 1 the Calendar replica (id, code, name, status) is filled by labelled sample data and test fakes; Calendar is not changed.
+  Amended 2026-12-09 ([event delivery](event-delivery.md)): the Calendar replica is fed by Calendar's snapshot and events; it holds id, name, active state, retirement and version, ~~and code~~ (Calendar calendars have no code); inactive calendars show "(inactive)" without flagging locations; Calendar's snapshot is authoritative, keeping a calendar still in use but missing from it by name and marked retired.
+- Event delivery between widgets (found 2026-12-09): no product widget publishes or consumes events yet; broker delivery exists only in the [validation spike](../vault/Validation%20Spike%20Usage.md).
+  This becomes a separate platform feature (see Delivery slices).
+
+## Delivery slices
+
+Decided 2026-12-09 ("yes, as recommended"):
+- **Slice 1, Organisation standalone**, built like the [Calendar widget](calendar-widget.md): widget-owned SQLite storage, headless capabilities, views and a developer-only sample-data command.
+  It covers units, positions, locations, placements, the reporting-line rule, as-at views and designations.
+  Published facts are written to Organisation's own outbox and verified there.
+  The People and Calendar replicas are fed by sample data and test fakes, not by live widgets.
+- **Later, a platform event-delivery feature** (broker, catch-up for stopped consumers, snapshots), shared by Calendar, People, Leave and Organisation.
+  AC-1's event-seeded replica, AC-9, AC-10 and AC-11 stay unverified until it lands, so Organisation is not complete before then.
+  Agreed 2026-12-09: its first slice is the [event-delivery agreement](event-delivery.md), Calendar → Organisation. It verifies AC-1's replica for calendars and AC-9; AC-10 (shell context) and AC-11 (People) stay unverified.
+
+Slice 1 views (decided 2026-12-09), each with an "as at" date defaulting to today and declared Refresh/New commands:
+1. **Structure**: an expandable unit tree with positions and occupants, marking head positions, acting cover, job shares and vacancies. This is the slice 1 org chart; a graphical chart comes later.
+2. **Unit**: positions, placements, linked locations and designation, with unit and position editors.
+3. **Locations**: the location tree with own or inherited calendar and linked units.
+4. **Reporting line**: a person and date give the managing position, current managers and each step of the reporting-line rule.
 
 ## Problem and outcome
 
@@ -101,11 +124,15 @@ Changing who fills or acts in a position publishes `reportingLine.changed` for i
 - AC-2: Create, rename, move and close units with revision checks.
   Reject cycles and duplicate unit codes.
   Changing a unit's code keeps its entity id and every reference to it.
+  A unit cannot close while it has open location links (added 2026-12-09).
   A unit cannot be closed while it has open positions or open child units.
 - AC-2a: Create, change and close positions with revision checks and unique position codes.
   Each unit has at most one head position on any date.
   A position cannot be closed while it has open placements or other positions report to it.
 - AC-3: Viewing the structure as at date D shows exactly the units, positions, parents and placements effective on D.
+- AC-3a (added 2026-12-09): Every edit of a unit, position, location or placement either changes it from an effective-from date, leaving earlier versions unchanged, or corrects one existing version in place.
+  A change from a date applies the fields it changes to every later recorded version too; those versions keep their other values.
+  Both check revisions and publish facts carrying their effective date; a correction to a past period republishes the derived facts it changes for each affected person.
 - AC-4: A placement must reference a person known to the replica and active on its start date, and a position open on its dates.
   A person has at most one primary placement on any date.
   ~~A position has at most one substantive and one acting placement on any date.~~ Superseded 2026-12-07 by job shares:
@@ -143,6 +170,10 @@ Changing who fills or acts in a position publishes `reportingLine.changed` for i
   `ViewOrgUnit` and `ViewPosition` open them.
   The Placements panel appears on People's profile while both widgets are ready.
 - AC-11: With People stopped, the org chart, the people picker and placement editing for known people still work.
+- AC-12 (added 2026-12-09): A developer-only **Load sample organisation** command loads a fictional company: Company → three divisions → departments → teams, a "People & Culture" unit designated `HR`, Brisbane (site → building → two floors without their own calendar) and Paris locations, sample "Aussie" and "France" calendars and about 25 sample people in the replicas, labelled as sample data.
+  It includes an explicit "reports to" from a Brisbane position to a Paris position, a job-shared head, an acting manager covering long service leave, a vacant head that escalates, a head reporting to its parent unit's head, and a future-dated restructure.
+  Running it again creates nothing new: records match by code and existing records are not changed.
+  Amended 2026-12-09 ([event delivery](event-delivery.md)): ~~sample "Aussie" and "France" calendars~~ the sample creates no calendars; Brisbane is given the replica calendar named **Aussie** when known (from Calendar's Australian sample), otherwise no calendar, and Paris none.
 
 ## Test boundaries
 
@@ -172,6 +203,15 @@ A cross-widget test proves the People-stopped behaviour.
 
 - 2026-12-07, amendment after agreement: the owner decided "HR is not people, it's like managers, therefore it's positions inside a specifically named unit within the organisation."
   Organisation gains unit designations and publishes `designation.changed`; People uses the `HR` designation.
+- 2026-12-09: the owner chose to build Organisation next, before People and Leave, working independently of both.
+- 2026-12-09: the owner accepted delivering Organisation standalone first, with cross-widget event delivery as a separate platform feature (see Delivery slices).
+- 2026-12-09: the owner accepted that any authenticated user may edit the structure in slice 1, deferring editing rights to the authorization feature ("yes, as recommended").
+- 2026-12-09: the owner deferred the Calendar events amendment to the event-delivery feature ("as recommended"); slice 1 seeds the Calendar replica from sample data and test fakes.
+- 2026-12-09: the owner agreed the four slice 1 views and a tree-based org chart, with a graphical chart later ("as recommended").
+- 2026-12-09: the owner agreed that edits change a record from an effective-from date by default, with a separate "correct a version" action for mistakes (AC-3a, "as recommended").
+- 2026-12-09: the owner agreed the sample organisation and its rerun behaviour, matching Calendar's sample command (AC-12, "as recommended").
+- 2026-12-09: the owner decided that fields changed from a date carry forward through later recorded versions ("as recommended"; open question 9).
+- 2026-12-09: the owner decided a unit cannot close while it has open location links ("as recommended"; open question 10).
 
 ## Open questions
 
@@ -184,12 +224,28 @@ A cross-widget test proves the People-stopped behaviour.
 6. ~~Does a child location without its own calendar inherit its parent's (for example a floor using its building's calendar)?~~ Resolved 2026-12-07: yes, from the nearest ancestor.
 7. ~~When the managing position is vacant, with no substantive or acting occupant, who is the manager?~~ Resolved 2026-12-07: escalate up the chain; HR fallback only at the top.
 8. ~~Can a position be shared by more than one substantive occupant (a job share)?~~ Resolved 2026-12-07: yes.
+9. ~~When a change from date D lands before a version already recorded for a later date, does the later version keep its own values, or take on the fields changed at D?~~ Resolved 2026-12-09: the changed fields carry forward through later versions, which keep their own changes.
+   Example: a rename from 1 March is recorded, then a move from 1 February; from 1 March the unit has both the new name and the new parent.
+10. ~~Can a unit close while it still has open location links?~~ Resolved 2026-12-09: no; links must be ended first (`OpenUnitLinks`), mirroring AC-4a for locations.
 
 ## Verification
 
-None.
-Not yet implemented.
+Slice 1 in progress (2026-12-09). `tests/Organisation/Organisation.Domain.Tests` (95 tests, all passing): creating units with unique codes and open parents, changing from a date with revision checks, cycle rejection, history kept and changed fields carried forward through later versions, correcting one version in place with the same validation, creating, changing (with carry-forward), correcting and closing positions with unique codes, one head per unit and a positive FTE; units blocked from closing by open positions; explicit "reports to" naming an open position, never itself and never forming a loop, including loops created by moving a unit; positions blocked from closing while another reports to them; the structural managing position (reporting-line rule step 2); locations created, changed, corrected and closed with unique codes, open parents, no cycles and no open child locations or unit links; unit–location links (many-to-many, dated, no overlaps, blocking either side from closing); the Calendar replica with known-calendar checks, inheritance from the nearest ancestor, retirement flags and stale-fact rejection; placements started, changed, corrected and ended, needing a known person active on the start date, an open position and a location linked to its unit, with one primary per person, substantive job shares within the position FTE, acting cover of one substantive placement in the same position or of a vacancy, and open placements blocking position and location closure and link removal; the People replica, with `person.departed` ending open placements and stale facts ignored; the full reporting-line rule (explicit "reports to", unit head, head above, headless units, acting replacing the covered occupant, job-shared managers, escalation past vacancies, no head anywhere, and the steps taken); unit designations unique at a time and held by everyone filling a position in the unit; each person's work calendar; the sample organisation (AC-12: every agreed case, 25 labelled sample people, ~~two labelled calendars,~~ reruns that create and change nothing even on a later day or after edits); and published facts, derived by comparing the structure before and after each change: entity facts for units, positions, locations, links and placements with their effective dates, future-dated changes and corrections published at once, and `reportingLine.changed`, `workCalendar.changed` and `designation.changed` only for the people whose value changes, including when it changes back, and closing units blocked by open child units (AC-2 to AC-4d, AC-6 to AC-7a, AC-8 and AC-9a in the domain; storage, the outbox and HTTP are covered by the suites below).
+`tests/Organisation/Organisation.Infrastructure.Tests` (6 tests, all passing, real SQLite): accepted changes are durable with their facts recorded in order in the outbox in the same transaction, rejected changes write nothing, the snapshot carries the stream position to follow facts from, concurrent edits from one revision let exactly one win, every kind of record survives a round trip, and facts are published as plain JSON.
+`tests/Organisation/Organisation.Tests` (6 tests, all passing, in-process host with real SQLite): the manifest declares the Structure, Unit, Locations and Reporting line views with unique commands, including the developer-only **Load sample organisation**; units are created, changed from a date, corrected and closed over HTTP with ProblemDetails codes (`duplicate_code`, `validation_failed`, `stale_revision` as 409); positions, locations, links and placements give a reporting line with names; facts and the snapshot are served; data survives a restart; and `POST /api/sample` loads the sample organisation once, with a second load adding nothing. Every command the manifest declares is wired in the page the views load.
+`tests/Organisation/Organisation.Ui.Tests` (24 `node:test` tests, all passing): the Structure tree nests units with heads first and marks job shares, acting cover and vacancies; the Locations tree shows own and inherited calendars and flags retired ones; reporting-line steps read as sentences; the view model loads everything as at a date, ignores a slower earlier load, opens units and reporting lines, creates records from the as-at date, changes from a date with the revision, corrects the version in force, closes with a last day, explains stale revisions, keeps rejected editors open with the server message, defaults new placements, and runs every declared command including the developer sample; the service calls the agreed routes and turns problems into coded errors; the renderer escapes text and shows markers, steps, needs-attention flags and editor errors.
+Packaging (2026-12-09): `scripts/Prepare-OrganisationScenario.ps1` published, containerised and exported the release; the image was run and served `/health`, the sample and the views with the bundled SDK. `scripts/Test-OrganisationQa.ps1` reran all four suites from clean builds and passed.
+A live smoke test drove the real view model against a running host with the sample: the tree, locations, the Data Analyst's explicit line to the CDO, correction, creation and change all round-tripped.
+Event delivery, increment 5 (2026-12-09):
+- The Calendar replica is fed by Calendar's snapshot and events, and the sample no longer creates calendars.
+- Organisation publishes through the shared outbox and declares its events in a version 2 manifest.
+- See the [event-delivery verification](event-delivery.md#verification) for the tests.
+- ~~AC-1's calendar replica and AC-9 are verified per component, but not yet end to end with Calendar in containers.~~ Verified end to end with real containers in increment 6.
+
+Not yet verified:
+- install and use inside the shell in Chrome (manual check pending; no browser suite yet);
+- AC-10 and AC-11.
 
 ## Usage guide
 
-None yet.
+[Organisation Usage](../vault/Organisation%20Usage.md): starting the scenario, the sample organisation, the four views, change/correct/close, the API, checks and slice 1 limitations.

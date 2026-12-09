@@ -87,7 +87,7 @@ An immediate post-Stryker `dotnet test --no-build` acceptance check failed **4/7
 with stale/nonordinary build artifacts (including a missing `NominalCalculation`
 type and the prior lunar boundary error). The failed TRX is retained under
 `acceptance-tests-final`; it is not reported as green. A fresh ordinary
-`dotnet build tests/Calendars.Acceptance/Calendars.Acceptance.csproj --no-incremental`
+`dotnet build tests/Calendar/Calendars.Acceptance/Calendars.Acceptance.csproj --no-incremental`
 succeeded without warnings or errors. Repeating the same tagged `--no-build`
 check then passed **77/77**, zero failed/skipped (`acceptance-rebuilt-final/*.trx`).
 The final ordinary domain run also passed **86/86**, zero failed/skipped

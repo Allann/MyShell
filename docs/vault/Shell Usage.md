@@ -22,7 +22,7 @@ covering `*.dev.localhost`. Tests never change certificate trust.
 ## Run with VS Code F5
 
 Install/enable Microsoft's **C#** extension (recommended by this workspace).
-Open `M:/MyShell`, choose **Run and Debug → First shell scenario**, then press
+Open the MyShell repository, choose **Run and Debug → First shell scenario**, then press
 **F5**. The pre-launch task builds the runtime and shell, publishes the calculator,
 builds/exports its real Podman image and generates a fresh local session credential.
 The runtime prints an opt-in launch URL for VS Code to open in your default browser;
@@ -59,9 +59,9 @@ VS Code debugger keypress was not automated. See the feature verification record
 From `M:/MyShell` in PowerShell:
 
 ```powershell
-dotnet build src/Runtime
-dotnet publish src/Calculator -c Release -o artifacts/calculator
-Push-Location src/Shell
+dotnet build src/Runtime/Runtime
+dotnet publish src/Calculator/Calculator.Ui -c Release -o artifacts/calculator
+Push-Location src/Platform/Shell
 npm ci
 npm run build
 Pop-Location
@@ -72,10 +72,10 @@ Pop-Location
 ```powershell
 $sessionToken = [Guid]::NewGuid().ToString('N')
 Write-Host "Open https://shell.dev.localhost:7443/#token=$sessionToken"
-dotnet run --project src/Runtime --no-build -- `
+dotnet run --project src/Runtime/Runtime --no-build -- `
   --Shell:Origin https://shell.dev.localhost:7443 --Shell:Port 7443 `
   --Shell:Token $sessionToken --Shell:ApprovedFolder "$PWD/artifacts/approved" `
-  --Shell:CacheFolder "$PWD/artifacts/cache" --Shell:StaticFiles "$PWD/src/Shell/dist" `
+  --Shell:CacheFolder "$PWD/artifacts/cache" --Shell:StaticFiles "$PWD/src/Platform/Shell/dist" `
   --Shell:Connection myshell-spike
 ```
 
@@ -104,8 +104,8 @@ In another PowerShell at the repository root:
 ```powershell
 $podmanExecutable = Join-Path $env:LOCALAPPDATA 'Programs/Podman/podman.exe'
 $image = 'localhost/myshell-calculator-demo:1.0.0'
-dotnet publish src/Calculator/Calculator.csproj -c Release -o artifacts/calculator
-& $podmanExecutable --connection myshell-spike build --tag $image --file "$PWD/src/Calculator/Containerfile" "$PWD"
+dotnet publish src/Calculator/Calculator.Ui/Calculator.csproj -c Release -o artifacts/calculator
+& $podmanExecutable --connection myshell-spike build --tag $image --file "$PWD/src/Calculator/Calculator.Ui/Containerfile" "$PWD"
 $releaseFolder = Join-Path $PWD 'artifacts/approved/calculator'
 New-Item -ItemType Directory -Path $releaseFolder -Force
 & $podmanExecutable --connection myshell-spike save --output "$releaseFolder/image.tar" $image
@@ -148,7 +148,7 @@ authenticated runtime at `POST /api/widgets/{id}/capabilities/{capability}`. The
 return 409 while the widget is unavailable and 504 (outcome unknown) on timeout,
 and are never retried. Checks:
 `npm run test:unit` and `npx playwright test --config calculator.playwright.config.ts`
-in `src/Shell`; `dotnet test tests/Calculator.Tests`.
+in `src/Platform/Shell`; `dotnet test tests/Calculator/Calculator.Tests`.
 
 ## Developer tools
 
@@ -160,6 +160,29 @@ tools docked. They are available in every build.
 While tools are open, hover or keyboard-focus a small **?** beside a sidebar
 entry, command or frame heading to see identity, kind, origin, version and state.
 Other controls remain clickable. The shell cannot inspect inside widget frames.
+
+### Events
+
+For [event delivery](../features/event-delivery.md) (AC-14):
+- Each widget that declares events lists what it **Publishes** and what it
+  **Consumes**, by source.
+- **Broker** shows the runtime's provisioning:
+  - **Provisioned**;
+  - **Pending**: an apply failed and is retried at the next rescan;
+  - **Not started**: no widget declares events.
+
+  Provisioning covers every widget at once, so all of them show the same state.
+- **Events** lists the most recent events the runtime has seen on the broker,
+  newest first: time, source widget, type, sequence and id.
+  - Payloads are never shown; the runtime never passes them to the shell.
+  - The runtime keeps the last 200 in memory, so the list starts empty after a
+    restart, and events published while it was stopped don't appear.
+  - An event resent after a crash appears once.
+
+The runtime side of this is covered by automated tests: Podman, the registry and
+the scenarios. The panel is covered by shell unit tests and a type-check. Its
+Playwright spec is written but has not run on this machine, because the Chrome
+channel isn't installed.
 
 ## Remove and recover
 
@@ -221,10 +244,10 @@ deleted while stopped is uninstalled. Full Windows/browser support beyond this m
 verified Chrome/Podman setup is not claimed.
 
 ```powershell
-dotnet test tests/Calculator.Tests --settings coverage.runsettings --collect:"XPlat Code Coverage"
+dotnet test tests/Calculator/Calculator.Tests --settings coverage.runsettings --collect:"XPlat Code Coverage"
 dotnet publish tests/Fixtures/FaultWidget -c Release -o artifacts/fault-widget
-dotnet test tests/Runtime.Tests --settings coverage.runsettings --collect:"XPlat Code Coverage"
-Push-Location src/Shell
+dotnet test tests/Runtime/Runtime.Tests --settings coverage.runsettings --collect:"XPlat Code Coverage"
+Push-Location src/Platform/Shell
 npm test -- --grep-invert 'real HTTPS shell'
 npx playwright test --config calculator.playwright.config.ts
 $env:SHELL_INTEGRATED = '1'

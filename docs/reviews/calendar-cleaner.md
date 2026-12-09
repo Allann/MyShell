@@ -16,7 +16,7 @@ boundaries or reduce calculation families.
 
 Origin validation duplicated by Calendar and Calculator now lives in
 `Widget.Contracts/PresentationOrigin.cs`; both hosts delegate to it. Shared fixed
-observation test documents live in `tests/Calendars.TestSupport`, linked into HTTP
+observation test documents live in `tests/Calendar/Calendars.TestSupport`, linked into HTTP
 and acceptance tests. Repeated calendar setup uses `CatalogTests.CreateCalendar`.
 Public HTTP assertions exercise the supported sort fields without testing private
 helpers.
@@ -84,7 +84,7 @@ workflow: the existing `myshell-spike` Podman VM was stopped, its socket refused
 connections and the HTTPS shell never started. That failed run is retained as
 `acceptance.trx`; it is not replaced by the historical passing result. The VM was
 started explicitly with `podman machine start myshell-spike`. The complete fresh
-rerun (`dotnet test tests/Calendars.Acceptance/Calendars.Acceptance.csproj --no-build
+rerun (`dotnet test tests/Calendar/Calendars.Acceptance/Calendars.Acceptance.csproj --no-build
 --nologo --verbosity quiet --logger 'trx;LogFileName=acceptance-recovered.trx'
 --results-directory TestResults/2026-12-06/calendar-cleaner`) passed **122/122,
 zero failed/skipped**, including real Chrome/trusted HTTPS/Podman. Recovery evidence

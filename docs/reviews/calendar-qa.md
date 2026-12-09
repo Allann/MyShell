@@ -39,7 +39,7 @@ TRX tests to pass and explicitly checks the original
 All three standalone browser reporters have zero unexpected, skipped, flaky or
 reporter-error results. Acceptance also delegates five successful browser workflows
 (expected counts 1, 1, 1, 2, 1), with the same strict checks. The fourteen-step
-mapping is in the [QA procedure](../../tests/Calendars.Acceptance/Calendars.qa.md).
+mapping is in the [QA procedure](../../tests/Calendar/Calendars.Acceptance/Calendars.qa.md).
 
 ## Fresh release and source proof
 
@@ -114,7 +114,7 @@ not meet that goal or AC-12.
 
 ## Historical failed regression and exact reproduction
 
-`tests/Calendars.Tests/CalendarQaTests.cs`, test
+`tests/Calendar/Calendars.Tests/CalendarQaTests.cs`, test
 `Step09_date_query_includes_custom_occurrence_from_two_nominal_years_earlier`:
 
 1. Through real HTTP/SQLite create a jurisdiction, calendar and observed custom
@@ -125,7 +125,7 @@ not meet that goal or AC-12.
    empty holidays collection. The assertion requiring the same occurrence fails.
 
 ```powershell
-dotnet test tests/Calendars.Tests/Calendars.Tests.csproj --filter FullyQualifiedName~Step09_date_query --nologo --verbosity normal --logger 'trx;LogFileName=long-offset-red.trx' --results-directory TestResults/2026-12-06/calendar-qa/long-offset
+dotnet test tests/Calendar/Calendars.Tests/Calendars.Tests.csproj --filter FullyQualifiedName~Step09_date_query --nologo --verbosity normal --logger 'trx;LogFileName=long-offset-red.trx' --results-directory TestResults/2026-12-06/calendar-qa/long-offset
 ```
 
 Observed: **0 passed, 1 failed, 0 skipped**, exit1. The TRX retains request/output
@@ -148,7 +148,7 @@ browser failures, skips, flaky results, reporter errors and missing test counts.
 It uses the existing `myshell-spike` machine (starting only that machine if stopped),
 installed Chrome and existing trusted development certificate. It does not create
 VMs, modify configuration/trust, use TLS bypasses or require manually prepared images.
-The numbered [QA procedure](../../tests/Calendars.Acceptance/Calendars.qa.md)
+The numbered [QA procedure](../../tests/Calendar/Calendars.Acceptance/Calendars.qa.md)
 contains the public-boundary mapping for all fourteen steps.
 
 The newly failing regression is automatically included in the HTTP suite on the
