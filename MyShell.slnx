@@ -23,6 +23,7 @@
     <Project Path="src/Runtime/Runtime.Infrastructure/Runtime.Infrastructure.csproj" />
     <Project Path="src/Runtime/Runtime/Runtime.csproj" />
     <Project Path="src/Platform/Widget.Contracts/Widget.Contracts.csproj" />
+    <Project Path="src/Platform/Widget.Events/Widget.Events.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Calendar/Calendars.Acceptance/Calendars.Acceptance.csproj" />
@@ -38,6 +39,7 @@
     <Project Path="tests/Runtime/Runtime.Infrastructure.Tests/Runtime.Infrastructure.Tests.csproj" />
     <Project Path="tests/Runtime/Runtime.Tests/Runtime.Tests.csproj" />
     <Project Path="tests/Platform/Widget.Contracts.Tests/Widget.Contracts.Tests.csproj" />
+    <Project Path="tests/Platform/Widget.Events.Tests/Widget.Events.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/Fixtures/">
     <Project Path="tests/Fixtures/FaultWidget/FaultWidget.csproj" />

@@ -111,10 +111,18 @@ export function renderCalendar(state) {
     ),
   )}</div><div class="actions">${button("Refresh", "refresh")}${state.section === "holiday-definitions" ? button("Generate holidays", "open-generation") : ""}${button(`New ${singular}`, "new", 'class="primary"')}</div></div>
   ${resourceFilters(state)}${state.busy ? '<p role="status">Loading records…</p>' : ""}${list(state)}<div class="pager"><span>${state.total} records · Page ${state.page}</span>${button("Previous page", "previous", state.page <= 1 ? "disabled" : "")}${button("Next page", "next", state.page * state.pageSize >= state.total ? "disabled" : "")}</div></section>
-  ${state.section === "calendars" ? calendarView(state) : ""}${state.editor ? editor(state) : ""}${state.pendingDelete ? modal("Delete record", `<p>Delete <strong>${e(state.pendingDelete.name)}</strong>? Referenced records must be removed first.</p>`, button("Cancel deletion", "cancel-delete") + button("Delete record", "delete", 'class="danger"')) : ""}${state.previewOpen ? preview(state) : ""}${state.generationOpen ? generation(state) : ""}`;
+  ${state.section === "calendars" ? calendarView(state) : ""}${state.editor ? editor(state) : ""}${state.pendingDelete ? removal(state.pendingDelete) : ""}${state.previewOpen ? preview(state) : ""}${state.generationOpen ? generation(state) : ""}`;
+}
+/** Calendars are retired, never deleted; other records are deleted once nothing references them. */
+function removal(record) {
+  if (record.retire)
+    return modal("Retire calendar", `<p>Retire <strong>${e(record.name)}</strong>? Retirement is final: the calendar keeps its holidays and date queries but can no longer be changed, and other widgets see it as retired.</p>`, button("Cancel retirement", "cancel-delete") + button("Retire calendar", "delete", 'class="danger"'));
+  return modal("Delete record", `<p>Delete <strong>${e(record.name)}</strong>? Referenced records must be removed first.</p>`, button("Cancel deletion", "cancel-delete") + button("Delete record", "delete", 'class="danger"'));
 }
 function resourceFilters(state) {
   const filters = state.filters ?? {};
+  if (state.section === "calendars")
+    return `<div class="filters resource-filters">${check("Show retired", "includeRetired", state.includeRetired)}</div>`;
   if (state.section === "holiday-definitions")
     return `<div class="filters resource-filters">${select("Filter calculation method", "filter.calculationMethod", option("", "All methods", filters.calculationMethod) + options(ruleKinds, filters.calculationMethod))}</div>`;
   if (state.section !== "calendar-holidays") return "";
@@ -134,6 +142,10 @@ function resourceFilters(state) {
     ),
   )}${field("Filter from date", "filter.from", filters.from, "date")}${field("Filter to date", "filter.to", filters.to, "date")}</div>`;
 }
+const status = (r) =>
+  r.isRetired
+    ? '<span class="status retired">Retired</span>'
+    : `<span class="status ${r.isActive ? "active" : ""}">${r.isActive ? "Active" : "Inactive"}</span>`;
 function list(state) {
   if (!state.items.length)
     return '<div class="empty"><h2>No records found</h2><p>Create a record or change the filters to get started.</p></div>';
@@ -145,7 +157,7 @@ function list(state) {
         : state.section === "calendar-holidays"
           ? `${r.date} · ${r.holidayType}${r.isRecurring ? " · Annual" : ""}`
           : `${r.timeZone} · ${r.workingDayStart}:00–${r.workingDayEnd}:00`;
-  return `<div class="table-scroll"><table><thead><tr><th>Name</th><th>Details</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>${state.items.map((r) => `<tr><td>${e(r.name)}</td><td>${e(detail(r))}</td><td><span class="status ${r.isActive ? "active" : ""}">${r.isActive ? "Active" : "Inactive"}</span></td><td class="row-actions">${state.section === "calendars" ? button("View", "view", `data-id="${e(r.id)}" aria-label="View ${e(r.name)}"`) : ""}${state.section === "holiday-definitions" ? button("Preview", "open-preview", `data-id="${e(r.id)}" aria-label="Preview ${e(r.name)}"`) : ""}${button("Edit", "edit", `data-id="${e(r.id)}" aria-label="Edit ${e(r.name)}"`)}${button("Delete", "ask-delete", `data-id="${e(r.id)}" aria-label="Delete ${e(r.name)}"`)}</td></tr>`).join("")}</tbody></table></div>`;
+  return `<div class="table-scroll"><table><thead><tr><th>Name</th><th>Details</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>${state.items.map((r) => `<tr><td>${e(r.name)}</td><td>${e(detail(r))}</td><td>${status(r)}</td><td class="row-actions">${state.section === "calendars" ? button("View", "view", `data-id="${e(r.id)}" aria-label="View ${e(r.name)}"`) : ""}${state.section === "holiday-definitions" ? button("Preview", "open-preview", `data-id="${e(r.id)}" aria-label="Preview ${e(r.name)}"`) : ""}${r.isRetired ? "" : button("Edit", "edit", `data-id="${e(r.id)}" aria-label="Edit ${e(r.name)}"`)}${r.isRetired ? "" : state.section === "calendars" ? button("Retire", "ask-delete", `data-id="${e(r.id)}" aria-label="Retire ${e(r.name)}"`) : button("Delete", "ask-delete", `data-id="${e(r.id)}" aria-label="Delete ${e(r.name)}"`)}</td></tr>`).join("")}</tbody></table></div>`;
 }
 function editor(state) {
   const { resource, draft, saving } = state.editor;

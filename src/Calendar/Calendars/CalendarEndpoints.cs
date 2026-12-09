@@ -1,15 +1,21 @@
 using System.Text.Json;
 using MyShell.CalendarsDomain;
 using MyShell.CalendarsInfrastructure;
+using MyShell.EventDelivery;
 namespace MyShell.Calendars;
+
+/// <summary>Retiring needs only the revision the user saw.</summary>
+public sealed record RetireInput(long Version);
 
 public static class CalendarEndpoints
 {
     private static readonly string[] Collections = ["jurisdictions", "holiday-definitions", "calendars", "calendar-holidays"];
     public static IServiceCollection AddCalendars(this IServiceCollection services)
     {
-        services.AddScoped<ICalendarCatalog>(provider => new SqliteCalendarCatalog(provider.GetRequiredService<IConfiguration>()["CALENDARS_DATA_PATH"] ?? Path.Combine(AppContext.BaseDirectory, "artifacts", "calendars.db")));
-        return services;
+        static string DatabasePath(IServiceProvider provider) => provider.GetRequiredService<IConfiguration>()["CALENDARS_DATA_PATH"] ?? Path.Combine(AppContext.BaseDirectory, "artifacts", "calendars.db");
+        return services
+            .AddScoped<ICalendarCatalog>(provider => new SqliteCalendarCatalog(DatabasePath(provider)))
+            .AddEventDelivery(CalendarDefinition.Manifest.Id, provider => () => SqliteCalendarCatalog.Connect(DatabasePath(provider)));
     }
     public static WebApplication MapCalendars(this WebApplication app)
     {
@@ -17,8 +23,15 @@ public static class CalendarEndpoints
         app.MapGet("/views/{view}", (string view) => CalendarDefinition.Manifest.Views.Any(v => v.Id == view) ? Results.File(Path.Combine(app.Environment.WebRootPath!, "index.html"), "text/html") : Results.NotFound());
         app.MapGet("/widget.json", () => Results.Json(CalendarDefinition.Manifest));
         app.MapGet("/presentation/bootstrap", (IConfiguration configuration) => Results.Ok(new { shellOrigin = ValidOrigin(configuration["MYSHELL_SHELL_ORIGIN"]) }));
-        app.MapGet("/health", () => Results.Ok());
+        app.MapGet("/health", (EventStatus events) => Results.Ok(new { events = events.State }));
         app.MapCalculations();
+        app.MapGet("/api/snapshot", async (ICalendarCatalog catalog, CancellationToken cancellationToken) =>
+        {
+            var (snapshot, position) = await catalog.ReadPublishedAsync(cancellationToken);
+            return Results.Ok(new { position, calendars = snapshot.Entries.OfType<CalendarEntry>().Select(c => new { id = c.Id.Value, name = c.Name.Value, isActive = c.IsActive, isRetired = c.IsRetired, version = c.Version.Value }) });
+        });
+        app.MapPost("/api/calendars/{id:guid}/retire", async (Guid id, RetireInput input, ICalendarCatalog catalog, CancellationToken cancellationToken) =>
+            CatalogId.Parse(id) is { } typed ? Map(await catalog.ChangeAsync(s => CatalogRules.Retire(s, typed, input.Version), cancellationToken)) : Problem(new("validation_failed", "Invalid identity")));
         foreach (var collection in Collections)
         {
             var captured = collection;
@@ -35,7 +48,7 @@ public static class CalendarEndpoints
         return app;
     }
     private static string? ValidOrigin(string? value) => MyShell.WidgetContracts.PresentationOrigin.Normalize(value);
-    internal static IResult Problem(CalendarError error) => Results.Problem(statusCode: error.Code switch { "not_found" => 404, "stale_revision" or "record_in_use" => 409, _ => 400 }, title: error.Message, extensions: new Dictionary<string, object?> { ["code"] = error.Code, ["errors"] = new[] { error.Message } });
+    internal static IResult Problem(CalendarError error) => Results.Problem(statusCode: error.Code switch { "not_found" => 404, "stale_revision" or "record_in_use" or "calendar_retired" => 409, "retire_instead" => 405, _ => 400 }, title: error.Message, extensions: new Dictionary<string, object?> { ["code"] = error.Code, ["errors"] = new[] { error.Message } });
     private static IResult Map(CatalogResult result, bool created = false) => result switch
     {
         CatalogSaved saved when created => Results.Created($"/api/{saved.Entry.Collection}/{saved.Entry.Id}", CatalogJson.ToDocument(saved.Entry)),
@@ -53,6 +66,12 @@ public static class CalendarEndpoints
         if (query["isActive"].FirstOrDefault() is { } active)
         {
             if (!bool.TryParse(active, out var value)) return Problem(new("invalid_query", "isActive must be true or false")); entries = entries.Where(e => e.IsActive == value);
+        }
+        if (collection == "calendars")
+        {
+            var includeRetired = false;
+            if (query["includeRetired"].FirstOrDefault() is { } retired && !bool.TryParse(retired, out includeRetired)) return Problem(new("invalid_query", "includeRetired must be true or false"));
+            if (!includeRetired) entries = entries.Where(e => e is not CalendarEntry { IsRetired: true });
         }
         if (collection == "holiday-definitions" && query["calculationMethod"].FirstOrDefault() is { } method) entries = entries.OfType<DefinitionEntry>().Where(d => d.Rule.Document.GetProperty("kind").GetString()!.Equals(method == "easterBased" ? "easter" : method, StringComparison.OrdinalIgnoreCase));
         var skip = (int)Math.Min(int.MaxValue, ((long)page - 1) * pageSize);

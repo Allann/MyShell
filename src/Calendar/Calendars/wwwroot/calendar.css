@@ -73,6 +73,11 @@ h3 {
   background: #e7f4eb;
   color: #225f43;
 }
+.status.retired {
+  background: transparent;
+  border: 1px dashed currentColor;
+  color: var(--muted);
+}
 nav {
   gap: 4px;
   border-bottom: 1px solid var(--line);

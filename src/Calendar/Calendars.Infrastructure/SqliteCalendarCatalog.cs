@@ -1,23 +1,41 @@
-using System.Collections.Immutable;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using MyShell.CalendarsDomain;
+using MyShell.EventDelivery;
 namespace MyShell.CalendarsInfrastructure;
 
-public sealed class SqliteCalendarCatalog(string databasePath) : ICalendarCatalog
+public sealed class SqliteCalendarCatalog(string databasePath, TimeProvider? clock = null) : ICalendarCatalog
 {
-    private async Task<SqliteConnection> OpenAsync(CancellationToken cancellationToken)
+    private readonly TimeProvider _clock = clock ?? TimeProvider.System;
+
+    /// <summary>An unopened connection to Calendar's database, as the catalog and the outbox relay both use it.</summary>
+    public static SqliteConnection Connect(string databasePath)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(databasePath))!);
-        var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = databasePath, Pooling = false, DefaultTimeout = 30 }.ToString());
+        return new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = databasePath, Pooling = false, DefaultTimeout = 30 }.ToString());
+    }
+
+    private async Task<SqliteConnection> OpenAsync(CancellationToken cancellationToken)
+    {
+        var connection = Connect(databasePath);
         await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
         await using var command = connection.CreateCommand(); command.CommandText = "CREATE TABLE IF NOT EXISTS catalog (collection TEXT NOT NULL,id TEXT PRIMARY KEY,version INTEGER NOT NULL,data TEXT NOT NULL)";
-        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false); return connection;
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        await SqliteOutbox.EnsureAsync(connection, null, cancellationToken).ConfigureAwait(false);
+        return connection;
     }
     public async Task<CatalogSnapshot> ReadAsync(CancellationToken cancellationToken = default)
     {
         await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
         return await ReadAsync(connection, null, cancellationToken).ConfigureAwait(false);
+    }
+    public async Task<(CatalogSnapshot Catalog, long Position)> ReadPublishedAsync(CancellationToken cancellationToken = default)
+    {
+        await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        // One transaction: the catalog and the position describe the same moment.
+        using var transaction = connection.BeginTransaction(deferred: true);
+        var catalog = await ReadAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
+        return (catalog, await SqliteOutbox.PositionAsync(connection, transaction, cancellationToken).ConfigureAwait(false));
     }
     public async Task<CatalogResult> ChangeAsync(Func<CatalogSnapshot, CatalogChange> change, CancellationToken cancellationToken = default)
     {
@@ -37,6 +55,10 @@ public sealed class SqliteCalendarCatalog(string databasePath) : ICalendarCatalo
             command.Parameters.Clear(); command.Parameters.AddWithValue("$collection", entry.Collection); command.Parameters.AddWithValue("$id", entry.Id.ToString()); command.Parameters.AddWithValue("$version", entry.Version.Value); command.Parameters.AddWithValue("$data", JsonSerializer.Serialize(CatalogJson.ToDocument(entry), CatalogJson.Options));
             await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
+        // The facts are written in the same transaction as the change they record (transactional outbox).
+        var now = _clock.GetUtcNow();
+        foreach (var fact in CalendarFacts.Between(before, result.Snapshot))
+            await SqliteOutbox.AppendAsync(connection, transaction, fact.Type, fact.Data, now, cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested(); await transaction.CommitAsync(cancellationToken).ConfigureAwait(false); return result.Result;
     }
     private static async Task<CatalogSnapshot> ReadAsync(SqliteConnection connection, SqliteTransaction? transaction, CancellationToken cancellationToken)

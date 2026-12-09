@@ -227,17 +227,86 @@ test("delete uses the displayed record revision and shows in-use failures", asyn
     service({
       async remove(...values) {
         args = values;
-        throw Object.assign(new Error("Calendar has saved holidays"), {
+        throw Object.assign(new Error("Jurisdiction is in use"), {
           code: "record_in_use",
+        });
+      },
+    }),
+    { section: "jurisdictions" },
+  );
+  vm.askDelete({ id: "jurisdiction", name: "Queensland", version: 7 });
+  assert.equal(vm.state.pendingDelete?.retire, false);
+  assert.equal(await vm.confirmDelete(), false);
+  assert.deepEqual(args, ["jurisdictions", "jurisdiction", 7]);
+  assert.equal(vm.state.error?.code, "record_in_use");
+  assert.equal(vm.state.pendingDelete?.name, "Queensland");
+});
+
+test("a calendar's row action retires it with the displayed revision instead of deleting it", async () => {
+  const retired = [];
+  const removed = [];
+  const lists = [];
+  const vm = new CalendarViewModel(
+    service({
+      async list(resource, query) {
+        lists.push({ resource, query });
+        return { items: [], total: 0 };
+      },
+      async retire(...values) {
+        retired.push(values);
+        return { id: "calendar", version: 8, isRetired: true };
+      },
+      async remove(...values) {
+        removed.push(values);
+      },
+    }),
+  );
+  vm.askDelete({ id: "calendar", name: "Workshop", version: 7 });
+  assert.equal(vm.state.pendingDelete?.retire, true);
+  assert.equal(await vm.confirmDelete(), true);
+  assert.deepEqual(retired, [["calendar", 7]]);
+  assert.deepEqual(removed, []);
+  assert.equal(vm.state.pendingDelete, null);
+  assert.equal(vm.state.message, "Calendar retired.");
+  assert.ok(lists.some((call) => call.resource === "calendars"));
+});
+
+test("a stale or already retired calendar keeps the retire confirmation open with the problem", async () => {
+  const vm = new CalendarViewModel(
+    service({
+      async retire() {
+        throw Object.assign(new Error("The calendar is retired"), {
+          code: "calendar_retired",
         });
       },
     }),
   );
   vm.askDelete({ id: "calendar", name: "Workshop", version: 7 });
   assert.equal(await vm.confirmDelete(), false);
-  assert.deepEqual(args, ["calendars", "calendar", 7]);
-  assert.equal(vm.state.error?.code, "record_in_use");
+  assert.equal(vm.state.error?.code, "calendar_retired");
   assert.equal(vm.state.pendingDelete?.name, "Workshop");
+});
+
+test("show retired lists retired calendars only while chosen and resets on navigation", async () => {
+  const queries = [];
+  const vm = new CalendarViewModel(
+    service({
+      async list(resource, query) {
+        queries.push({ resource, query });
+        return { items: [], total: 0 };
+      },
+    }),
+  );
+  await vm.refresh();
+  assert.equal(queries.at(-1).query.includeRetired, undefined);
+  await vm.updateField("includeRetired", true);
+  assert.equal(vm.state.includeRetired, true);
+  assert.equal(queries.at(-1).resource, "calendars");
+  assert.equal(queries.at(-1).query.includeRetired, true);
+  assert.equal(vm.state.page, 1);
+  await vm.navigate("jurisdictions");
+  assert.equal(vm.state.includeRetired, false);
+  assert.equal(queries.at(-1).query.includeRetired, undefined);
 });
 
 test("lunar editor and observations retain the complete rule for preview", async () => {

@@ -1,6 +1,6 @@
 # Organisation widget
 
-Status: Agreed, 2026-12-07; amended 2026-12-09 (slice 1 scope, AC-3a, AC-12). Slice 1 in progress.
+Status: Agreed, 2026-12-07; amended 2026-12-09 (slice 1 scope, AC-3a, AC-12; Calendar replica and sample for event delivery). Slice 1 developed; shell check pending. Event-delivery slice agreed.
 The owner confirmed shared understanding ("yes, confirmed") of this document on 2026-12-07, and of the 2026-12-09 amendments ("yes, confirmed").
 
 Dependencies to resolve before implementation:
@@ -10,6 +10,7 @@ Dependencies to resolve before implementation:
 - Calendar events: Calendar must publish calendar facts, an addition to its [feature agreement](calendar-widget.md).
   Decided 2026-12-09: deferred to the event-delivery feature, together with Calendar's UUIDv7 alignment.
   In slice 1 the Calendar replica (id, code, name, status) is filled by labelled sample data and test fakes; Calendar is not changed.
+  Amended 2026-12-09 ([event delivery](event-delivery.md)): the Calendar replica is fed by Calendar's snapshot and events; it holds id, name, active state, retirement and version, ~~and code~~ (Calendar calendars have no code); inactive calendars show "(inactive)" without flagging locations; Calendar's snapshot is authoritative, keeping a calendar still in use but missing from it by name and marked retired.
 - Event delivery between widgets (found 2026-12-09): no product widget publishes or consumes events yet; broker delivery exists only in the [validation spike](../vault/Validation%20Spike%20Usage.md).
   This becomes a separate platform feature (see Delivery slices).
 
@@ -22,6 +23,7 @@ Decided 2026-12-09 ("yes, as recommended"):
   The People and Calendar replicas are fed by sample data and test fakes, not by live widgets.
 - **Later, a platform event-delivery feature** (broker, catch-up for stopped consumers, snapshots), shared by Calendar, People, Leave and Organisation.
   AC-1's event-seeded replica, AC-9, AC-10 and AC-11 stay unverified until it lands, so Organisation is not complete before then.
+  Agreed 2026-12-09: its first slice is the [event-delivery agreement](event-delivery.md), Calendar → Organisation. It verifies AC-1's replica for calendars and AC-9; AC-10 (shell context) and AC-11 (People) stay unverified.
 
 Slice 1 views (decided 2026-12-09), each with an "as at" date defaulting to today and declared Refresh/New commands:
 1. **Structure**: an expandable unit tree with positions and occupants, marking head positions, acting cover, job shares and vacancies. This is the slice 1 org chart; a graphical chart comes later.
@@ -171,6 +173,7 @@ Changing who fills or acts in a position publishes `reportingLine.changed` for i
 - AC-12 (added 2026-12-09): A developer-only **Load sample organisation** command loads a fictional company: Company → three divisions → departments → teams, a "People & Culture" unit designated `HR`, Brisbane (site → building → two floors without their own calendar) and Paris locations, sample "Aussie" and "France" calendars and about 25 sample people in the replicas, labelled as sample data.
   It includes an explicit "reports to" from a Brisbane position to a Paris position, a job-shared head, an acting manager covering long service leave, a vacant head that escalates, a head reporting to its parent unit's head, and a future-dated restructure.
   Running it again creates nothing new: records match by code and existing records are not changed.
+  Amended 2026-12-09 ([event delivery](event-delivery.md)): ~~sample "Aussie" and "France" calendars~~ the sample creates no calendars; Brisbane is given the replica calendar named **Aussie** when known (from Calendar's Australian sample), otherwise no calendar, and Paris none.
 
 ## Test boundaries
 

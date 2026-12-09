@@ -1,0 +1,185 @@
+# Event delivery, slice 1: Calendar → Organisation
+
+Status: Agreed, 2026-12-09. In progress.
+The owner confirmed shared understanding ("yes, confirmed") on 2026-12-09, after ten questions each answered "yes, as recommended" (question 3 with the correction recorded under Decisions).
+
+## Problem and outcome
+
+Widgets that share data must keep working when the widget that owns the data is stopped, and must catch up on what they missed when they return ([Events and Commands](../vault/Events%20and%20Commands.md), [Data Sharing](../vault/Data%20Sharing.md)).
+The [validation spike](../vault/Validation%20Spike%20Usage.md) proved NATS JetStream with a SQLite outbox and inbox can do this, but none of it exists in the platform.
+Organisation's slice 1 fills its copy of Calendar's calendars from sample data, so AC-1's event-fed replica and AC-9 of the [Organisation agreement](organisation-widget.md) remain unverified.
+
+This slice builds platform event delivery and proves it with the two real widgets that can publish and consume: Calendar publishes calendar facts, and Organisation consumes them.
+It advances the [Project Goal](../vault/Project%20Goal.md) by letting independently installed widgets cooperate through published facts instead of direct coupling.
+
+## Agreed scope
+
+### Broker
+
+- The runtime starts and owns one NATS JetStream container: digest-pinned (starting from the spike's `nats:2.12.0-alpine` pin), with a named volume for retained events, on a runtime-owned Podman network that widget containers join.
+- Widgets reach it at `nats://broker:4222`, passed in their environment with their credentials.
+- No host port is published, except in development and tests.
+- It starts with the runtime, is reconnected after a runtime restart, and keeps running when the runtime stops, as widget containers do.
+
+### Widget contract version 2
+
+- The manifest gains an optional `events` section:
+  ```json
+  "events": {
+    "publishes": ["calendar.created", "calendar.changed", "calendar.retired"],
+    "consumes": [{ "from": "calendars", "types": ["calendar.*"] }],
+    "snapshot": "/api/snapshot"
+  }
+  ```
+- The runtime accepts contract versions 1 and 2. A version 1 release has no events and installs unchanged (Calculator stays on version 1).
+- Calendar and Organisation move to version 2.
+- Validation checks that type names and patterns are well formed, `from` is a valid widget id, and `snapshot` appears only with `publishes`.
+- The runtime knows nothing about widgets in advance: it learns each widget's events from its release at install and forgets them at uninstall.
+- Payload schemas are documented in AsyncAPI; the runtime does not validate payloads.
+
+### Install and uninstall
+
+- At install, before the widget first starts, the runtime creates:
+  - the widget's own NATS user, which may publish only under `<widget-id>.>` and read only its own consumers;
+  - the widget's stream for subjects `<widget-id>.>`;
+  - a durable consumer for each `consumes` entry, so events published while the consumer is stopped, or before its first start, are kept for it.
+- Ownership comes from the subject: Calendar publishes `calendar.created` on `calendars.calendar.created`. Type names need no widget prefix.
+- Consuming from a widget that isn't installed is allowed; events arrive once it is installed.
+- Uninstall deletes the widget's user and consumers, dropping its backlog and nothing else.
+
+### Delivery
+
+- Widgets connect to NATS directly; the runtime does not relay events.
+- Publishing: an outbox relay sends rows in order as CloudEvents (`id`, `source`, `type`, `time` and the extension attribute `sequence`, the outbox position) and marks a row sent only after JetStream acknowledges it.
+- Consuming is at least once: the widget applies an event and records its CloudEvents `id` in an inbox table in the same SQLite transaction, then acknowledges. A redelivered event changes nothing.
+- The relay, consumer loop and inbox live in a shared .NET library, `src/Platform/Widget.Events`, which each widget bundles.
+- Without a broker configured, or while it is down, a widget works as today: outbox rows stay pending, consumers idle, and `/health` stays healthy while reporting `events: disconnected`.
+
+### Bootstrap
+
+- A consumer asks the runtime for a source's snapshot; the runtime relays the request to the route the source declared, as it relays capability calls.
+- The snapshot returns the source's state and its outbox position. The consumer applies it, then skips retained events with a `sequence` at or below that position. Its durable consumer exists from install, so there is no gap.
+- Bootstrapping happens once per source. If the source is absent, the consumer reports that it is waiting for that source and retries later; nothing is queued on the user's behalf.
+
+### Calendar changes (amends the [Calendar agreement](calendar-widget.md))
+
+- Publishes `calendar.created`, `calendar.changed` (name or active state) and `calendar.retired`, each carrying the calendar's id, name, `isActive` and version.
+- Serves `/api/snapshot`: every calendar, retired ones included, with Calendar's outbox position.
+- **Retire** replaces **Delete** for calendars only. It is confirmed, final in this slice, and keeps the calendar's holidays and date queries working. Lists hide retired calendars unless **Show retired** is ticked. Jurisdictions, holiday definitions and calendar holidays stay deletable.
+- New records of every kind get UUIDv7 ids; existing ids are kept.
+- The Australian sample's calendar publishes `calendar.created` like any other.
+
+### Organisation changes (amends the [Organisation agreement](organisation-widget.md))
+
+- The Calendar replica comes from Calendar's snapshot and events, and drops the calendar code; views and editors show the name.
+- An inactive calendar shows "(inactive)" and neither flags locations nor blocks assignment.
+- A retired calendar flags its locations "Needs attention" and cannot be newly assigned (AC-4d).
+- Calendar's snapshot is authoritative: after bootstrap the replica is exactly the snapshot, except that a calendar a location still uses but missing from it is kept by name and marked retired.
+- Stale events are ignored by version, as the replica already does.
+- Organisation's own outbox facts are also published to the broker.
+- The sample organisation no longer creates calendars: Brisbane gets the replica calendar named **Aussie** if known, otherwise no calendar; Paris gets none. AC-12 is amended accordingly.
+- The People replica stays fed by sample data and test fakes.
+
+### Exclusions
+
+- People and Organisation's AC-11; the People widget does not exist yet.
+- Organisation's AC-10 (context broadcast), which belongs to shell context sharing.
+- Payload schema validation; AsyncAPI documents only.
+- Production recovery tuning and capacity sizing.
+- Un-retiring a calendar.
+- Authorization of who may edit or retire.
+
+## Acceptance criteria
+
+- AC-1: With Organisation stopped, retiring a calendar in Calendar and then starting Organisation shows "Needs attention" on the locations that use it.
+- AC-2: Installing Organisation after Calendar already holds calendars bootstraps its replica from Calendar's snapshot, then applies later events; it agrees with Calendar.
+- AC-3: A duplicate delivery changes nothing; a crash after committing but before acknowledging leaves exactly one effect.
+- AC-4: With the broker down, both widgets keep working locally; pending events are delivered, in order, once it returns.
+- AC-5: A widget's credentials cannot publish under another widget's id or read another widget's consumers.
+- AC-6: Uninstalling Organisation removes only its user, consumers and backlog; Calendar keeps publishing and other consumers are unaffected.
+- AC-7: Contract version 1 releases, including Calculator, install unchanged; a version 2 manifest with malformed `events` is rejected with a clear problem.
+- AC-8: Calendar's calendars can be retired but not deleted; a retired calendar keeps its holidays and date queries, is hidden unless **Show retired** is ticked, and publishes `calendar.retired`.
+- AC-9: Creating, renaming and (de)activating a calendar publishes `calendar.created` or `calendar.changed` with id, name, `isActive` and version; Organisation shows the new name and "(inactive)" accordingly.
+- AC-10: New Calendar records get UUIDv7 ids; existing ids are unchanged.
+- AC-11: The sample organisation creates no calendars; Brisbane gets **Aussie** when the replica knows it.
+- AC-12: A calendar a location uses but missing from Calendar's snapshot is kept by name and marked retired.
+- AC-13: With no broker configured, each widget runs standalone as before and reports `events: disconnected`.
+
+## Test boundaries
+
+- Domain and HTTP (fakes): Calendar retire, snapshot and published facts; Organisation applying events, bootstrap, the authoritative snapshot and stale-event handling; contract validation.
+- `Widget.Events` against a real, pinned NATS container in Podman: relay order, pending rows while the broker is down, duplicates, the commit-before-ack window, and credential refusals.
+- Runtime: broker container, network, users, streams and consumers created on install and removed on uninstall; reconnection after a runtime restart.
+- End to end with the real runtime and Calendar and Organisation containers: AC-1, AC-2 and AC-6.
+- Scripts: `scripts/Prepare-EventsScenario.ps1`, a matching F5 configuration, and a QA script running all of the above.
+
+## Decisions
+
+- 2026-12-09: the first event-delivery slice is Calendar → Organisation, not People first ("yes, as recommended").
+- 2026-12-09: the runtime owns one NATS JetStream container on its own network ("yes, as recommended").
+- 2026-12-09: widgets declare events in their manifest. ~~Widgets register their events with the runtime when they start, so the runtime knows nothing about them.~~ The owner first preferred self-registration ("the runtime can't know anything about widgets, they come and go"), then chose the manifest ("you said it was getting detail from manifest files. I like that better"): the runtime still knows nothing in advance and learns from each release at install.
+- 2026-12-09: bootstrap through a runtime-relayed snapshot with a `sequence` position, once per source ("yes, as recommended").
+- 2026-12-09: direct NATS connections with per-widget credentials, outbox relay, idempotent inbox and a shared `Widget.Events` library ("yes, as recommended").
+- 2026-12-09: Calendar publishes calendar facts, retire replaces delete for calendars, snapshot, UUIDv7 ("yes, as recommended").
+- 2026-12-09: payload is id, name, `isActive` and version; Organisation's replica drops the code; inactive and retired stay distinct ("yes, as recommended").
+- 2026-12-09: the sample stops creating calendars; Calendar's snapshot is authoritative ("yes, as recommended").
+- 2026-12-09: widgets work without a broker; test layers and scripts as in Test boundaries ("yes, as recommended").
+- 2026-12-09: contract version 2 adds `events`; the runtime accepts 1 and 2 ("yes, as recommended"). ~~Reject `publishes` types outside the widget's own id prefix.~~ Corrected before confirmation: ownership comes from the subject namespace, because agreed type names (`calendar.*`, `orgUnit.*`) do not carry the widget id.
+
+### Implementation choices within the agreement
+
+These details were chosen while building. They are not separate decisions by the user; reopen them if any conflicts with intent.
+
+- **Configuration:** a widget reads its broker settings from its `Events` configuration section (`Events__Url`, `Events__User`, `Events__Password`), which the runtime will fill at install. No URL means standalone.
+- **Envelope:** events travel as CloudEvents 1.0 in structured JSON mode. `source` is the publishing widget's id and `sequence` is its outbox position. The event `id` is also the JetStream message id, so a resend after a crash is stored once.
+- **Replies:** each widget receives replies only under its own inbox prefix, `_INBOX_<widget-id>`, so its broker permissions can keep it from reading another widget's replies. The runtime's users must allow exactly that prefix.
+- **Consumer names:** a consumer's durable consumer is named after the consuming widget, on the source widget's stream, which is named after the source widget.
+- **Failures:**
+  - A message that is not a CloudEvent is set aside (terminated) instead of being retried forever, so it cannot hold back later events.
+  - An event that fails to apply is redelivered after a delay.
+- **Health:** `/health` answers `{"events": "connected"}` or `{"events": "disconnected"}`. The runtime's readiness check still reads only the status code.
+- **Known limit:** the inbox keeps every applied event id. Pruning is not part of this slice.
+
+## Verification
+
+In progress (2026-12-09).
+- Increment 1, contract version 2 (AC-7, validation part): `tests/Platform/Widget.Contracts.Tests` (108 tests, all passing), including `EventDeclarationTests` (valid publisher and consumer declarations, events needing version 2, malformed type names, patterns and sources, a snapshot needing published types, origin-relative snapshot routes, duplicates, null lists, version 1 manifests keeping their exact JSON shape, round-tripping) and `ReleaseValidationTests` (versions 1 and 2 accepted, 0 and 3 rejected, mismatched release and manifest versions rejected). `SchemaDriftTests` cover the new `WidgetEvents` and `EventSubscription` records and the version and pattern rules. The Widget SDK's generated `contract.ts` is regenerated and builds; shell type-check and 81 unit tests pass; `tests/Runtime/Runtime.Tests` (44) and the acceptance scenario for an unsupported version (now 3) pass.
+- Increment 2, Calendar publishing (AC-8, and Calendar's side of AC-9 and AC-10). Tests:
+  - `tests/Platform/Widget.Events.Tests`: 5 tests for the shared SQLite outbox (namespace `MyShell.EventDelivery`).
+  - `tests/Calendar/Calendars.Domain.Tests`: 113 tests, including `CalendarPublishingTests` for the retire rules and the facts published per change.
+  - `tests/Calendar/Calendars.Tests`: 51 tests, including `PublishingTests` for:
+    - retire instead of delete;
+    - retired calendars hidden from lists;
+    - outbox order and versions;
+    - the snapshot position;
+    - the Australian sample publishing once;
+    - the version 2 manifest.
+  - Calendar acceptance: the HTTP scenarios pass, including the new "Calendars are retired, never deleted" scenario. The stale-change and dangling-reference scenarios now retire calendars.
+  - Calendar UI: 29 node tests cover the retire service call, the retire confirmation and its failures, and **Show retired**.
+  - Every suite above passes. Calendar's architecture tests (8) also pass, now allowing `Widget.Events`.
+- Blocked on this machine:
+  - **Browser scenarios:** the 8 Playwright-backed Calendar scenarios fail before they start, because the `chrome` channel isn't installed. The Retire and **Show retired** rendering has therefore not been checked in a browser.
+  - **Release-file symlink:** the Runtime acceptance scenario for a symlink in place of a release file needs Windows symlink privilege. Neither failure is related to this change.
+- Increment 3, `Widget.Events` delivery (the Delivery section, AC-3, the library side of AC-4, AC-5 and AC-13). Tests:
+  - `tests/Platform/Widget.Events.Tests`: 19 tests, all passing. Each runs against its own pinned `nats:2.12.0-alpine` container in Podman, with a restricted user per widget. They cover:
+    - relay order and the CloudEvents envelope;
+    - events staying pending while the broker is stopped, then delivered in order once it is back;
+    - an unacknowledged event blocking later ones;
+    - a resend after a crash being stored once;
+    - applying each event once and acknowledging it;
+    - duplicate delivery changing nothing;
+    - a crash between commit and acknowledgement leaving exactly one effect;
+    - failed applies being redelivered;
+    - events at or below the bootstrap position being skipped;
+    - malformed messages being set aside;
+    - publishing under another widget's id being refused;
+    - reading another widget's consumer being refused;
+    - the hosted service reporting `connected` and then `disconnected`;
+    - no broker configured meaning no connection.
+  - Calendar now runs the relay. `tests/Calendar/Calendars.Tests` (53) covers `/health` reporting `events: disconnected` with no broker and with an unreachable one, while events stay pending.
+  - Calendar's architecture, domain and HTTP acceptance suites pass. Its 8 browser scenarios remain blocked by the missing Chrome.
+- Not yet built: runtime provisioning (broker container, network, users, streams and consumers), Organisation consumption and bootstrap, the AsyncAPI payload documents, end-to-end tests and scripts.
+
+## Usage guide
+
+None yet.

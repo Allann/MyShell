@@ -8,7 +8,11 @@ public sealed record ContractProblem(string Code, string Message);
 /// <summary>Pure validation of release declarations. Returns problems; never throws for bad input.</summary>
 public static partial class WidgetContractValidation
 {
-    public const int CurrentVersion = 1;
+    /// <summary>Version 2 adds optional event declarations; a version 1 release has none.</summary>
+    public static IReadOnlySet<int> SupportedVersions { get; } = new HashSet<int>([1, 2]);
+    public const int EventsVersion = 2;
+    public const string EventTypePatternText = @"^[a-z][A-Za-z0-9]*(\.[a-z][A-Za-z0-9]*)+$";
+    public const string EventTypeFilterPatternText = @"^[a-z][A-Za-z0-9]*(\.[a-z][A-Za-z0-9]*)*\.([a-z][A-Za-z0-9]*|\*)$";
     // These rules are also stated in widget-contract.schema.json; contract tests fail if they drift.
     public const string IdPatternText = "^[a-z][a-z0-9-]{0,62}$";
     public const string OriginRelativePatternText = @"^/(?!/)[^\\]*$";
@@ -30,15 +34,22 @@ public static partial class WidgetContractValidation
         return problems;
     }
 
-    public static IReadOnlyList<ContractProblem> ValidateManifest(WidgetManifest manifest, int releaseContractVersion = CurrentVersion)
+    public static IReadOnlyList<ContractProblem> ValidateManifest(WidgetManifest manifest, int? releaseContractVersion = null)
     {
         var problems = new List<ContractProblem>();
-        if (releaseContractVersion != CurrentVersion || manifest.ContractVersion != CurrentVersion)
-            problems.Add(new("unsupported_contract_version", $"Only widget contract version {CurrentVersion} is supported."));
+        if (!SupportedVersions.Contains(manifest.ContractVersion) || (releaseContractVersion is { } release && !SupportedVersions.Contains(release)))
+            problems.Add(new("unsupported_contract_version", "Only widget contract versions 1 and 2 are supported."));
+        else if (releaseContractVersion is { } declared && declared != manifest.ContractVersion)
+            problems.Add(new("contract_version_mismatch", "The release and its manifest must use the same contract version."));
         if (!SafeId(manifest.Id) || string.IsNullOrWhiteSpace(manifest.Title) || string.IsNullOrWhiteSpace(manifest.Version))
             problems.Add(new("invalid_identity", "Widget id, title or version is invalid."));
         problems.AddRange(ValidateViews(manifest.Views));
         problems.AddRange(ValidateCapabilities(manifest.Capabilities));
+        if (manifest.Events is { } events)
+        {
+            if (manifest.ContractVersion < EventsVersion) problems.Add(new("invalid_events", "Event declarations need widget contract version 2."));
+            else problems.AddRange(ValidateEvents(events));
+        }
         return problems;
     }
 
@@ -74,6 +85,23 @@ public static partial class WidgetContractValidation
             yield return new("duplicate_contribution", "Duplicate capability contribution id.");
     }
 
+    private static IEnumerable<ContractProblem> ValidateEvents(WidgetEvents events)
+    {
+        if (events.Publishes is null || events.Consumes is null ||
+            events.Publishes.Any(type => type is null || !EventTypePattern().IsMatch(type)) ||
+            events.Consumes.Any(source => source is null || !SafeId(source.From) || source.Types is null || source.Types.Count == 0 ||
+                source.Types.Any(type => type is null || !EventTypeFilterPattern().IsMatch(type))) ||
+            (events.Snapshot is not null && !OriginRelative(events.Snapshot)))
+        {
+            yield return new("invalid_events", "An event declaration is invalid: types are names such as calendar.created, consumed patterns may end in .*, sources are widget ids and the snapshot route is origin-relative.");
+            yield break;
+        }
+        if (events.Snapshot is not null && events.Publishes.Count == 0)
+            yield return new("invalid_events", "A snapshot route needs published event types.");
+        if (HasDuplicates(events.Publishes) || HasDuplicates(events.Consumes.Select(source => source.From)))
+            yield return new("duplicate_contribution", "Duplicate published event type or consumed source.");
+    }
+
     private static bool ValidCommand(WidgetCommand? command) =>
         command is not null && SafeId(command.Id) && !string.IsNullOrWhiteSpace(command.Title);
 
@@ -91,4 +119,6 @@ public static partial class WidgetContractValidation
     [GeneratedRegex(IdPatternText)] private static partial Regex IdPattern();
     [GeneratedRegex(OriginRelativePatternText)] private static partial Regex OriginRelativePattern();
     [GeneratedRegex(Sha256PatternText)] private static partial Regex Sha256Pattern();
+    [GeneratedRegex(EventTypePatternText)] private static partial Regex EventTypePattern();
+    [GeneratedRegex(EventTypeFilterPatternText)] private static partial Regex EventTypeFilterPattern();
 }

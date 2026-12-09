@@ -27,6 +27,7 @@ export class CalendarViewModel {
       pageSize: 20,
       search: "",
       isActive: "",
+      includeRetired: false,
       order: "name",
       busy: false,
       error: null,
@@ -64,7 +65,8 @@ export class CalendarViewModel {
   async refresh(patch = {}) {
     const request = ++this.listRequest;
     this.set({ ...patch, busy: true, error: null });
-    const { section, page, pageSize, search, isActive, order } = this.state;
+    const { section, page, pageSize, search, isActive, order, includeRetired } =
+      this.state;
     try {
       const result = await this.service.list(section, {
         page,
@@ -72,6 +74,10 @@ export class CalendarViewModel {
         search,
         isActive,
         order,
+        // Retired calendars stay hidden unless Show retired is ticked (event delivery AC-8).
+        ...(section === "calendars" && includeRetired
+          ? { includeRetired: true }
+          : {}),
         ...this.state.filters,
       });
       if (request === this.listRequest)
@@ -90,6 +96,7 @@ export class CalendarViewModel {
       section,
       search: "",
       filters: {},
+      includeRetired: false,
       page: 1,
       editor: null,
       pendingDelete: null,
@@ -162,6 +169,8 @@ export class CalendarViewModel {
         filters: { ...this.state.filters, [key.slice(7)]: value },
         page: 1,
       });
+    if (key === "includeRetired")
+      return this.refresh({ includeRetired: Boolean(value), page: 1 });
     if (["isActive", "order"].includes(key) && !this.state.editor)
       return this.refresh({ [key]: value, page: 1 });
     if (key === "selectedCalendarId") return this.selectCalendar(value);
@@ -257,9 +266,11 @@ export class CalendarViewModel {
     ++this.editorKey;
     this.set({ editor: null, error: null });
   }
+  /** Calendars are retired, never deleted: consumers keep copies of them (event delivery AC-8). */
   askDelete(record) {
+    const resource = this.state.section;
     this.set({
-      pendingDelete: { ...record, resource: this.state.section },
+      pendingDelete: { ...record, resource, retire: resource === "calendars" },
       error: null,
     });
   }
@@ -267,11 +278,12 @@ export class CalendarViewModel {
     const record = this.state.pendingDelete;
     if (!record) return false;
     try {
-      await this.service.remove(record.resource, record.id, record.version);
+      if (record.retire) await this.service.retire(record.id, record.version);
+      else await this.service.remove(record.resource, record.id, record.version);
       this.set({
         pendingDelete: null,
         error: null,
-        message: "Record deleted.",
+        message: record.retire ? "Calendar retired." : "Record deleted.",
       });
       await this.refresh();
       await this.loadLookups();

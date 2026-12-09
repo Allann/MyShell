@@ -128,8 +128,16 @@ public sealed partial class CatalogSteps
     }
     [When("the first editor saves a valid change")]
     public async Task FirstEditor() { var item = Copy(saved!); if (collection == "observation") item["jurisdictionRules"]![0]!["notes"] = "First editor"; else item["name"] = "First editor"; firstSave = await Update(concurrentCollection, item); }
-    [When("the second editor saves or deletes using the old version")]
-    public async Task SecondEditor() { response = await client.PutAsJsonAsync($"/api/{concurrentCollection}/{Id(stale!)}", stale); Assert.Equal(HttpStatusCode.Conflict, (await client.DeleteAsync($"/api/{concurrentCollection}/{Id(stale!)}?version={stale!["version"]}")).StatusCode); }
+    [When("the second editor saves, or deletes or retires, using the old version")]
+    public async Task SecondEditor()
+    {
+        response = await client.PutAsJsonAsync($"/api/{concurrentCollection}/{Id(stale!)}", stale);
+        // Calendars are retired, never deleted (event delivery AC-8).
+        var removal = concurrentCollection == "calendars"
+            ? await client.PostAsJsonAsync($"/api/calendars/{Id(stale!)}/retire", new { version = stale!["version"]!.GetValue<long>() })
+            : await client.DeleteAsync($"/api/{concurrentCollection}/{Id(stale!)}?version={stale!["version"]}");
+        Assert.Equal(HttpStatusCode.Conflict, removal.StatusCode);
+    }
     [Then("the second change reports a conflict")]
     public void Conflict() => Assert.Equal(HttpStatusCode.Conflict, response!.StatusCode);
     [Then("the first editor's saved record remains unchanged")]
@@ -144,10 +152,35 @@ public sealed partial class CatalogSteps
     public async Task ReferencesRemain() { Assert.True(JsonNode.DeepEquals(saved, await Read(collection, saved!))); var referenced = relationship == "a jurisdiction has a child jurisdiction" ? jurisdictions["LOCAL"] : relationship == "a calendar uses a jurisdiction" ? calendars["Workshop"] : holiday!; Assert.NotNull(await Read(relationship == "a jurisdiction has a child jurisdiction" ? "jurisdictions" : relationship == "a calendar uses a jurisdiction" ? "calendars" : "calendar-holidays", referenced)); }
     [Given("a calendar has one custom holiday and no generated holidays")]
     public async Task DependencyOrder() { await TwoCalendars("Workshop", "Other"); await CreateHoliday("Shutdown", "2026-12-24", "Workshop"); await Create("calendar-holidays", HolidayInput(Id(calendars["Other"]), "Other holiday")); }
-    [When("I delete its holiday and then delete the calendar")]
-    public async Task DeleteDependencyOrder() { await Delete("calendar-holidays", holiday!); await Delete("calendars", calendars["Workshop"]); }
-    [Then("both records are absent")]
-    public async Task BothAbsent() { await HolidayMissing(); Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/calendars/{Id(calendars["Workshop"])}")).StatusCode); }
+    [When("I delete the calendar")]
+    public async Task DeleteCalendar() { response = await client.DeleteAsync($"/api/calendars/{Id(calendars["Workshop"])}?version={calendars["Workshop"]["version"]}"); responseData = await response.Content.ReadFromJsonAsync<JsonObject>(); }
+    [Then("deletion reports that calendars are retired instead")]
+    public async Task RetireInstead() { Assert.Equal(HttpStatusCode.MethodNotAllowed, response!.StatusCode); Assert.Equal("retire_instead", responseData!["code"]!.GetValue<string>()); Assert.False((await Read("calendars", calendars["Workshop"]))["isRetired"]!.GetValue<bool>()); }
+    [When("I retire the calendar using its displayed version")]
+    public async Task RetireCalendar() { response = await client.PostAsJsonAsync($"/api/calendars/{Id(calendars["Workshop"])}/retire", new { version = calendars["Workshop"]["version"]!.GetValue<long>() }); Assert.Equal(HttpStatusCode.OK, response.StatusCode); calendars["Workshop"] = (await response.Content.ReadFromJsonAsync<JsonObject>())!; Assert.True(calendars["Workshop"]["isRetired"]!.GetValue<bool>()); }
+    [Then("the calendar is listed only when retired calendars are shown")]
+    public async Task RetiredListing()
+    {
+        static IEnumerable<string> Names(JsonObject page) => page["items"]!.AsArray().Select(i => i!["name"]!.GetValue<string>());
+        Assert.DoesNotContain("Workshop", Names(await List("calendars")));
+        Assert.Contains("Workshop", Names(await List("calendars", "?includeRetired=true")));
+    }
+    [Then("the retired calendar keeps its holiday and date queries")]
+    public async Task RetiredKeepsHolidays()
+    {
+        Assert.Equal("Shutdown", (await Read("calendar-holidays", holiday!))["name"]!.GetValue<string>());
+        var days = (await List($"calendars/{Id(calendars["Workshop"])}/dates", "?from=2026-12-24&to=2026-12-24"))["items"]!.AsArray();
+        Assert.Contains(Assert.Single(days)!["holidays"]!.AsArray(), h => h!["name"]!.GetValue<string>() == "Shutdown");
+    }
+    [Then("the retired calendar can be neither changed nor retired again")]
+    public async Task RetiredIsFinal()
+    {
+        var retired = calendars["Workshop"];
+        var change = retired.DeepClone().AsObject(); change["name"] = "Revived";
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PutAsJsonAsync($"/api/calendars/{Id(retired)}", change)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync($"/api/calendars/{Id(retired)}/retire", new { version = retired["version"]!.GetValue<long>() })).StatusCode);
+        Assert.True(JsonNode.DeepEquals(retired, await Read("calendars", retired)));
+    }
     [Then("other calendars and their holidays remain available")]
     public async Task OtherAvailable() { Assert.NotNull(await Read("calendars", calendars["Other"])); Assert.Single((await List("calendar-holidays", $"?calendarId={Id(calendars["Other"])}"))["items"]!.AsArray()); }
 }

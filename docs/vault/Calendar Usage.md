@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_date: 2026-12-06
+status_date: 2026-12-09
 ---
 # Calendar Usage
 
@@ -77,6 +77,27 @@ previews return February 17 in 2026 and February 6 in 2027.
 Failed stale edits retain inputs and show an error. Cancel and reload the current
 record before reconciling another editor's change. Filters and unsaved editor
 state belong to each presentation.
+
+## Retire a calendar
+
+Other widgets keep copies of calendars (see [[Events and Commands]]), so a calendar
+is retired, never deleted. Jurisdictions, holiday definitions and calendar holidays
+are still deleted once nothing references them.
+
+- **Calendars** → **Retire** on a row asks for confirmation. Retirement is final: the
+  calendar keeps its holidays and date queries, but it can no longer be edited or
+  retired again, and it publishes `calendar.retired`.
+- Retired calendars are hidden from the list. Tick **Show retired** to list them with
+  the status **Retired**. They have no Edit or Retire action.
+- A stale revision or an already retired calendar keeps the dialog open with the
+  problem.
+- Over HTTP: `POST /api/calendars/{id}/retire` with `{"version": n}`. `DELETE` on a
+  calendar answers 405 `retire_instead`. `GET /api/calendars?includeRetired=true`
+  lists retired calendars, and `GET /api/snapshot` returns every calendar with
+  Calendar's event position.
+
+Verified 2026-12-09 by the HTTP, acceptance and view-model tests. Not yet checked in
+a browser.
 
 ## Storage and removal
 

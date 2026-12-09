@@ -25,6 +25,7 @@ public class SchemaDriftTests
         { "WidgetRelease", typeof(WidgetRelease) }, { "WidgetManifest", typeof(WidgetManifest) }, { "WidgetHosting", typeof(WidgetHosting) },
         { "WidgetView", typeof(WidgetView) }, { "WidgetCommand", typeof(WidgetCommand) }, { "WidgetCapability", typeof(WidgetCapability) },
         { "RuntimeSnapshot", typeof(RuntimeSnapshot) }, { "Interaction", typeof(Interaction) },
+        { "WidgetEvents", typeof(WidgetEvents) }, { "EventSubscription", typeof(EventSubscription) },
     };
 
     private static IEnumerable<string> StatusBranches() =>
@@ -83,7 +84,8 @@ public class SchemaDriftTests
     {
         var declared = Definition(definition);
         var properties = declared["properties"]!.AsObject();
-        var optional = properties.Where(p => p.Value!["default"] is not null).Select(p => p.Key).ToArray();
+        // ContainsKey, not a null check: "default": null (an absent optional section) is still a declared default.
+        var optional = properties.Where(p => p.Value!.AsObject().ContainsKey("default")).Select(p => p.Key).ToArray();
         Assert.Equal(properties.Select(p => p.Key).Except(optional).Order(), declared["required"]!.AsArray().Select(n => n!.GetValue<string>()).Order());
         Assert.False(declared["additionalProperties"]!.GetValue<bool>());
         var parameters = record.GetConstructors().Single().GetParameters();
@@ -91,7 +93,7 @@ public class SchemaDriftTests
         {
             var parameter = parameters.Single(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase));
             Assert.True(parameter.HasDefaultValue, $"{definition}.{name} is optional in the schema but required by the record.");
-            Assert.Equal(properties[name]!["default"]!.ToJsonString(), JsonSerializer.Serialize(parameter.DefaultValue, WidgetContractJson.Options));
+            Assert.Equal(properties[name]!["default"]?.ToJsonString() ?? "null", JsonSerializer.Serialize(parameter.DefaultValue, WidgetContractJson.Options));
         }
     }
 
@@ -110,7 +112,9 @@ public class SchemaDriftTests
         Assert.Equal(WidgetContractValidation.IdPatternText, Definition("Id")["pattern"]!.GetValue<string>());
         Assert.Equal(WidgetContractValidation.OriginRelativePatternText, Definition("OriginRelativePath")["pattern"]!.GetValue<string>());
         Assert.Equal(WidgetContractValidation.Sha256PatternText, Definition("WidgetRelease")["properties"]!["sha256"]!["pattern"]!.GetValue<string>());
-        Assert.Equal(WidgetContractValidation.CurrentVersion, Definition("ContractVersion")["const"]!.GetValue<int>());
+        Assert.Equal(WidgetContractValidation.SupportedVersions.Order(), Definition("ContractVersion")["enum"]!.AsArray().Select(n => n!.GetValue<int>()).Order());
+        Assert.Equal(WidgetContractValidation.EventTypePatternText, Definition("EventType")["pattern"]!.GetValue<string>());
+        Assert.Equal(WidgetContractValidation.EventTypeFilterPatternText, Definition("EventTypeFilter")["pattern"]!.GetValue<string>());
         var port = Definition("WidgetHosting")["properties"]!["containerPort"]!;
         Assert.Equal((WidgetContractValidation.MinimumPort, WidgetContractValidation.MaximumPort), (port["minimum"]!.GetValue<int>(), port["maximum"]!.GetValue<int>()));
         Assert.Equal(WidgetContractValidation.Methods.Order(),

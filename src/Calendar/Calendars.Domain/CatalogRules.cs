@@ -9,7 +9,9 @@ public static class CatalogRules
         CatalogChange Reject(string code, string message) => new(snapshot, new CatalogRejected(new(code, message)));
         if (editing is not null && existing is null) return Reject("not_found", "Record not found");
         if (existing is not null && existing.Version.Value != data.Version) return Reject("stale_revision", "The saved record changed; reload before editing");
-        var result = Build(snapshot, collection, data, id, existing?.Version.Next() ?? Revision.Initial);
+        if (existing is CalendarEntry { IsRetired: true }) return Reject("calendar_retired", "A retired calendar cannot be changed");
+        // Retirement happens only through Retire; a saved document can neither retire nor restore a calendar.
+        var result = Build(snapshot, collection, data with { IsRetired = false }, id, existing?.Version.Next() ?? Revision.Initial);
         if (result is CatalogRejected rejected) return new(snapshot, rejected);
         var entry = ((CatalogSaved)result).Entry;
         return new(new(snapshot.Entries.Where(e => e.Id != id).Append(entry).ToImmutableArray()), result);
@@ -19,10 +21,22 @@ public static class CatalogRules
         CatalogChange Reject(string code, string message) => new(snapshot, new CatalogRejected(new(code, message)));
         var entry = snapshot.Find(collection, id);
         if (entry is null) return Reject("not_found", "Record not found");
+        // Calendars are published: consumers keep copies, so they are retired with a tombstone, never deleted (Data Sharing rule 3).
+        if (entry is CalendarEntry) return Reject("retire_instead", "Calendars are retired, not deleted");
         if (entry.Version.Value != version) return Reject("stale_revision", "The saved record changed; reload before deleting");
         var referenced = snapshot.Entries.Any(e => e switch { JurisdictionEntry j => j.Parent == id, CalendarEntry c => c.JurisdictionId == id, HolidayEntry h => h.CalendarId == id, DefinitionEntry d => d.Observations.Any(o => o.JurisdictionId == id), _ => false });
         if (referenced) return Reject("record_in_use", "Remove referencing records before deleting");
         return new(new(snapshot.Entries.Where(e => e.Id != id).ToImmutableArray()), new CatalogDeleted());
+    }
+    /// <summary>Retires a calendar: final, keeping its holidays and date queries, and published as calendar.retired.</summary>
+    public static CatalogChange Retire(CatalogSnapshot snapshot, CatalogId id, long version)
+    {
+        CatalogChange Reject(string code, string message) => new(snapshot, new CatalogRejected(new(code, message)));
+        if (snapshot.Find("calendars", id) is not CalendarEntry calendar) return Reject("not_found", "Record not found");
+        if (calendar.IsRetired) return Reject("calendar_retired", "The calendar is already retired");
+        if (calendar.Version.Value != version) return Reject("stale_revision", "The saved record changed; reload before retiring");
+        var retired = calendar.Retire();
+        return new(new(snapshot.Entries.Select(e => e.Id == id ? retired : e).ToImmutableArray()), new CatalogSaved(retired));
     }
     // Persistence rebuilds through the same constructor gate, in dependency order.
     public static CatalogResult Restore(CatalogSnapshot snapshot, string collection, RecordData data)
@@ -80,7 +94,7 @@ public static class CatalogRules
         var jurisdiction = CatalogId.Parse(data.PrimaryJurisdictionId); if (jurisdiction is null || !snapshot.Jurisdictions.Any(j => j.Id == jurisdiction)) return Invalid("Primary jurisdiction not found");
         var zone = CalendarZone.Parse(data.TimeZone); if (zone is null) return Invalid("Unknown time zone");
         var working = WorkingPattern.Parse(data.WorkingDays, data.WorkingDayStart, data.WorkingDayEnd); if (working is null) return Invalid("Select working days and whole-hour bounds: start 0..23, end 1..24, start < end");
-        return new CatalogSaved(new CalendarEntry(id, version, name, data.IsActive, jurisdiction.Value, zone.Value, working));
+        return new CatalogSaved(new CalendarEntry(id, version, name, data.IsActive, jurisdiction.Value, zone.Value, working, data.IsRetired));
     }
 
     private static CatalogResult BuildDefinition(CatalogSnapshot snapshot, RecordData data, CatalogId id, Revision version, CatalogName name)

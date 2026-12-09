@@ -29,11 +29,22 @@ public class ReleaseValidationTests
     public void AMissingReleaseIsAProblem() => Assert.Equal(["missing_release"], Codes(null));
 
     [Theory]
+    [InlineData(3, 3)]
+    [InlineData(0, 0)]
+    public void OnlyTheSupportedContractVersionsAreAccepted(int releaseVersion, int manifestVersion) =>
+        Assert.Contains("unsupported_contract_version", Codes(Release(Manifest(contractVersion: manifestVersion), contractVersion: releaseVersion)));
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void VersionsOneAndTwoAreBothAccepted(int version) =>
+        Assert.Empty(Codes(Release(Manifest(contractVersion: version), contractVersion: version)));
+
+    [Theory]
     [InlineData(2, 1)]
     [InlineData(1, 2)]
-    [InlineData(0, 0)]
-    public void OnlyTheSupportedContractVersionIsAccepted(int releaseVersion, int manifestVersion) =>
-        Assert.Contains("unsupported_contract_version", Codes(Release(Manifest(contractVersion: manifestVersion), contractVersion: releaseVersion)));
+    public void TheReleaseAndItsManifestMustUseTheSameVersion(int releaseVersion, int manifestVersion) =>
+        Assert.Equal(["contract_version_mismatch"], Codes(Release(Manifest(contractVersion: manifestVersion), contractVersion: releaseVersion)));
 
     [Theory]
     [InlineData("")]
@@ -88,7 +99,7 @@ public class ReleaseValidationTests
         { "no image", Release(image: " "), "invalid_archive", "Release image name or SHA-256 is invalid." },
         { "no hash", Release() with { Sha256 = null! }, "invalid_archive", "Release image name or SHA-256 is invalid." },
         { "no manifest", Release() with { Manifest = null! }, "missing_manifest", "Release does not declare a widget manifest." },
-        { "unsupported version", Release(contractVersion: 2), "unsupported_contract_version", "Only widget contract version 1 is supported." },
+        { "unsupported version", Release(Manifest(contractVersion: 3), contractVersion: 3), "unsupported_contract_version", "Only widget contract versions 1 and 2 are supported." },
         { "unsafe id", Release(Manifest(id: "Bad")), "invalid_identity", "Widget id, title or version is invalid." },
         { "no hosting", Release() with { Hosting = null! }, "invalid_port", "Widget hosting is not declared." },
         { "port 0", Release(port: 0), "invalid_port", "Container port must be between 1 and 65535." },

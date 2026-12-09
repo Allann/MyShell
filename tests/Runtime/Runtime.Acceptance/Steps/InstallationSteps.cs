@@ -186,8 +186,8 @@ public sealed class InstallationSteps(RuntimeWorld world) : IDisposable
                 break;
             case "an unsupported contract version":
                 await world.PublishArchive(_id);
-                await world.PublishDeclaration(_id, change: release => release with { ContractVersion = 2 });
-                _expectedProblem = "Only widget contract version 1 is supported.";
+                await world.PublishDeclaration(_id, change: release => release with { ContractVersion = 3 });
+                _expectedProblem = "Only widget contract versions 1 and 2 are supported.";
                 break;
             case "an invalid internal port":
                 await world.PublishArchive(_id);

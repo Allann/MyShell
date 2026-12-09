@@ -67,6 +67,10 @@ export function httpCalendarService(fetcher = fetch) {
         `${collection(resource)}/${encodeURIComponent(id)}?${query({ version })}`,
         "DELETE",
       ),
+    retire: (id, version) =>
+      request(`/api/calendars/${encodeURIComponent(id)}/retire`, "POST", {
+        version,
+      }),
     preview: (body) =>
       request("/api/holiday-definitions/preview", "POST", body),
     generate: (body) =>

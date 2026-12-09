@@ -1,0 +1,363 @@
+using Xunit;
+using System.Text.Json;
+using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Configuration;
+using MyShell.EventDelivery;
+using NATS.Client.Core;
+using NATS.Client.JetStream;
+using NATS.Net;
+
+namespace Widget.Events.Tests;
+
+/// <summary>Event delivery against a real, pinned NATS JetStream server (event delivery: Delivery, AC-3, AC-4, AC-5).</summary>
+public sealed class DeliveryTests : IDisposable
+{
+    private readonly string folder = Directory.CreateTempSubdirectory("myshell-events-").FullName;
+    private static readonly DateTimeOffset At = new(2026, 12, 9, 1, 0, 0, TimeSpan.Zero);
+
+    private Func<SqliteConnection> Database(string name)
+    {
+        var path = Path.Combine(folder, name + ".db");
+        return () => new SqliteConnection($"Data Source={path};Pooling=False");
+    }
+
+    private static async Task AppendAsync(Func<SqliteConnection> open, params string[] names)
+    {
+        await using var connection = open(); await connection.OpenAsync();
+        await SqliteOutbox.EnsureAsync(connection, null);
+        foreach (var name in names)
+        {
+            await using var transaction = (SqliteTransaction)await connection.BeginTransactionAsync();
+            await SqliteOutbox.AppendAsync(connection, transaction, "calendar.created", JsonSerializer.Serialize(new { name }), At);
+            await transaction.CommitAsync();
+        }
+    }
+
+    private static async Task<int> PendingCountAsync(Func<SqliteConnection> open)
+    {
+        await using var connection = open(); await connection.OpenAsync();
+        return (await SqliteOutbox.PendingAsync(connection, 100)).Count;
+    }
+
+    [Fact]
+    public async Task The_relay_publishes_pending_events_in_order_as_cloud_events_on_the_publishers_subjects()
+    {
+        await using var broker = await NatsBroker.StartAsync(new BrokerUser("calendars"));
+        await broker.CreateStreamAsync("calendars");
+        var calendars = Database("calendars");
+        await AppendAsync(calendars, "Workshop", "Office", "Depot");
+
+        await using var client = broker.As("calendars");
+        Assert.Equal(3, await new OutboxRelay("calendars", calendars).PublishPendingAsync(client.CreateJetStreamContext(), CancellationToken.None));
+
+        var messages = await broker.MessagesAsync("calendars");
+        Assert.Equal(["Workshop", "Office", "Depot"], messages.Select(m => m.Data.GetProperty("name").GetString()));
+        Assert.Equal([1L, 2L, 3L], messages.Select(m => m.Sequence));
+        Assert.All(messages, m => { Assert.Equal("calendars", m.Source); Assert.Equal("calendar.created", m.Type); Assert.Equal(At, m.Time); Assert.Equal(7, m.Id.Version); });
+        Assert.Equal(0, await PendingCountAsync(calendars));
+    }
+
+    [Fact]
+    public async Task While_the_broker_is_down_events_stay_pending_and_are_delivered_in_order_once_it_returns()
+    {
+        await using var broker = await NatsBroker.StartAsync(new BrokerUser("calendars"));
+        await broker.CreateStreamAsync("calendars");
+        var calendars = Database("calendars");
+        var relay = new OutboxRelay("calendars", calendars);
+        await AppendAsync(calendars, "Workshop");
+        await using (var client = broker.As("calendars")) await relay.PublishPendingAsync(client.CreateJetStreamContext(), CancellationToken.None);
+
+        await broker.StopAsync();
+        await AppendAsync(calendars, "Office", "Depot");
+        await using (var client = broker.As("calendars"))
+            await Assert.ThrowsAnyAsync<Exception>(() => relay.PublishPendingAsync(client.CreateJetStreamContext(), CancellationToken.None));
+        Assert.Equal(2, await PendingCountAsync(calendars));
+
+        await broker.StartAgainAsync();
+        await using (var client = broker.As("calendars"))
+            Assert.Equal(2, await relay.PublishPendingAsync(client.CreateJetStreamContext(), CancellationToken.None));
+        Assert.Equal(["Workshop", "Office", "Depot"], (await broker.MessagesAsync("calendars")).Select(m => m.Data.GetProperty("name").GetString()));
+    }
+
+    [Fact]
+    public async Task An_event_the_broker_does_not_acknowledge_stays_pending_and_blocks_later_ones()
+    {
+        // No stream: JetStream cannot store the event, so nothing is acknowledged and order is kept.
+        await using var broker = await NatsBroker.StartAsync(new BrokerUser("calendars"));
+        var calendars = Database("calendars");
+        await AppendAsync(calendars, "Workshop", "Office");
+        await using var client = broker.As("calendars");
+        await Assert.ThrowsAnyAsync<Exception>(() => new OutboxRelay("calendars", calendars).PublishPendingAsync(client.CreateJetStreamContext(), CancellationToken.None));
+        Assert.Equal(2, await PendingCountAsync(calendars));
+    }
+
+    [Fact]
+    public async Task Republishing_an_event_acknowledged_but_not_yet_marked_sent_stores_it_once()
+    {
+        await using var broker = await NatsBroker.StartAsync(new BrokerUser("calendars"));
+        await broker.CreateStreamAsync("calendars");
+        var calendars = Database("calendars");
+        await AppendAsync(calendars, "Workshop");
+        await using var client = broker.As("calendars");
+        var relay = new OutboxRelay("calendars", calendars);
+        await relay.PublishPendingAsync(client.CreateJetStreamContext(), CancellationToken.None);
+        await using (var connection = calendars()) { await connection.OpenAsync(); await using var reset = connection.CreateCommand(); reset.CommandText = "UPDATE event_outbox SET sent = 0"; await reset.ExecuteNonQueryAsync(); }
+
+        await relay.PublishPendingAsync(client.CreateJetStreamContext(), CancellationToken.None);
+
+        Assert.Single(await broker.MessagesAsync("calendars"));
+        Assert.Equal(0, await PendingCountAsync(calendars));
+    }
+
+    private sealed class Replica(Func<SqliteConnection> open)
+    {
+        public async Task EnsureAsync()
+        {
+            await using var connection = open(); await connection.OpenAsync();
+            await using var command = connection.CreateCommand();
+            command.CommandText = "CREATE TABLE IF NOT EXISTS applied (name TEXT NOT NULL)";
+            await command.ExecuteNonQueryAsync();
+        }
+
+        public int Failures { get; set; }
+
+        public async Task ApplyAsync(SqliteConnection connection, SqliteTransaction transaction, CloudEvent received, CancellationToken ct)
+        {
+            if (Failures > 0) { Failures--; throw new InvalidOperationException("Replica unavailable"); }
+            await using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = "INSERT INTO applied(name) VALUES ($name)";
+            command.Parameters.AddWithValue("$name", received.Data.GetProperty("name").GetString());
+            await command.ExecuteNonQueryAsync(ct);
+        }
+
+        public async Task<string[]> AppliedAsync()
+        {
+            await using var connection = open(); await connection.OpenAsync();
+            await using var command = connection.CreateCommand();
+            command.CommandText = "SELECT name FROM applied ORDER BY rowid";
+            await using var reader = await command.ExecuteReaderAsync();
+            var names = new List<string>();
+            while (await reader.ReadAsync()) names.Add(reader.GetString(0));
+            return [.. names];
+        }
+    }
+
+    private static async Task Until(Func<Task<bool>> condition)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(20);
+        while (!await condition())
+        {
+            Assert.True(DateTime.UtcNow < deadline, "Condition not met in time");
+            await Task.Delay(100);
+        }
+    }
+
+    private async Task<(NatsBroker Broker, Func<SqliteConnection> Organisation, Replica Replica)> PublisherAndConsumerAsync(TimeSpan? ackWait = null)
+    {
+        var broker = await NatsBroker.StartAsync(new BrokerUser("calendars"), new BrokerUser("organisation", "calendars"));
+        await broker.CreateStreamAsync("calendars");
+        await broker.CreateConsumerAsync("calendars", "organisation", ["calendar.*"], ackWait);
+        var organisation = Database("organisation");
+        var replica = new Replica(organisation);
+        await replica.EnsureAsync();
+        return (broker, organisation, replica);
+    }
+
+    private async Task PublishAsync(NatsBroker broker, params string[] names)
+    {
+        var calendars = Database("calendars");
+        await AppendAsync(calendars, names);
+        await using var client = broker.As("calendars");
+        await new OutboxRelay("calendars", calendars).PublishPendingAsync(client.CreateJetStreamContext(), CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task A_consumer_applies_each_event_once_in_order_and_acknowledges_it()
+    {
+        var (broker, organisation, replica) = await PublisherAndConsumerAsync();
+        await using var _ = broker;
+        await PublishAsync(broker, "Workshop", "Office");
+        var consumer = new EventConsumer("calendars", "organisation", organisation, replica.ApplyAsync);
+        await using var client = broker.As("organisation");
+        using var stop = new CancellationTokenSource();
+        var running = consumer.RunAsync(client.CreateJetStreamContext(), stop.Token);
+
+        await Until(async () => (await replica.AppliedAsync()).Length == 2 && await broker.PendingAcknowledgementsAsync("calendars", "organisation") == 0);
+        Assert.Equal(["Workshop", "Office"], await replica.AppliedAsync());
+        await stop.CancelAsync(); await running;
+    }
+
+    [Fact]
+    public async Task A_duplicate_delivery_changes_nothing()
+    {
+        var (broker, organisation, replica) = await PublisherAndConsumerAsync();
+        await using var _ = broker;
+        await PublishAsync(broker, "Workshop");
+        var received = Assert.Single(await broker.MessagesAsync("calendars"));
+        var consumer = new EventConsumer("calendars", "organisation", organisation, replica.ApplyAsync);
+
+        Assert.True(await consumer.ApplyAsync(received, CancellationToken.None));
+        Assert.False(await consumer.ApplyAsync(received, CancellationToken.None));
+        Assert.Equal(["Workshop"], await replica.AppliedAsync());
+    }
+
+    [Fact]
+    public async Task A_crash_after_commit_but_before_acknowledgement_leaves_exactly_one_effect()
+    {
+        var (broker, organisation, replica) = await PublisherAndConsumerAsync(ackWait: TimeSpan.FromSeconds(1));
+        await using var _ = broker;
+        await PublishAsync(broker, "Workshop");
+        await using var client = broker.As("organisation");
+
+        // The first run commits, then "crashes" before acknowledging.
+        using (var crash = new CancellationTokenSource())
+        {
+            var crashing = new EventConsumer("calendars", "organisation", organisation, replica.ApplyAsync) { BeforeAcknowledge = _ => crash.CancelAsync() };
+            await crashing.RunAsync(client.CreateJetStreamContext(), crash.Token);
+        }
+        Assert.Equal(["Workshop"], await replica.AppliedAsync());
+        Assert.Equal(1UL, await broker.PendingAcknowledgementsAsync("calendars", "organisation"));
+
+        using var stop = new CancellationTokenSource();
+        var running = new EventConsumer("calendars", "organisation", organisation, replica.ApplyAsync).RunAsync(client.CreateJetStreamContext(), stop.Token);
+        await Until(async () => await broker.PendingAcknowledgementsAsync("calendars", "organisation") == 0);
+        Assert.Equal(["Workshop"], await replica.AppliedAsync());
+        await stop.CancelAsync(); await running;
+    }
+
+    [Fact]
+    public async Task An_event_that_fails_to_apply_is_not_recorded_and_is_delivered_again()
+    {
+        var (broker, organisation, replica) = await PublisherAndConsumerAsync();
+        await using var _ = broker;
+        replica.Failures = 1;
+        await PublishAsync(broker, "Workshop");
+        await using var client = broker.As("organisation");
+        using var stop = new CancellationTokenSource();
+        var running = new EventConsumer("calendars", "organisation", organisation, replica.ApplyAsync) { RetryDelay = TimeSpan.FromMilliseconds(100) }
+            .RunAsync(client.CreateJetStreamContext(), stop.Token);
+
+        await Until(async () => (await replica.AppliedAsync()).Length == 1 && await broker.PendingAcknowledgementsAsync("calendars", "organisation") == 0);
+        Assert.Equal(0, replica.Failures);
+        Assert.Equal(["Workshop"], await replica.AppliedAsync());
+        await stop.CancelAsync(); await running;
+    }
+
+    [Fact]
+    public async Task Events_at_or_below_a_bootstrapped_position_are_skipped()
+    {
+        var (broker, organisation, replica) = await PublisherAndConsumerAsync();
+        await using var _ = broker;
+        await PublishAsync(broker, "Workshop", "Office", "Depot");
+        var consumer = new EventConsumer("calendars", "organisation", organisation, replica.ApplyAsync);
+        await consumer.BootstrappedAsync(2, CancellationToken.None);
+
+        foreach (var received in await broker.MessagesAsync("calendars")) await consumer.ApplyAsync(received, CancellationToken.None);
+
+        Assert.Equal(["Depot"], await replica.AppliedAsync());
+        Assert.Equal(2, await consumer.PositionAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task A_widget_cannot_publish_under_another_widgets_id()
+    {
+        await using var broker = await NatsBroker.StartAsync(new BrokerUser("calendars"), new BrokerUser("organisation"));
+        await broker.CreateStreamAsync("organisation");
+        await using var client = broker.As("calendars");
+        await Assert.ThrowsAnyAsync<Exception>(async () =>
+            (await client.CreateJetStreamContext().PublishAsync("organisation.orgUnit.created", "forged"u8.ToArray())).EnsureSuccess());
+        var stream = await broker.Admin().CreateJetStreamContext().GetStreamAsync("organisation");
+        Assert.Equal(0L, (long)stream.Info.State.Messages);
+    }
+
+    [Fact]
+    public async Task A_widget_cannot_read_another_widgets_consumer()
+    {
+        var broker = await NatsBroker.StartAsync(new BrokerUser("calendars"), new BrokerUser("organisation", "calendars"), new BrokerUser("leave", "calendars"));
+        await using var _ = broker;
+        await broker.CreateStreamAsync("calendars");
+        await broker.CreateConsumerAsync("calendars", "organisation", ["calendar.*"]);
+        await broker.CreateConsumerAsync("calendars", "leave", ["calendar.*"]);
+        await PublishAsync(broker, "Workshop");
+
+        await using var leave = broker.As("leave");
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        await Assert.ThrowsAnyAsync<Exception>(async () =>
+        {
+            var consumer = await leave.CreateJetStreamContext().GetConsumerAsync("calendars", "organisation", timeout.Token);
+            await foreach (var message in consumer.FetchAsync<byte[]>(new NatsJSFetchOpts { MaxMsgs = 1, Expires = TimeSpan.FromSeconds(2) }, cancellationToken: timeout.Token)) await message.AckAsync();
+        });
+        Assert.Equal(1UL, await broker.PendingAcknowledgementsAsync("calendars", "organisation"));
+    }
+
+    [Fact]
+    public async Task An_event_that_is_not_a_cloud_event_is_set_aside_instead_of_blocking_later_events()
+    {
+        var (broker, organisation, replica) = await PublisherAndConsumerAsync();
+        await using var _ = broker;
+        await using (var admin = broker.Admin())
+            (await admin.CreateJetStreamContext().PublishAsync("calendars.calendar.created", "not a cloud event"u8.ToArray())).EnsureSuccess();
+        await PublishAsync(broker, "Workshop");
+        await using var client = broker.As("organisation");
+        using var stop = new CancellationTokenSource();
+        var running = new EventConsumer("calendars", "organisation", organisation, replica.ApplyAsync).RunAsync(client.CreateJetStreamContext(), stop.Token);
+
+        await Until(async () => await broker.PendingAcknowledgementsAsync("calendars", "organisation") == 0);
+        Assert.Equal(["Workshop"], await replica.AppliedAsync());
+        await stop.CancelAsync(); await running;
+    }
+
+    [Fact]
+    public async Task The_delivery_service_relays_and_consumes_while_connected_and_reports_disconnected_when_the_broker_stops()
+    {
+        var (broker, organisation, replica) = await PublisherAndConsumerAsync();
+        await using var _ = broker;
+        await broker.CreateStreamAsync("organisation");
+        await AppendAsync(organisation, "Brisbane");
+        await PublishAsync(broker, "Workshop");
+        var status = new EventStatus();
+        var service = new EventDeliveryService(broker.Settings("organisation"), "organisation", organisation,
+            [new EventConsumer("calendars", "organisation", organisation, replica.ApplyAsync)], status) { PollInterval = TimeSpan.FromMilliseconds(100) };
+
+        await service.StartAsync(CancellationToken.None);
+        try
+        {
+            await Until(async () => (await replica.AppliedAsync()).Length == 1 && await PendingCountAsync(organisation) == 0);
+            Assert.Equal("connected", status.State);
+            Assert.Single(await broker.MessagesAsync("organisation"));
+
+            await broker.StopAsync();
+            await Until(() => Task.FromResult(status.State == "disconnected"));
+            await AppendAsync(organisation, "Paris");
+            Assert.Equal(1, await PendingCountAsync(organisation));
+        }
+        finally { await service.StopAsync(CancellationToken.None); }
+    }
+
+    [Fact]
+    public async Task Without_a_configured_broker_events_are_disconnected_and_nothing_connects()
+    {
+        Assert.Null(EventSettings.From(Configuration([])));
+        Assert.Null(EventSettings.From(Configuration(new() { ["Events:Url"] = "" })));
+        Assert.Equal(new EventSettings("nats://broker:4222", "calendars", "secret"),
+            EventSettings.From(Configuration(new() { ["Events:Url"] = "nats://broker:4222", ["Events:User"] = "calendars", ["Events:Password"] = "secret" })));
+
+        var status = new EventStatus();
+        var calendars = Database("calendars");
+        await AppendAsync(calendars, "Workshop");
+        var service = new EventDeliveryService(null, "calendars", calendars, [], status);
+        await service.StartAsync(CancellationToken.None);
+        await service.ExecuteTask!;
+        Assert.Equal("disconnected", status.State);
+        Assert.Equal(1, await PendingCountAsync(calendars));
+    }
+
+    private static IConfiguration Configuration(Dictionary<string, string?> values) => new ConfigurationBuilder().AddInMemoryCollection(values).Build();
+
+    public void Dispose()
+    {
+        SqliteConnection.ClearAllPools();
+        try { Directory.Delete(folder, true); } catch (IOException) { }
+    }
+}

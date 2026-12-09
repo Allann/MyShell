@@ -1,10 +1,12 @@
 // Generated from src/Platform/Widget.Contracts/widget-contract.schema.json by scripts/contract-types.mjs. Do not edit.
 
 /**
+ * 1, or 2 when the manifest declares events. A release and its manifest use the same version.
+ *
  * This interface was referenced by `WidgetRelease`'s JSON-Schema
  * via the `definition` "ContractVersion".
  */
-export type ContractVersion = 1;
+export type ContractVersion = 1 | 2;
 /**
  * Lowercase identifier: a letter, then letters, digits or hyphens; at most 63 characters.
  *
@@ -24,6 +26,20 @@ export type Text = string;
  * via the `definition` "OriginRelativePath".
  */
 export type OriginRelativePath = string;
+/**
+ * An event type name such as calendar.created or reportingLine.changed. It needs no widget prefix: events are published under the publishing widget's id.
+ *
+ * This interface was referenced by `WidgetRelease`'s JSON-Schema
+ * via the `definition` "EventType".
+ */
+export type EventType = string;
+/**
+ * An event type name, or a name prefix ending in .* such as calendar.*.
+ *
+ * This interface was referenced by `WidgetRelease`'s JSON-Schema
+ * via the `definition` "EventTypeFilter".
+ */
+export type EventTypeFilter = string;
 /**
  * A widget as the runtime reports it. Fields guaranteed in each lifecycle state are stated by its branch.
  *
@@ -68,6 +84,7 @@ export interface WidgetManifest {
    * Capability ids are unique within the manifest.
    */
   capabilities: WidgetCapability[];
+  events?: WidgetEvents;
 }
 /**
  * This interface was referenced by `WidgetRelease`'s JSON-Schema
@@ -109,6 +126,30 @@ export interface WidgetCapability {
   path: OriginRelativePath;
 }
 /**
+ * Version 2 only: the events this widget publishes and consumes. The runtime provisions delivery from it at install.
+ */
+export interface WidgetEvents {
+  publishes: EventType[];
+  consumes: EventSubscription[];
+  /**
+   * A path on the widget's own origin: starts with one '/', contains no backslash.
+   */
+  snapshot?: string;
+}
+/**
+ * Events consumed from one source widget, which need not be installed.
+ *
+ * This interface was referenced by `WidgetRelease`'s JSON-Schema
+ * via the `definition` "EventSubscription".
+ */
+export interface EventSubscription {
+  from: Id;
+  /**
+   * @minItems 1
+   */
+  types: [EventTypeFilter, ...EventTypeFilter[]];
+}
+/**
  * Runtime-facing: how to reach a started widget container.
  *
  * This interface was referenced by `WidgetRelease`'s JSON-Schema
@@ -118,6 +159,20 @@ export interface WidgetHosting {
   containerPort: number;
   healthPath: OriginRelativePath;
   manifestPath: OriginRelativePath;
+}
+/**
+ * Event declarations. Published types are unique; consumed sources are unique; a snapshot route needs published types.
+ *
+ * This interface was referenced by `WidgetRelease`'s JSON-Schema
+ * via the `definition` "WidgetEvents".
+ */
+export interface WidgetEvents1 {
+  publishes: EventType[];
+  consumes: EventSubscription[];
+  /**
+   * A path on the widget's own origin: starts with one '/', contains no backslash.
+   */
+  snapshot?: string;
 }
 /**
  * Release being verified, or container started and awaiting readiness.

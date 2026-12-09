@@ -32,9 +32,21 @@ test("service adapter carries filtering, revisions and complete rule JSON throug
   assert.equal(calls[1]?.options.method, "PUT");
   assert.equal(JSON.parse(calls[1].options.body).version, 7);
   assert.equal(JSON.parse(calls[1].options.body).rule.calendar, "Hebrew");
-  await client.remove("calendars", "calendar", 5);
-  assert.equal(calls[2]?.url, "/api/calendars/calendar?version=5");
+  await client.remove("jurisdictions", "jurisdiction", 5);
+  assert.equal(calls[2]?.url, "/api/jurisdictions/jurisdiction?version=5");
   assert.equal(calls[2]?.options.method, "DELETE");
+});
+
+test("calendars are retired with their displayed revision, never deleted", async () => {
+  const calls = [];
+  const client = httpCalendarService(async (url, options = {}) => {
+    calls.push({ url, options });
+    return new Response('{"id":"calendar","version":6,"isRetired":true}');
+  });
+  await client.retire("calendar", 5);
+  assert.equal(calls[0]?.url, "/api/calendars/calendar/retire");
+  assert.equal(calls[0]?.options.method, "POST");
+  assert.deepEqual(JSON.parse(calls[0].options.body), { version: 5 });
 });
 
 test("preview and generation remain separate calculation capabilities", async () => {

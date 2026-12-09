@@ -122,7 +122,7 @@ by requiring every concern to have the same deployment shape.
 
 ~~Open: should accepted background work survive its target widget being stopped?~~
 Resolved on 2026-12-05: events survive stopped consumers; commands are not queued.
-See [[Events and Commands]]. Runtime, broker placement, and catch-up mechanics remain open.
+See [[Events and Commands]]. ~~Runtime, broker placement, and catch-up mechanics remain open.~~ Agreed 2026-12-09 in the [event-delivery agreement](../features/event-delivery.md): the runtime owns one NATS JetStream container on its own network; widgets connect directly with per-widget credentials, publish through an outbox and bootstrap from a runtime-relayed snapshot.
 
 ~~Use durable messaging for facts and work that may complete later.~~ Superseded:
 durable catch-up applies to events only, not commands on the user's behalf.

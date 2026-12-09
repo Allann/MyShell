@@ -1,14 +1,16 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://myshell.local/schemas/widget-contract/1",
+  "$id": "https://myshell.local/schemas/widget-contract/2",
   "title": "WidgetRelease",
-  "description": "MyShell widget contract version 1. An approved release (release.json) embeds the widget's manifest, which the widget also serves unchanged at hosting.manifestPath. RuntimeSnapshot describes what the runtime reports to the shell.",
+  "description": "MyShell widget contract, versions 1 and 2 (version 2 adds optional event declarations). An approved release (release.json) embeds the widget's manifest, which the widget also serves unchanged at hosting.manifestPath. RuntimeSnapshot describes what the runtime reports to the shell.",
   "$ref": "#/$defs/WidgetRelease",
   "$defs": {
     "Id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,62}$", "description": "Lowercase identifier: a letter, then letters, digits or hyphens; at most 63 characters." },
     "OriginRelativePath": { "type": "string", "pattern": "^/(?!/)[^\\\\]*$", "description": "A path on the widget's own origin: starts with one '/', contains no backslash." },
     "Text": { "type": "string", "minLength": 1, "pattern": "\\S" },
-    "ContractVersion": { "type": "integer", "const": 1 },
+    "ContractVersion": { "type": "integer", "enum": [1, 2], "description": "1, or 2 when the manifest declares events. A release and its manifest use the same version." },
+    "EventType": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*(\\.[a-z][A-Za-z0-9]*)+$", "description": "An event type name such as calendar.created or reportingLine.changed. It needs no widget prefix: events are published under the publishing widget's id." },
+    "EventTypeFilter": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*(\\.[a-z][A-Za-z0-9]*)*\\.([a-z][A-Za-z0-9]*|\\*)$", "description": "An event type name, or a name prefix ending in .* such as calendar.*." },
     "WidgetRelease": {
       "title": "WidgetRelease",
       "description": "What the runtime needs to install and run an approved widget.",
@@ -47,7 +49,31 @@
         "title": { "$ref": "#/$defs/Text" },
         "version": { "$ref": "#/$defs/Text" },
         "views": { "type": "array", "items": { "$ref": "#/$defs/WidgetView" }, "description": "View ids are unique within the manifest." },
-        "capabilities": { "type": "array", "items": { "$ref": "#/$defs/WidgetCapability" }, "description": "Capability ids are unique within the manifest." }
+        "capabilities": { "type": "array", "items": { "$ref": "#/$defs/WidgetCapability" }, "description": "Capability ids are unique within the manifest." },
+        "events": { "$ref": "#/$defs/WidgetEvents", "default": null, "description": "Version 2 only: the events this widget publishes and consumes. The runtime provisions delivery from it at install." }
+      }
+    },
+    "WidgetEvents": {
+      "title": "WidgetEvents",
+      "description": "Event declarations. Published types are unique; consumed sources are unique; a snapshot route needs published types.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["publishes", "consumes"],
+      "properties": {
+        "publishes": { "type": "array", "items": { "$ref": "#/$defs/EventType" } },
+        "consumes": { "type": "array", "items": { "$ref": "#/$defs/EventSubscription" } },
+        "snapshot": { "$ref": "#/$defs/OriginRelativePath", "default": null, "description": "Route serving the widget's published state and its outbox position, relayed by the runtime to new consumers." }
+      }
+    },
+    "EventSubscription": {
+      "title": "EventSubscription",
+      "description": "Events consumed from one source widget, which need not be installed.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["from", "types"],
+      "properties": {
+        "from": { "$ref": "#/$defs/Id" },
+        "types": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/EventTypeFilter" } }
       }
     },
     "WidgetView": {

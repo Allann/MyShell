@@ -12,8 +12,9 @@ public sealed class CalendarHost : WebApplicationFactory<Program>
 {
     public string DatabasePath { get; } = Path.Combine(Path.GetTempPath(), "myshell-calendar-tests", Guid.NewGuid().ToString("N"), "catalog.db");
     private readonly string? overridePath;
-    public CalendarHost(string? databasePath = null) => overridePath = databasePath;
-    protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?> { ["CALENDARS_DATA_PATH"] = overridePath ?? DatabasePath }));
+    private readonly IReadOnlyDictionary<string, string?> settings;
+    public CalendarHost(string? databasePath = null, IReadOnlyDictionary<string, string?>? settings = null) { overridePath = databasePath; this.settings = settings ?? new Dictionary<string, string?>(); }
+    protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>(settings) { ["CALENDARS_DATA_PATH"] = overridePath ?? DatabasePath }));
     protected override void Dispose(bool disposing)
     {
         base.Dispose(disposing);
@@ -52,16 +53,18 @@ public class CatalogTests
             var id = Id(item); var original = item.DeepClone(); item["name"] = "Updated";
             var update = await client.PutAsJsonAsync($"/api/{path}/{id}", item); Assert.Equal(HttpStatusCode.OK, update.StatusCode);
             Assert.Equal(HttpStatusCode.Conflict, (await client.PutAsJsonAsync($"/api/{path}/{id}", original)).StatusCode);
-            Assert.Equal(HttpStatusCode.Conflict, (await client.DeleteAsync($"/api/{path}/{id}?version=1")).StatusCode);
+            var stale = path == "calendars" ? await client.PostAsJsonAsync($"/api/calendars/{id}/retire", new { version = 1 }) : await client.DeleteAsync($"/api/{path}/{id}?version=1");
+            Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
             var read = await client.GetFromJsonAsync<JsonObject>($"/api/{path}/{id}"); Assert.Equal("Updated", read!["name"]!.GetValue<string>()); Assert.Equal(2, read["version"]!.GetValue<int>());
         }
         using (var restarted = new CalendarHost(host.DatabasePath)) using (var second = restarted.CreateClient()) Assert.Equal("Updated", (await second.GetFromJsonAsync<JsonObject>($"/api/calendars/{Id(calendar)}"))!["name"]!.GetValue<string>());
         Assert.Equal(HttpStatusCode.Conflict, (await client.DeleteAsync($"/api/jurisdictions/{Id(jurisdiction)}?version=2")).StatusCode);
-        Assert.Equal(HttpStatusCode.Conflict, (await client.DeleteAsync($"/api/calendars/{Id(calendar)}?version=2")).StatusCode);
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, (await client.DeleteAsync($"/api/calendars/{Id(calendar)}?version=2")).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/api/holiday-definitions/{Id(definition)}?version=2")).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/api/calendar-holidays/{Id(holiday)}?version=2")).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/api/calendars/{Id(calendar)}?version=2")).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/api/jurisdictions/{Id(jurisdiction)}?version=2")).StatusCode);
+        // Calendars are retired, not deleted (event-delivery amendment), so the jurisdiction stays referenced.
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync($"/api/calendars/{Id(calendar)}/retire", new { version = 2 })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.DeleteAsync($"/api/jurisdictions/{Id(jurisdiction)}?version=2")).StatusCode);
     }
     [Fact]
     public async Task Jurisdiction_validation_preserves_hierarchy()

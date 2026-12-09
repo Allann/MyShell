@@ -18,8 +18,8 @@ public class DependencyDirectionTests
     public static TheoryData<Assembly, string[]> AllowedReferences => new()
     {
         { Domain, [] },
-        { Infrastructure, ["Calendars.Domain"] },
-        { Host, ["Calendars.Domain", "Calendars.Infrastructure", "Widget.Contracts"] },
+        { Infrastructure, ["Calendars.Domain", "Widget.Events"] },
+        { Host, ["Calendars.Domain", "Calendars.Infrastructure", "Widget.Contracts", "Widget.Events"] },
         { Contracts, [] }
     };
 
@@ -29,7 +29,7 @@ public class DependencyDirectionTests
     {
         var references = assembly.GetReferencedAssemblies().Select(name => name.Name!).Where(name =>
             name.StartsWith("Calendars", StringComparison.Ordinal) || name.StartsWith("Calculator", StringComparison.Ordinal)
-            || name.StartsWith("Runtime", StringComparison.Ordinal) || name == "Widget.Contracts"
+            || name.StartsWith("Runtime", StringComparison.Ordinal) || name.StartsWith("Widget.", StringComparison.Ordinal)
             || name.Contains("Spike", StringComparison.OrdinalIgnoreCase) || name.Contains("Shell", StringComparison.OrdinalIgnoreCase));
         Assert.Empty(references.Except(allowed));
     }

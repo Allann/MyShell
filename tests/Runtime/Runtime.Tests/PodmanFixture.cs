@@ -103,7 +103,7 @@ internal static class PodmanFixture
         await Require("save", "--output", archive, image);
         await using var stream = File.OpenRead(archive);
         var hash = Convert.ToHexString(await SHA256.HashDataAsync(stream));
-        var release = new WidgetRelease(WidgetContractValidation.CurrentVersion, declaration.Manifest, declaration.Hosting, image, hash);
+        var release = new WidgetRelease(declaration.Manifest.ContractVersion, declaration.Manifest, declaration.Hosting, image, hash);
         await File.WriteAllTextAsync(Path.Combine(folder, "release.json"), JsonSerializer.Serialize(release, WidgetContractJson.Options));
     }
 }

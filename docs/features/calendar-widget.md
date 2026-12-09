@@ -146,6 +146,14 @@ conversation (2026-12-06), one decision at a time:
   some areas (Royal Queensland Show, Royal Hobart Regatta and Show, Tasmanian
   Recreation Day), Victoria's AFL Grand Final Friday (set each year by the
   government) and Tasmania's Easter Tuesday (public service only).
+## Events, retirement and UUIDv7 — agreed 2026-12-09
+
+Amendment from the [event-delivery agreement](event-delivery.md), confirmed by the owner ("yes, confirmed"):
+- Calendar publishes `calendar.created`, `calendar.changed` (name or active state) and `calendar.retired`, each with the calendar's id, name, `isActive` and version, and serves `/api/snapshot` with its outbox position.
+- **Retire** replaces **Delete** for calendars only: confirmed, final, keeping holidays and date queries; retired calendars are hidden unless **Show retired** is ticked. Other collections stay deletable.
+- New records of every kind get UUIDv7 ids; existing ids are kept.
+- Working days and holidays are not published in this slice.
+
 ## Calculation compatibility and corrections
 
 Retain the source SDK's formula/conditional/composite vocabulary and supported

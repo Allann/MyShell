@@ -2,7 +2,13 @@ using System.Text.Json;
 namespace MyShell.WidgetContracts;
 
 /// <summary>What the shell and other widgets see: identity, views with their commands, and capabilities.</summary>
-public sealed record WidgetManifest(int ContractVersion, string Id, string Title, string Version, IReadOnlyList<WidgetView> Views, IReadOnlyList<WidgetCapability> Capabilities);
+public sealed record WidgetManifest(int ContractVersion, string Id, string Title, string Version, IReadOnlyList<WidgetView> Views, IReadOnlyList<WidgetCapability> Capabilities,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] WidgetEvents? Events = null);
+/// <summary>Contract version 2: the event types a widget publishes (under its own id), the sources and type patterns it consumes, and the route serving its snapshot.</summary>
+public sealed record WidgetEvents(IReadOnlyList<string> Publishes, IReadOnlyList<EventSubscription> Consumes,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? Snapshot = null);
+/// <summary>Events consumed from one source widget, by type name or a trailing-wildcard pattern such as <c>calendar.*</c>.</summary>
+public sealed record EventSubscription(string From, IReadOnlyList<string> Types);
 /// <summary>Runtime-facing: how to reach a started widget container. Declared by the release, not the manifest.</summary>
 public sealed record WidgetHosting(int ContainerPort, string HealthPath, string ManifestPath);
 public sealed record WidgetView(string Id, string Title, string Path, IReadOnlyList<WidgetCommand> Commands);

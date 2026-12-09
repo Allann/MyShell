@@ -436,7 +436,7 @@ Feature: Standalone calendars and holiday calculations
   Scenario Outline: Reject stale concurrent changes
     Given two editors read the same saved "<record>" version
     When the first editor saves a valid change
-    And the second editor saves or deletes using the old version
+    And the second editor saves, or deletes or retires, using the old version
     Then the second change reports a conflict
     And the first editor's saved record remains unchanged
     Examples:
@@ -457,13 +457,17 @@ Feature: Standalone calendars and holiday calculations
       | relationship                              | parent             |
       | a jurisdiction has a child jurisdiction   | jurisdiction       |
       | a calendar uses a jurisdiction            | jurisdiction       |
-      | a calendar holiday belongs to a calendar  | calendar           |
 
   @AC-14
-  Scenario: Remove unused records in dependency order
+  Scenario: Calendars are retired, never deleted
+    # Event delivery AC-8: consumers keep copies of calendars, so a calendar is retired, never deleted.
     Given a calendar has one custom holiday and no generated holidays
-    When I delete its holiday and then delete the calendar
-    Then both records are absent
+    When I delete the calendar
+    Then deletion reports that calendars are retired instead
+    When I retire the calendar using its displayed version
+    Then the calendar is listed only when retired calendars are shown
+    And the retired calendar keeps its holiday and date queries
+    And the retired calendar can be neither changed nor retired again
     And other calendars and their holidays remain available
 
   @AC-15
