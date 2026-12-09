@@ -32,7 +32,7 @@ other contributors build against, which the [[Project Goal]] needs.
   property; the drift test allows one only when the schema and the C# record give it
   the same default, so older documents keep their meaning. C# omits it when false.
   See [[Shell Contributions]].
-- Agreed and developed 2026-12-09: contract version 2 adds an optional manifest `events` section (`publishes` type names such as `calendar.created`; `consumes`, each a source widget id with type names or `.*` patterns; an optional `snapshot` route). Versions 1 and 2 are both accepted, a release and its manifest must use the same version (`contract_version_mismatch`), and events on a version 1 manifest are `invalid_events`. Absent `events` and `snapshot` are omitted from JSON, so version 1 manifests keep their exact shape; the drift test now treats `"default": null` as a declared default. The runtime does not act on `events` yet. See the [event-delivery agreement](../features/event-delivery.md).
+- Agreed and developed 2026-12-09: contract version 2 adds an optional manifest `events` section (`publishes` type names such as `calendar.created`; `consumes`, each a source widget id with type names or `.*` patterns; an optional `snapshot` route). Versions 1 and 2 are both accepted, a release and its manifest must use the same version (`contract_version_mismatch`), and events on a version 1 manifest are `invalid_events`. Absent `events` and `snapshot` are omitted from JSON, so version 1 manifests keep their exact shape; the drift test now treats `"default": null` as a declared default. ~~The runtime does not act on `events` yet.~~ The runtime now provisions the broker from `events` and relays the declared `snapshot` route (2026-12-09). See the [event-delivery agreement](../features/event-delivery.md).
 - Rules the schema can't express are enforced by validation: unique view, command
   and capability ids.
 - Numbers must be JSON numbers. Since 2026-12-05, a port written as a string makes
@@ -45,5 +45,9 @@ other contributors build against, which the [[Project Goal]] needs.
   - The JSON is unchanged. The shell uses the generated union types.
   - `tests/Runtime/Runtime.Domain.Tests` checks that every reachable lifecycle state
     conforms to its branch.
+  - Added 2026-12-09 for developer tools (event delivery AC-14): `RuntimeSnapshot`
+    also carries `broker` (`none`, `provisioned` or `pending`) and `events`. These
+    are the 200 most recent `ObservedEvent`s, holding time, source, type, sequence
+    and id, never data.
 
 [[Third-Party Widgets]] · [[Widget Distribution]] · [[Shell Contributions]] · [[Ecosystem Map]]

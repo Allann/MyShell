@@ -6,7 +6,7 @@ test('runtime fallback adds, disables, recovers and removes a declared widget', 
   test.setTimeout(60_000);
   let widgets: object[] = [];
   await page.route('**/api/changes', route => route.abort());
-  await page.route('**/api/snapshot', route => route.fulfill({ json: { widgets, logs: [], revision: Date.now() } }));
+  await page.route('**/api/snapshot', route => route.fulfill({ json: { widgets, logs: [], revision: Date.now(), broker: 'none', events: [] } }));
   await page.route('https://calculator.dev.localhost:7443/', route => route.fulfill({ contentType: 'text/html', body: '<h1>Calculator page</h1>' }));
   await page.goto('/');
   await expect(page.getByText('No widgets installed')).toBeVisible();

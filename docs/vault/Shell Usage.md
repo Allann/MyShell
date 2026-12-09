@@ -161,6 +161,29 @@ While tools are open, hover or keyboard-focus a small **?** beside a sidebar
 entry, command or frame heading to see identity, kind, origin, version and state.
 Other controls remain clickable. The shell cannot inspect inside widget frames.
 
+### Events
+
+For [event delivery](../features/event-delivery.md) (AC-14):
+- Each widget that declares events lists what it **Publishes** and what it
+  **Consumes**, by source.
+- **Broker** shows the runtime's provisioning:
+  - **Provisioned**;
+  - **Pending**: an apply failed and is retried at the next rescan;
+  - **Not started**: no widget declares events.
+
+  Provisioning covers every widget at once, so all of them show the same state.
+- **Events** lists the most recent events the runtime has seen on the broker,
+  newest first: time, source widget, type, sequence and id.
+  - Payloads are never shown; the runtime never passes them to the shell.
+  - The runtime keeps the last 200 in memory, so the list starts empty after a
+    restart, and events published while it was stopped don't appear.
+  - An event resent after a crash appears once.
+
+The runtime side of this is covered by automated tests: Podman, the registry and
+the scenarios. The panel is covered by shell unit tests and a type-check. Its
+Playwright spec is written but has not run on this machine, because the Chrome
+channel isn't installed.
+
 ## Remove and recover
 
 To uninstall this sample, delete its entire release folder:

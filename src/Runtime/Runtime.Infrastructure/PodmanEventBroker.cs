@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using MyShell.Runtime.Domain;
 using MyShell.WidgetContracts;
@@ -61,7 +63,14 @@ public sealed class PodmanEventBroker(PodmanOptions podman, string resourcePrefi
         await Provision(admin.CreateJetStreamContext(), plan, token);
     }
 
-    public async Task ServeSnapshots(Func<string, CancellationToken, Task<byte[]?>> read, CancellationToken token)
+    public Task ServeSnapshots(Func<string, CancellationToken, Task<byte[]?>> read, CancellationToken token) =>
+        WhileRunning((admin, lost) => AnswerSnapshots(admin, read, lost, token), token);
+
+    public Task WatchEvents(Action<ObservedEvent> observe, CancellationToken token) =>
+        WhileRunning((admin, lost) => Watch(admin, observe, lost, token), token);
+
+    /// <summary>Runs <paramref name="work"/> against the broker whenever it runs, connecting afresh after each loss, until cancelled.</summary>
+    private async Task WhileRunning(Func<NatsClient, CancellationToken, Task> work, CancellationToken token)
     {
         try
         {
@@ -69,7 +78,7 @@ public sealed class PodmanEventBroker(PodmanOptions podman, string resourcePrefi
             {
                 try
                 {
-                    if (await IsRunning(token)) await ServeWhileConnected(read, token);
+                    if (await IsRunning(token)) await WhileConnected(work, token);
                 }
                 // Not running yet, gone, or unreachable: look again shortly; consumers keep asking meanwhile.
                 catch (Exception error) when (error is NatsException or InvalidOperationException) { }
@@ -85,28 +94,15 @@ public sealed class PodmanEventBroker(PodmanOptions podman, string resourcePrefi
         && (existing["State"]?["Running"]?.GetValue<bool>() ?? false);
 
     /// <summary>
-    /// Serves until the connection has been lost for a whole check interval: a restarted broker may publish a new
-    /// loopback port, so serving connects afresh rather than retrying the old address.
+    /// Works until the connection has been lost for a whole check interval: a restarted broker may publish a new
+    /// loopback port, so the work connects afresh rather than retrying the old address.
     /// </summary>
-    private async Task ServeWhileConnected(Func<string, CancellationToken, Task<byte[]?>> read, CancellationToken token)
+    private async Task WhileConnected(Func<NatsClient, CancellationToken, Task> work, CancellationToken token)
     {
         await using var admin = await ConnectAdmin(token);
         using var lost = CancellationTokenSource.CreateLinkedTokenSource(token);
-        var prefix = EventNaming.SnapshotSubject("");
-        await using var subscription = await admin.Connection.SubscribeCoreAsync<byte[]>(EventNaming.SnapshotSubject("*"), cancellationToken: token);
-        var watching = Watch(admin.Connection, lost);
-        try
-        {
-            await foreach (var request in subscription.Msgs.ReadAllAsync(lost.Token))
-            {
-                if (request.ReplyTo is null) continue;
-                byte[]? body;
-                try { body = await read(request.Subject[prefix.Length..], token); }
-                catch (Exception error) when (error is not OperationCanceledException) { body = null; }
-                await request.ReplyAsync(body ?? [], headers: body is null ? new NatsHeaders { [EventNaming.SnapshotStatusHeader] = EventNaming.SnapshotWaiting } : null,
-                    cancellationToken: token);
-            }
-        }
+        var watching = WatchConnection(admin.Connection, lost);
+        try { await work(admin, lost.Token); }
         catch (OperationCanceledException) when (!token.IsCancellationRequested) { }
         finally
         {
@@ -115,7 +111,53 @@ public sealed class PodmanEventBroker(PodmanOptions podman, string resourcePrefi
         }
     }
 
-    private static async Task Watch(INatsConnection connection, CancellationTokenSource lost)
+    private static async Task AnswerSnapshots(NatsClient admin, Func<string, CancellationToken, Task<byte[]?>> read, CancellationToken lost, CancellationToken token)
+    {
+        var prefix = EventNaming.SnapshotSubject("");
+        await using var subscription = await admin.Connection.SubscribeCoreAsync<byte[]>(EventNaming.SnapshotSubject("*"), cancellationToken: token);
+        await foreach (var request in subscription.Msgs.ReadAllAsync(lost))
+        {
+            if (request.ReplyTo is null) continue;
+            byte[]? body;
+            try { body = await read(request.Subject[prefix.Length..], token); }
+            catch (Exception error) when (error is not OperationCanceledException) { body = null; }
+            await request.ReplyAsync(body ?? [], headers: body is null ? new NatsHeaders { [EventNaming.SnapshotStatusHeader] = EventNaming.SnapshotWaiting } : null,
+                cancellationToken: token);
+        }
+    }
+
+    /// <summary>
+    /// Sees every message on widget subjects. Runtime subjects (<c>_…</c>) and JetStream's own (<c>$…</c>) are skipped, and so
+    /// is anything that is not a CloudEvent or whose source is not the widget that owns the subject. Data is never read.
+    /// </summary>
+    private static async Task Watch(NatsClient admin, Action<ObservedEvent> observe, CancellationToken lost, CancellationToken token)
+    {
+        await using var subscription = await admin.Connection.SubscribeCoreAsync<byte[]>(">", cancellationToken: token);
+        await foreach (var message in subscription.Msgs.ReadAllAsync(lost))
+        {
+            if (message.Subject.StartsWith('_') || message.Subject.StartsWith('$') || message.Data is not { } data) continue;
+            if (Envelope(data) is { } observed && message.Subject.StartsWith(observed.Source + ".", StringComparison.Ordinal)) observe(observed);
+        }
+    }
+
+    private static ObservedEvent? Envelope(byte[] data)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(data);
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("specversion", out var version) || version.GetString() != "1.0") return null;
+            return new(DateTimeOffset.Parse(root.GetProperty("time").GetString()!, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                root.GetProperty("source").GetString()!, root.GetProperty("type").GetString()!, root.GetProperty("sequence").GetInt64(),
+                Guid.Parse(root.GetProperty("id").GetString()!));
+        }
+        catch (Exception error) when (error is JsonException or KeyNotFoundException or InvalidOperationException or FormatException or ArgumentNullException)
+        {
+            return null;
+        }
+    }
+
+    private static async Task WatchConnection(INatsConnection connection, CancellationTokenSource lost)
     {
         var closedChecks = 0;
         try

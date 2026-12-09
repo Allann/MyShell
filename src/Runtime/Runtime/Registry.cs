@@ -5,9 +5,9 @@ using MyShell.WidgetContracts;
 namespace MyShell.Runtime;
 
 /// <summary>Registry contents at one revision.</summary>
-public sealed record RegistryState(InstalledWidget[] Widgets, Interaction[] Logs, long Revision)
+public sealed record RegistryState(InstalledWidget[] Widgets, Interaction[] Logs, long Revision, string Broker, ObservedEvent[] Events)
 {
-    public RuntimeSnapshot ToContract() => new([.. Widgets.Select(widget => widget.ToStatus())], Logs, Revision);
+    public RuntimeSnapshot ToContract() => new([.. Widgets.Select(widget => widget.ToStatus())], Logs, Revision, Broker, Events);
 }
 
 /// <summary>
@@ -39,15 +39,22 @@ public sealed class RegistrySubscription : IDisposable
     }
 }
 
-/// <summary>The runtime's read model: widgets and interaction logs, with a revision and a change feed.</summary>
+/// <summary>
+/// The runtime's read model: widgets, interaction logs, the broker's provisioning state and the most recent events seen
+/// on it (in memory only), with a revision and a change feed.
+/// </summary>
 public sealed class Registry
 {
     /// <summary>Pending change notifications kept per subscriber.</summary>
     public const int SubscriberCapacity = 1;
+    /// <summary>Observed events kept for developer tools; older ones are dropped.</summary>
+    public const int EventCapacity = 200;
 
     private readonly object _gate = new();
     private readonly Dictionary<string, InstalledWidget> _widgets = new();
     private readonly List<Interaction> _logs = [];
+    private readonly Queue<ObservedEvent> _events = new();
+    private string _broker = BrokerProvisioning.None;
     private readonly HashSet<RegistrySubscription> _subscribers = [];
     private long _revision;
 
@@ -55,7 +62,7 @@ public sealed class Registry
 
     public RegistryState Read()
     {
-        lock (_gate) return new([.. _widgets.Values], [.. _logs], _revision);
+        lock (_gate) return new([.. _widgets.Values], [.. _logs], _revision, _broker, [.. _events]);
     }
 
     /// <summary>Subscribes to changes; the current revision is delivered first.</summary>
@@ -105,6 +112,32 @@ public sealed class Registry
         {
             _logs.Add(new(DateTimeOffset.UtcNow, id, message));
             if (_logs.Count > 1000) _logs.RemoveAt(0);
+            Changed();
+        }
+    }
+
+    /// <summary>
+    /// Records an event seen on the broker, keeping the most recent <see cref="EventCapacity"/>. A resend after a crash
+    /// is seen again with the same id and kept once.
+    /// </summary>
+    public void Observe(ObservedEvent observed)
+    {
+        lock (_gate)
+        {
+            if (_events.Any(e => e.Id == observed.Id)) return;
+            _events.Enqueue(observed);
+            if (_events.Count > EventCapacity) _events.Dequeue();
+            Changed();
+        }
+    }
+
+    /// <summary>Sets the broker's provisioning state (<see cref="BrokerProvisioning"/>); the same state again is not a change.</summary>
+    public void SetBroker(string state)
+    {
+        lock (_gate)
+        {
+            if (_broker == state) return;
+            _broker = state;
             Changed();
         }
     }

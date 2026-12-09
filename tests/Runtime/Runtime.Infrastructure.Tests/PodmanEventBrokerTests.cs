@@ -150,6 +150,43 @@ public sealed class PodmanEventBrokerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Watching_sees_each_published_event_envelope_but_no_runtime_traffic_and_nothing_misattributed()
+    {
+        var observed = new System.Collections.Concurrent.ConcurrentQueue<ObservedEvent>();
+        using var stop = new CancellationTokenSource();
+        // Watching starts with the runtime, before any widget declaring events has started the broker.
+        var watching = broker.WatchEvents(observed.Enqueue, stop.Token);
+        await broker.Apply(Plan((Calendars, CalendarsInstallation), (Organisation, OrganisationInstallation)), CancellationToken.None);
+        await using var calendars = await Connect("calendars", secrets.Password(CalendarsInstallation));
+        await using var organisation = await Connect("organisation", secrets.Password(OrganisationInstallation));
+        var js = calendars.CreateJetStreamContext();
+        static byte[] Envelope(Guid id, string source, long sequence) => System.Text.Encoding.UTF8.GetBytes(
+            $$$"""{"specversion":"1.0","id":"{{{id}}}","source":"{{{source}}}","type":"calendar.created","time":"2026-12-09T01:00:00.0000000+00:00","datacontenttype":"application/json","sequence":{{{sequence}}},"data":{"name":"Payroll secret"}}""");
+
+        // Until the watch has subscribed, publish a probe event and wait to see it.
+        var probe = Guid.NewGuid();
+        await Until(async () =>
+        {
+            (await js.PublishAsync("calendars.calendar.created", Envelope(probe, "calendars", 1), opts: new NatsJSPubOpts { MsgId = Guid.NewGuid().ToString() })).EnsureSuccess();
+            await Task.Delay(200);
+            return observed.Any(e => e.Id == probe);
+        });
+        observed.Clear();
+
+        var id = Guid.NewGuid();
+        await organisation.Connection.PublishAsync("_MYSHELL.snapshot.calendars", Array.Empty<byte>());
+        (await js.PublishAsync("calendars.calendar.created", "not an event"u8.ToArray())).EnsureSuccess();
+        (await js.PublishAsync("calendars.calendar.created", Envelope(Guid.NewGuid(), "organisation", 7))).EnsureSuccess();
+        (await js.PublishAsync("calendars.calendar.created", Envelope(id, "calendars", 2))).EnsureSuccess();
+
+        await Until(() => Task.FromResult(observed.Any(e => e.Id == id)));
+        var seen = Assert.Single(observed);
+        Assert.Equal((new DateTimeOffset(2026, 12, 9, 1, 0, 0, TimeSpan.Zero), "calendars", "calendar.created", 2L), (seen.Time, seen.Source, seen.Type, seen.Sequence));
+        await stop.CancelAsync();
+        await watching;
+    }
+
+    [Fact]
     public async Task Removing_a_consumer_widget_drops_its_user_and_consumers_and_leaves_the_publisher_untouched()
     {
         await broker.Apply(Plan((Calendars, CalendarsInstallation), (Organisation, OrganisationInstallation)), CancellationToken.None);

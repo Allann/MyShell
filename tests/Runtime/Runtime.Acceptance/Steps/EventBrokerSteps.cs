@@ -30,6 +30,9 @@ public sealed class EventBrokerSteps(RuntimeWorld world)
         await world.Publish(id);
     }
 
+    [Then("the runtime reports the broker as {string}")]
+    public void ThenTheBrokerStateIs(string state) => Assert.Equal(state, world.Registry.Read().ToContract().Broker);
+
     [Given("the broker cannot be reached")]
     public void GivenTheBrokerIsUnreachable() => world.Broker.Unreachable = true;
 

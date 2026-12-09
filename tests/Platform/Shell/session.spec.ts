@@ -4,7 +4,7 @@ test('session bootstrap removes token fragment and authenticates runtime request
   let authorization = '';
   await page.route('**/api/**', route => {
     authorization = route.request().headers().authorization;
-    return route.fulfill({ json: { widgets: [], logs: [], revision: 0 } });
+    return route.fulfill({ json: { widgets: [], logs: [], revision: 0, broker: 'none', events: [] } });
   });
   await page.goto('/#token=bootstrap-secret');
   await expect(page.getByText('No widgets installed')).toBeVisible();

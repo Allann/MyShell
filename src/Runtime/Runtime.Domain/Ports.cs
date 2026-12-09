@@ -104,6 +104,12 @@ public interface IEventBroker
     /// wait when it returns null, until cancelled. Waits for the broker to run and reconnects when it is lost.
     /// </summary>
     Task ServeSnapshots(Func<string, CancellationToken, Task<byte[]?>> read, CancellationToken token);
+
+    /// <summary>
+    /// Reports the envelope of each event widgets publish, never its data, until cancelled. Waits for the broker to run
+    /// and reconnects when it is lost; events published meanwhile are not seen.
+    /// </summary>
+    Task WatchEvents(Action<ObservedEvent> observe, CancellationToken token);
 }
 
 /// <summary>Broker passwords: one per installation, stable across runtime restarts, never shown to other widgets.</summary>

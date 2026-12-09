@@ -3,7 +3,7 @@ import type { Snapshot } from './contracts';
 import { request } from './runtime';
 
 export function useRuntime() {
-  const [snapshot, setSnapshot] = useState<Snapshot>({ widgets: [], logs: [], revision: 0 });
+  const [snapshot, setSnapshot] = useState<Snapshot>({ widgets: [], logs: [], revision: 0, broker: 'none', events: [] });
   const [connectionError, setConnectionError] = useState('');
   useEffect(() => {
     const controller = new AbortController();

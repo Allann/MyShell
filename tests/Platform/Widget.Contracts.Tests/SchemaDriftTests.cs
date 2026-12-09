@@ -24,7 +24,7 @@ public class SchemaDriftTests
     {
         { "WidgetRelease", typeof(WidgetRelease) }, { "WidgetManifest", typeof(WidgetManifest) }, { "WidgetHosting", typeof(WidgetHosting) },
         { "WidgetView", typeof(WidgetView) }, { "WidgetCommand", typeof(WidgetCommand) }, { "WidgetCapability", typeof(WidgetCapability) },
-        { "RuntimeSnapshot", typeof(RuntimeSnapshot) }, { "Interaction", typeof(Interaction) },
+        { "RuntimeSnapshot", typeof(RuntimeSnapshot) }, { "Interaction", typeof(Interaction) }, { "ObservedEvent", typeof(ObservedEvent) },
         { "WidgetEvents", typeof(WidgetEvents) }, { "EventSubscription", typeof(EventSubscription) },
     };
 

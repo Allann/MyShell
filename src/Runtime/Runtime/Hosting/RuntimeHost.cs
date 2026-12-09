@@ -45,6 +45,7 @@ public static class RuntimeHost
         services.AddSingleton<RuntimeLoop>();
         services.AddHostedService<RuntimeAgentService>();
         services.AddHostedService<SnapshotRelay>();
+        services.AddHostedService<EventWatch>();
         services.AddHttpForwarder();
         services.AddSingleton(_ => new HttpMessageInvoker(new SocketsHttpHandler { UseProxy = false, UseCookies = false, AllowAutoRedirect = false }));
         return builder;

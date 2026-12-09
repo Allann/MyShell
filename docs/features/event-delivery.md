@@ -85,7 +85,7 @@ It advances the [Project Goal](../vault/Project%20Goal.md) by letting independen
 - Each widget's details show the events it publishes and consumes, and whether its broker access is provisioned.
 - A new **Events** list shows recent events crossing the broker, live: time, source widget, type, sequence and id. Payloads are never shown, because they may carry HR data the shell otherwise never sees.
 - The runtime watches the broker as its admin user.
-- Proposed details, not yet confirmed:
+- ~~Proposed details, not yet confirmed:~~ Confirmed 2026-12-09 ("proceed with the developer tools as proposed"):
   - the runtime keeps the most recent 200 events in memory, observed since it started, and does not persist them;
   - the feed reaches the shell through the existing change stream and snapshot.
 
@@ -135,6 +135,7 @@ It advances the [Project Goal](../vault/Project%20Goal.md) by letting independen
 - 2026-12-09: Calendar publishes calendar facts, retire replaces delete for calendars, snapshot, UUIDv7 ("yes, as recommended").
 - 2026-12-09: payload is id, name, `isActive` and version; Organisation's replica drops the code; inactive and retired stay distinct ("yes, as recommended").
 - 2026-12-09: the sample stops creating calendars; Calendar's snapshot is authoritative ("yes, as recommended").
+- 2026-12-09: developer tools show declared events, broker provisioning and a live list of recent events without payloads ("Declarations + live feed"); the last 200 in memory, through the change stream and snapshot ("proceed with the developer tools as proposed").
 - 2026-12-09: widgets work without a broker; test layers and scripts as in Test boundaries ("yes, as recommended").
 - 2026-12-09: contract version 2 adds `events`; the runtime accepts 1 and 2 ("yes, as recommended"). ~~Reject `publishes` types outside the widget's own id prefix.~~ Corrected before confirmation: ownership comes from the subject namespace, because agreed type names (`calendar.*`, `orgUnit.*`) do not carry the widget id.
 
@@ -173,6 +174,12 @@ These details were chosen while building. They are not separate decisions by the
 - **Organisation's outbox:** Organisation's facts move to the shared `event_outbox`.
   - Facts already in its old `outbox` table are moved on first open, keeping their positions, and the old table is dropped. They are published once delivery runs.
   - `/api/facts` and `/api/snapshot` read the shared outbox. A fact's effective date comes from its data.
+- **Developer tools (AC-14):**
+  - The runtime subscribes as admin to every subject. It skips runtime (`_…`) and JetStream (`$…`) subjects, anything that is not a CloudEvent, and any envelope whose `source` is not the widget that owns the subject.
+  - Only the envelope is read.
+  - An id already held is not added again, because a resend after a crash reaches core subscribers twice.
+  - Broker provisioning is reported runtime-wide (`none`, `provisioned`, `pending`), because the runtime applies one plan for all widgets. The shell shows it beside each widget that declares events.
+  - `RuntimeSnapshot` gains the required `broker` and `events` fields, and the generated SDK types follow.
 - **Unknown types:** a `calendar.*` type Organisation does not know is recorded as seen and otherwise ignored.
 
 ## Verification
@@ -260,7 +267,17 @@ In progress (2026-12-09).
   - `tests/Runtime/Runtime.Tests` (47): `SnapshotRelayTests`. `FaultTests` (unhealthy) failed once and passed on rerun, a known intermittent failure.
   - `tests/Runtime/Runtime.Acceptance` `EventSnapshots.feature` (3): relaying to the declared route, and waiting while the source is absent or failing. 67 scenarios pass. The symlink scenario still needs Windows privilege.
   - Calendar's domain (113) and HTTP (53) suites still pass.
-- Not yet built: the AsyncAPI payload documents, the end-to-end tests with both widgets in containers (AC-1, AC-2, AC-6 in full), the scenario script and the developer-tools event view (AC-14).
+- Developer tools (AC-14), 2026-12-09. Tests:
+  - `tests/Platform/Widget.Contracts.Tests` (113): drift tests cover `ObservedEvent` and the `broker` and `events` fields of `RuntimeSnapshot`.
+  - `tests/Runtime/Runtime.Tests` (51) cover:
+    - `ObservedEventTests`: the 200 most recent events, oldest first; a resend kept once; the broker state changing only when it differs;
+    - `SnapshotRelayTests`: the watch service records what the broker reports.
+    - `ReleaseValidationTests.IncompletePublication` failed once and passed on rerun, a known intermittent failure.
+  - `tests/Runtime/Runtime.Infrastructure.Tests` (19, real Podman): the watch sees a published envelope but not snapshot requests, non-CloudEvents, or an envelope whose source doesn't own the subject.
+  - `tests/Runtime/Runtime.Acceptance` `EventBroker.feature`: the runtime reports the broker as `provisioned`, `none` or `pending`, then `provisioned` after a retry. 67 scenarios pass; the symlink scenario still needs Windows privilege.
+  - Shell: `tests/Platform/Shell.Unit/eventTools.test.ts` (3) covers declarations, broker wording, and newest-first events without payload fields. The type-check and all 84 unit tests pass.
+  - **Blocked:** the Playwright spec "developer tools show declared events, broker provisioning and recent events without payloads" is written but cannot launch, because the `chrome` channel isn't installed. Neither can the other shell browser specs.
+- Not yet built: the AsyncAPI payload documents, the end-to-end tests with both widgets in containers (AC-1, AC-2, AC-6 in full) and the scenario script.
 
 ## Usage guide
 

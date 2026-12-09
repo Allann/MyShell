@@ -1,4 +1,5 @@
 using MyShell.Runtime.Domain;
+using MyShell.WidgetContracts;
 
 namespace Runtime.Acceptance.Support;
 
@@ -35,6 +36,12 @@ public sealed class SimulatedBroker(EffectLog effects) : IEventBroker
 
     /// <summary>The relay the runtime serves with; scenarios call <see cref="MyShell.Runtime.Containers.ReadSnapshot"/> directly.</summary>
     public Func<string, CancellationToken, Task<byte[]?>>? SnapshotReader { get; private set; }
+
+    public async Task WatchEvents(Action<ObservedEvent> observe, CancellationToken token)
+    {
+        try { await Task.Delay(Timeout.Infinite, token); }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+    }
 
     public async Task ServeSnapshots(Func<string, CancellationToken, Task<byte[]?>> read, CancellationToken token)
     {

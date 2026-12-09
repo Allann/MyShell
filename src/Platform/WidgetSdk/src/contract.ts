@@ -310,6 +310,25 @@ export interface Interaction {
   message: string;
 }
 /**
+ * An event the runtime saw cross the broker: its CloudEvents envelope only, never its data.
+ *
+ * This interface was referenced by `WidgetRelease`'s JSON-Schema
+ * via the `definition` "ObservedEvent".
+ */
+export interface ObservedEvent {
+  time: string;
+  /**
+   * The publishing widget's id.
+   */
+  source: string;
+  type: string;
+  /**
+   * The publisher's outbox position.
+   */
+  sequence: number;
+  id: string;
+}
+/**
  * The runtime registry as the shell receives it (GET /api/snapshot and the change stream).
  *
  * This interface was referenced by `WidgetRelease`'s JSON-Schema
@@ -319,4 +338,14 @@ export interface RuntimeSnapshot {
   widgets: WidgetStatus[];
   logs: Interaction[];
   revision: number;
+  /**
+   * Broker provisioning: no widget declares events, every plan applied, or a failed apply awaiting retry.
+   */
+  broker: 'none' | 'provisioned' | 'pending';
+  /**
+   * The most recent events seen since the runtime started, oldest first; kept in memory only.
+   *
+   * @maxItems 200
+   */
+  events: ObservedEvent[];
 }

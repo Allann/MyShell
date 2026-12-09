@@ -28,12 +28,14 @@ public sealed class EventProvisioning(IEventBroker broker, IBrokerSecrets secret
             await broker.Apply(plan, token);
             if (Pending) registry.Log("runtime", "Event broker provisioned");
             Pending = false;
+            registry.SetBroker(plan.IsEmpty ? MyShell.WidgetContracts.BrokerProvisioning.None : MyShell.WidgetContracts.BrokerProvisioning.Provisioned);
             return true;
         }
         catch (Exception error) when (error is InvalidOperationException or IOException or TimeoutException or UnauthorizedAccessException
             || (error is OperationCanceledException && !token.IsCancellationRequested))
         {
             Pending = true;
+            registry.SetBroker(MyShell.WidgetContracts.BrokerProvisioning.Pending);
             registry.Log("runtime", "Event broker provisioning failed; retrying at the next rescan: " + error.Message);
             logger.LogWarning(error, "Event broker provisioning failed");
             return false;
