@@ -18,7 +18,7 @@ It advances the [Project Goal](../vault/Project%20Goal.md) by letting independen
 
 - The runtime starts and owns one NATS JetStream container: digest-pinned (starting from the spike's `nats:2.12.0-alpine` pin), with a named volume for retained events, on a runtime-owned Podman network that widget containers join.
 - Widgets reach it at `nats://broker:4222`, passed in their environment with their credentials.
-- No host port is published, except in development and tests.
+- ~~No host port is published, except in development and tests.~~ Amended 2026-12-09: the runtime runs on the host and must create streams, consumers and users, so the broker is published on a random **loopback** port only, as widget containers already are. Only the runtime holds the admin password; widgets use their own restricted users over the Podman network.
 - It starts with the runtime, is reconnected after a runtime restart, and keeps running when the runtime stops, as widget containers do.
 
 ### Widget contract version 2
@@ -115,6 +115,7 @@ It advances the [Project Goal](../vault/Project%20Goal.md) by letting independen
 
 ## Decisions
 
+- 2026-12-09: the runtime reaches the broker through a loopback-only published port with a runtime-held admin password, instead of a helper container; amends "no host port" ("Loopback admin port (Recommended)").
 - 2026-12-09: the first event-delivery slice is Calendar → Organisation, not People first ("yes, as recommended").
 - 2026-12-09: the runtime owns one NATS JetStream container on its own network ("yes, as recommended").
 - 2026-12-09: widgets declare events in their manifest. ~~Widgets register their events with the runtime when they start, so the runtime knows nothing about them.~~ The owner first preferred self-registration ("the runtime can't know anything about widgets, they come and go"), then chose the manifest ("you said it was getting detail from manifest files. I like that better"): the runtime still knows nothing in advance and learns from each release at install.
@@ -139,6 +140,17 @@ These details were chosen while building. They are not separate decisions by the
   - An event that fails to apply is redelivered after a delay.
 - **Health:** `/health` answers `{"events": "connected"}` or `{"events": "disconnected"}`. The runtime's readiness check still reads only the status code.
 - **Known limit:** the inbox keeps every applied event id. Pruning is not part of this slice.
+- **Shared naming:** the subject, inbox-prefix, broker-address and environment-variable names live in `Widget.Contracts` (`EventNaming`), so the runtime and `Widget.Events` cannot drift apart.
+- **Broker resources:** container `<prefix>-broker`, volume `<prefix>-broker` and network `<prefix>-events`. Widget containers reach the broker by the network alias `broker`.
+- **Broker ownership:** the broker container carries its own label, `io.myshell.broker=<prefix>`, not the runtime's container label. Start-up reconciliation removes any runtime-labelled container without an installation, and that would otherwise remove the broker. A container with the broker's name but without the label is never touched.
+- **Passwords:** each installation's broker password, and the admin password, are an HMAC of one random secret in the runtime's cache folder (`broker.secret`). They are stable across restarts and need no catalog change; a reinstall gets a new installation id and so a new password.
+- **Users** live in the server configuration. The runtime rewrites it and reloads the server (SIGHUP) on each change. A user with nothing to publish is denied publishing altogether, because an empty allow list would allow everything.
+- **Consumers:** they read from the start of the source's stream (deliver all); a bootstrap position skips what the snapshot already covers.
+- **Plan and timing:**
+  - The runtime applies the whole plan after every install, uninstall and start-up. Consumers are deleted when not planned, and streams are never deleted.
+  - A consumer of an uninstalled source is created once that source's stream exists.
+  - With no widget declaring events, no broker is started.
+- **Failures:** a broker that cannot be reached never fails an installation. The failure is logged, the widget still starts with its credentials, and the plan is applied again at each safety rescan until it succeeds.
 
 ## Verification
 
@@ -178,7 +190,33 @@ In progress (2026-12-09).
     - no broker configured meaning no connection.
   - Calendar now runs the relay. `tests/Calendar/Calendars.Tests` (53) covers `/health` reporting `events: disconnected` with no broker and with an unreachable one, while events stay pending.
   - Calendar's architecture, domain and HTTP acceptance suites pass. Its 8 browser scenarios remain blocked by the missing Chrome.
-- Not yet built: runtime provisioning (broker container, network, users, streams and consumers), Organisation consumption and bootstrap, the AsyncAPI payload documents, end-to-end tests and scripts.
+- Increment 4, runtime broker and provisioning (Install and uninstall, the runtime side of AC-5, AC-6 and AC-7). Tests:
+  - `tests/Runtime/Runtime.Domain.Tests` `BrokerPlanTests` (7) cover:
+    - users, permissions, streams and consumers derived from manifests;
+    - widgets without events needing nothing;
+    - consumers of absent sources;
+    - deterministic order;
+    - the access a widget starts with.
+  - `tests/Platform/Widget.Contracts.Tests` `EventNamingTests` (2) cover the shared naming.
+  - `tests/Runtime/Runtime.Infrastructure.Tests` `PodmanEventBrokerTests` (8) run against real Podman and the pinned image. They cover:
+    - no broker without events;
+    - the broker on its own network with the `broker` alias, published only on 127.0.0.1;
+    - per-widget users enforced by NATS;
+    - streams and consumers;
+    - uninstall dropping the consumer's user and consumers while the publisher keeps its stream and events;
+    - a consumer created once its source installs;
+    - a stopped broker restarted with its retained events;
+    - a same-named container that isn't ours left untouched;
+    - stable, distinct passwords.
+  - `tests/Runtime/Runtime.Tests` `ContainerOrchestrationTests`: a widget declaring events joins the broker network with its own credentials, and one without events starts as before.
+  - `tests/Runtime/Runtime.Acceptance` `EventBroker.feature` (5 scenarios) covers:
+    - provisioning before the container first starts;
+    - widgets without events untouched and the broker never started;
+    - uninstall removing only the consumer's user and consumers;
+    - a restart re-applying the plan with the same credentials;
+    - an unreachable broker not stopping an install, with provisioning retried at the next rescan.
+- Not yet proven in real containers: a widget container reaching the broker through the `broker` alias with its credentials. Increment 6 covers that end to end with Calendar and Organisation.
+- Not yet built: Organisation consumption and bootstrap, the runtime-relayed snapshot, the AsyncAPI payload documents, end-to-end tests and scripts.
 
 ## Usage guide
 

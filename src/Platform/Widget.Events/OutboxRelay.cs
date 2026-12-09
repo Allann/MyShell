@@ -22,7 +22,7 @@ public sealed class OutboxRelay(string source, Func<SqliteConnection> open)
         {
             foreach (var outbox in pending)
             {
-                var ack = await js.PublishAsync(source + "." + outbox.Type, CloudEvent.Serialize(outbox, source),
+                var ack = await js.PublishAsync(MyShell.WidgetContracts.EventNaming.Subject(source, outbox.Type), CloudEvent.Serialize(outbox, source),
                     opts: new NatsJSPubOpts { MsgId = outbox.Id.ToString() }, cancellationToken: ct).ConfigureAwait(false);
                 // A duplicate means JetStream already stored this event (a resend after a crash): it is delivered.
                 if (!ack.Duplicate) ack.EnsureSuccess();

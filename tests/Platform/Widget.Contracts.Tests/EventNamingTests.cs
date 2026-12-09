@@ -1,0 +1,24 @@
+using MyShell.WidgetContracts;
+using Xunit;
+
+namespace Widget.Contracts.Tests;
+
+/// <summary>Names the runtime and widgets must agree on to reach each other through the broker.</summary>
+public class EventNamingTests
+{
+    [Fact]
+    public void Events_are_published_under_the_publishers_id()
+    {
+        Assert.Equal("calendars.calendar.created", EventNaming.Subject("calendars", "calendar.created"));
+        Assert.Equal("calendars.calendar.*", EventNaming.Subject("calendars", "calendar.*"));
+        Assert.Equal("calendars.>", EventNaming.AllSubjects("calendars"));
+    }
+
+    [Fact]
+    public void Each_widget_has_its_own_inbox_prefix_and_reaches_the_broker_by_its_network_alias()
+    {
+        Assert.Equal("_INBOX_organisation", EventNaming.InboxPrefix("organisation"));
+        Assert.Equal("nats://broker:4222", EventNaming.BrokerUrl);
+        Assert.Equal(("Events__Url", "Events__User", "Events__Password"), (EventNaming.UrlVariable, EventNaming.UserVariable, EventNaming.PasswordVariable));
+    }
+}

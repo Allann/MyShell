@@ -55,6 +55,9 @@ public sealed class EffectLog
 /// </summary>
 public sealed class SimulatedContainers(EffectLog effects) : IContainerRuntime
 {
+    /// <summary>The specification each container was last started with, by name.</summary>
+    public ConcurrentDictionary<string, ContainerSpec> Specs { get; } = new(StringComparer.Ordinal);
+
     public sealed class Container(string name, string image, int containerPort, int hostPort, IReadOnlyDictionary<string, string> labels)
     {
         public string Name { get; } = name;
@@ -127,6 +130,7 @@ public sealed class SimulatedContainers(EffectLog effects) : IContainerRuntime
         {
             if (!_imageSources.TryGetValue(spec.Image, out var source)) throw new InvalidOperationException("Podman run: no image " + spec.Image);
             if (_containers.ContainsKey(spec.Name)) throw new InvalidOperationException("Podman run: name in use " + spec.Name);
+            Specs[spec.Name] = spec;
             _containers[spec.Name] = new(spec.Name, spec.Image, spec.ContainerPort, HostPorts.TryGetValue(source, out var port) ? port : _nextPort++, spec.Labels) { Responsive = !UnresponsiveImages.Contains(source) };
             Starts++;
         }

@@ -24,7 +24,7 @@ public sealed class Containers(IConfiguration configuration, Registry registry, 
     private string ShellOrigin => configuration["Shell:Origin"] ?? "https://shell.dev.localhost:7443";
 
     /// <summary>Imports the archive under the installation's owned tag, starts its labelled container and waits until it serves the approved manifest.</summary>
-    public async Task Activate(InstalledWidget widget, InstallationRecord installation, RuntimeIdentity owner, string archive, CancellationToken token)
+    public async Task Activate(InstalledWidget widget, InstallationRecord installation, RuntimeIdentity owner, string archive, CancellationToken token, WidgetEventAccess? events = null)
     {
         using var expiry = new CancellationTokenSource(ActivationDeadline, _time);
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token, expiry.Token);
@@ -42,9 +42,12 @@ public sealed class Containers(IConfiguration configuration, Registry registry, 
             await runtime.LoadImage(archive, ct);
             registry.Log(widget.Id, "Image imported");
             await runtime.TagImage(release.Image, ownedImage, ct);
-            // The widget accepts presentation commands only from this shell origin.
+            // The widget accepts presentation commands only from this shell origin; a widget declaring events also
+            // receives its broker address and credentials and joins the broker's network.
+            var environment = new Dictionary<string, string> { ["MYSHELL_SHELL_ORIGIN"] = ShellOrigin };
+            foreach (var variable in events?.Environment ?? new Dictionary<string, string>()) environment[variable.Key] = variable.Value;
             await runtime.StartContainer(new ContainerSpec(container, ownedImage, hosting.ContainerPort,
-                new Dictionary<string, string> { ["MYSHELL_SHELL_ORIGIN"] = ShellOrigin }, OwnershipLabels.For(owner, installation.Id)), ct);
+                environment, OwnershipLabels.For(owner, installation.Id), events?.Network), ct);
             // A start that completed after its release was withdrawn is cleaned up, never reported as progress.
             ct.ThrowIfCancellationRequested();
             registry.Put(widget = widget with { Lifecycle = new WidgetLifecycle.Starting(deployment) });

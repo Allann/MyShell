@@ -11,7 +11,7 @@ namespace MyShell.EventDelivery;
 public sealed record EventSettings(string Url, string User, string Password)
 {
     /// <summary>Each widget receives replies only under its own inbox prefix, so it cannot read another widget's replies.</summary>
-    public static string InboxPrefixFor(string user) => "_INBOX_" + user;
+    public static string InboxPrefixFor(string user) => MyShell.WidgetContracts.EventNaming.InboxPrefix(user);
 
     public static EventSettings? From(IConfiguration configuration)
     {

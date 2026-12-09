@@ -6,8 +6,11 @@ namespace MyShell.Runtime.Domain;
 // Adapters report failed external operations with InvalidOperationException and unsafe
 // or corrupt release content with InvalidDataException.
 
-/// <summary>A container to start from an owned image, publishing its internal port on a loopback host port the runtime chooses.</summary>
-public sealed record ContainerSpec(string Name, string Image, int ContainerPort, IReadOnlyDictionary<string, string> Environment, IReadOnlyDictionary<string, string> Labels);
+/// <summary>
+/// A container to start from an owned image, publishing its internal port on a loopback host port the runtime chooses.
+/// <see cref="Network"/> is set only for widgets that declare events: they join the broker's network.
+/// </summary>
+public sealed record ContainerSpec(string Name, string Image, int ContainerPort, IReadOnlyDictionary<string, string> Environment, IReadOnlyDictionary<string, string> Labels, string? Network = null);
 
 /// <summary>A container as the container runtime reports it.</summary>
 public sealed record ContainerObservation(string Name, bool Running, IReadOnlyDictionary<string, string> Labels);
@@ -83,4 +86,22 @@ public interface IReleaseCache
     /// <summary>Null when nothing is cached for the installation.</summary>
     CachedRelease? Find(InstallationId installation);
     void Delete(InstallationId installation);
+}
+
+/// <summary>
+/// The runtime's event broker. <see cref="Apply"/> starts it when needed and makes it hold exactly the plan's users and
+/// durable consumers; streams are created and never deleted, so retained events survive a publisher's reinstall.
+/// An empty plan with no broker yet starts nothing.
+/// </summary>
+public interface IEventBroker
+{
+    /// <summary>The Podman network that widgets declaring events join.</summary>
+    string Network { get; }
+    Task Apply(BrokerPlan plan, CancellationToken token);
+}
+
+/// <summary>Broker passwords: one per installation, stable across runtime restarts, never shown to other widgets.</summary>
+public interface IBrokerSecrets
+{
+    string Password(InstallationId installation);
 }

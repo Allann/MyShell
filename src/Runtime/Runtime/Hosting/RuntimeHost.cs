@@ -32,6 +32,12 @@ public static class RuntimeHost
         services.AddSingleton<IInstallationCatalog>(provider => new SqliteInstallationCatalog(Path.Combine(Options(provider).CacheFolder, "runtime.db")));
         services.AddSingleton(provider => new AllocationSettings(Options(provider).ShellOrigin, Options(provider).ResourcePrefix));
         services.AddSingleton<Containers>();
+        // The broker secret lives beside the catalog: both are runtime-owned.
+        services.AddSingleton(provider => new FileBrokerSecrets(Path.Combine(Options(provider).CacheFolder, "broker.secret")));
+        services.AddSingleton<IBrokerSecrets>(provider => provider.GetRequiredService<FileBrokerSecrets>());
+        services.AddSingleton<IEventBroker>(provider => new PodmanEventBroker(new PodmanOptions(Options(provider).Podman, Options(provider).Connection!),
+            Options(provider).ResourcePrefix, provider.GetRequiredService<FileBrokerSecrets>().Admin));
+        services.AddSingleton<EventProvisioning>();
         services.AddSingleton(RuntimeLimits.Default);
         services.AddSingleton<RuntimeAgent>();
         services.AddSingleton(TimeProvider.System);

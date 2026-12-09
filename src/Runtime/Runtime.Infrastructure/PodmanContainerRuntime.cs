@@ -1,19 +1,19 @@
-using System.Diagnostics;
 using System.Text.Json.Nodes;
 using MyShell.Runtime.Domain;
 
 namespace MyShell.Runtime.Infrastructure;
 
-public sealed record PodmanOptions(string Executable, string Connection);
-
 /// <summary>Runs Podman CLI commands against one named connection.</summary>
 public sealed class PodmanContainerRuntime(PodmanOptions options) : IContainerRuntime
 {
+    private readonly PodmanCli _cli = new(options);
+
     public Task LoadImage(string archive, CancellationToken token) => Run(token, "load", "--input", archive);
     public Task TagImage(string source, string target, CancellationToken token) => Run(token, "tag", source, target);
 
     public Task StartContainer(ContainerSpec spec, CancellationToken token) =>
         Run(token, ["run", "--detach", "--name", spec.Name, "--publish", "127.0.0.1::" + spec.ContainerPort,
+            .. (spec.Network is null ? Array.Empty<string>() : ["--network", spec.Network]),
             .. spec.Environment.SelectMany(variable => new[] { "--env", variable.Key + "=" + variable.Value }),
             .. spec.Labels.SelectMany(label => new[] { "--label", label.Key + "=" + label.Value }), spec.Image]);
 
@@ -56,28 +56,6 @@ public sealed class PodmanContainerRuntime(PodmanOptions options) : IContainerRu
     public Task RemoveContainer(string container, CancellationToken token) => Run(token, "rm", "--force", "--ignore", container);
     public Task RemoveImage(string image, CancellationToken token) => Run(token, "rmi", "--ignore", image);
 
-    private async Task<string> Run(CancellationToken token, params string[] args)
-    {
-        var result = await Execute(token, args);
-        if (result.Code != 0) throw new InvalidOperationException("Podman " + args[0] + ": " + result.Error);
-        return result.Output;
-    }
-
-    private async Task<(int Code, string Output, string Error)> Execute(CancellationToken token, params string[] args)
-    {
-        var info = new ProcessStartInfo(options.Executable) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
-        foreach (var arg in new[] { "--connection", options.Connection }.Concat(args)) info.ArgumentList.Add(arg);
-        using var process = Process.Start(info) ?? throw new InvalidOperationException("Cannot start Podman.");
-        var output = process.StandardOutput.ReadToEndAsync(CancellationToken.None);
-        var error = process.StandardError.ReadToEndAsync(CancellationToken.None);
-        try { await process.WaitForExitAsync(token); }
-        catch (OperationCanceledException)
-        {
-            if (!process.HasExited) process.Kill(true);
-            await process.WaitForExitAsync(CancellationToken.None);
-            await Task.WhenAll(output, error);
-            throw;
-        }
-        return (process.ExitCode, await output, await error);
-    }
+    private Task<string> Run(CancellationToken token, params string[] args) => _cli.Run(token, args);
+    private Task<(int Code, string Output, string Error)> Execute(CancellationToken token, params string[] args) => _cli.Execute(token, args);
 }

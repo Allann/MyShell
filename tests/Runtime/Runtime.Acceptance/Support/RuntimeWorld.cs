@@ -28,11 +28,14 @@ public sealed class RuntimeWorld : IAsyncDisposable
     public RuntimeWorld()
     {
         Containers = new SimulatedContainers(Effects);
+        Broker = new SimulatedBroker(Effects);
         Probe = new SimulatedProbe(Containers, Effects, image => _manifests.GetValueOrDefault(image));
     }
 
     public EffectLog Effects { get; } = new();
     public SimulatedContainers Containers { get; }
+    public SimulatedBroker Broker { get; }
+    public FileBrokerSecrets Secrets => new(Path.Combine(_root, "cache", "broker.secret"));
     public SimulatedProbe Probe { get; }
     public string Approved => Path.Combine(_root, "approved");
     public string CacheRoot => Path.Combine(_root, "cache", "releases");
@@ -107,6 +110,15 @@ public sealed class RuntimeWorld : IAsyncDisposable
         await PublishDeclaration(id, change: release => release with { Manifest = WithCapability(id) });
     }
 
+    /// <summary>Publishes a contract version 2 release declaring these events; its container serves the same manifest.</summary>
+    public async Task PublishWithEvents(string id, WidgetEvents events)
+    {
+        var manifest = ManifestFor(id) with { ContractVersion = 2, Events = events };
+        Serve(id, manifest);
+        await PublishArchive(id);
+        await PublishDeclaration(id, change: release => release with { ContractVersion = 2, Manifest = manifest });
+    }
+
     /// <summary>Containers of this widget's image will serve this manifest instead of the one its release declares.</summary>
     public void Serve(string id, WidgetManifest manifest) => _manifests[ImageOf(id)] = manifest;
 
@@ -150,7 +162,8 @@ public sealed class RuntimeWorld : IAsyncDisposable
         }).Build();
         Endpoints = new MyShell.Runtime.Containers(configuration, Registry, Containers, Probe, ActivationTime);
         Agent = new RuntimeAgent(Source, new RecordingVerifier(new Sha256ReleaseVerifier(), Effects), CacheDecorator(Cache), Catalog,
-            Containers, Registry, Endpoints, Allocation, Limits, NullLogger<RuntimeAgent>.Instance);
+            Containers, Registry, Endpoints, Allocation, Limits, NullLogger<RuntimeAgent>.Instance,
+            new EventProvisioning(Broker, Secrets, Registry, NullLogger<EventProvisioning>.Instance));
         _running = new CancellationTokenSource();
     }
 

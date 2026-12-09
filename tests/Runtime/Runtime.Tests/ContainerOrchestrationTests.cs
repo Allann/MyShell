@@ -79,6 +79,27 @@ public class ContainerOrchestrationTests
     }
 
     [Fact]
+    public async Task AWidgetDeclaringEventsJoinsTheBrokerNetworkWithItsOwnCredentials()
+    {
+        var (containers, _, runtime, _) = Create(Manifest);
+        var access = new WidgetEventAccess("test-events", new Dictionary<string, string> { ["Events__Url"] = "nats://broker:4222", ["Events__User"] = "calc", ["Events__Password"] = "secret" });
+        await containers.Activate(Verified, Installation, Owner, "C:/cache/image.tar", CancellationToken.None, access);
+        Assert.Equal("test-events", runtime.Started!.Network);
+        Assert.Equal("secret", runtime.Started.Environment["Events__Password"]);
+        Assert.Equal("calc", runtime.Started.Environment["Events__User"]);
+        Assert.Equal("https://shell.dev.localhost:7443", runtime.Started.Environment["MYSHELL_SHELL_ORIGIN"]);
+    }
+
+    [Fact]
+    public async Task AWidgetWithoutEventsIsStartedAsBeforeOffTheBrokerNetwork()
+    {
+        var (containers, _, runtime, _) = Create(Manifest);
+        await containers.Activate(Verified, Installation, Owner, "C:/cache/image.tar", CancellationToken.None);
+        Assert.Null(runtime.Started!.Network);
+        Assert.DoesNotContain(runtime.Started.Environment.Keys, key => key.StartsWith("Events__", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task AServedManifestThatDiffersFromTheReleaseRemovesOnlyTheAttemptsOwnResources()
     {
         var (containers, registry, runtime, _) = Create(Manifest with { Title = "Impostor" });

@@ -20,7 +20,7 @@ public sealed record RuntimeLimits(int Installations, int HealthProbes)
 public sealed class RuntimeAgent(
     IReleaseSource source, IReleaseVerifier verifier, IReleaseCache cache, IInstallationCatalog catalog,
     IContainerRuntime runtime, Registry registry, Containers containers, AllocationSettings allocation, RuntimeLimits limits,
-    ILogger<RuntimeAgent> logger) : IAsyncDisposable
+    ILogger<RuntimeAgent> logger, EventProvisioning? events = null) : IAsyncDisposable
 {
     private sealed record Job(CancellationTokenSource Stop, Task Work);
 
@@ -54,6 +54,8 @@ public sealed class RuntimeAgent(
             registry.Log("runtime", "Removed orphan owned container " + orphan.Name);
         }
 
+        // Reconnects to the broker, restarting it if needed, before any widget is recreated.
+        await Provision(token);
         foreach (var installation in installations)
         {
             if (installation.Phase == InstallationPhase.Uninstalling || !source.Exists(installation.ReleaseFolder))
@@ -148,6 +150,7 @@ public sealed class RuntimeAgent(
         // A health cycle still running (a slow probe) is not stacked on: the next tick probes again.
         if (_healthCycle.IsCompleted) _healthCycle = ProbeHealth(probes, token);
         await RecordInstalled(token);
+        if (events?.Pending == true) await Provision(token);
     }
 
     /// <summary>Probes widgets with at most <see cref="RuntimeLimits.HealthProbes"/> probes in flight, however many widgets there are.</summary>
@@ -217,7 +220,7 @@ public sealed class RuntimeAgent(
             if (!await verifier.Matches(cached.Archive, installation.Release.Sha256, token))
                 throw new InvalidDataException("Cached release changed since its image was validated; the container cannot be recreated.");
             registry.Log(widget.Id, "Cached release verified; recreating missing container");
-            await containers.Activate(widget, installation, Owner, cached.Archive, token);
+            await containers.Activate(widget, installation, Owner, cached.Archive, token, events?.Access(installation));
         });
     }
 
@@ -254,12 +257,15 @@ public sealed class RuntimeAgent(
             await Verify(cached, release.Sha256, token);
             registry.Log(widget.Id, "SHA-256 verified after local copy");
             await catalog.Save(installation, token);
-            await containers.Activate(widget, installation, Owner, cached, token);
+            // The widget's user, stream and consumers exist before it first starts.
+            await Provision(token);
+            await containers.Activate(widget, installation, Owner, cached, token, events?.Access(installation));
             await catalog.Save(installation with { Phase = InstallationPhase.Installed }, token);
         }, onFailure: async error =>
         {
             _owners.TryRemove(new KeyValuePair<string, string>(widget.Id, folder));
             await Forget(installation);
+            if (installation is not null) await Provision(CancellationToken.None);
             await catalog.Reject(new(folder, widget.Id, widget.Title, widget.Version, widget.ReleaseImage, error), CancellationToken.None);
         });
     }
@@ -311,6 +317,13 @@ public sealed class RuntimeAgent(
         await runtime.RemoveImage(installation.OwnedImage, token);
         cache.Delete(installation.Id);
         await catalog.Delete(installation.Id, token);
+        await Provision(token);
+    }
+
+    /// <summary>Applies the broker plan for the current installations; a failure is logged and retried at the next rescan.</summary>
+    private async Task Provision(CancellationToken token)
+    {
+        if (events is not null) await events.TryApply(await catalog.Installations(token), token);
     }
 
     /// <summary>An activation that was interrupted before readiness was recorded is complete once its widget is ready.</summary>
