@@ -98,6 +98,12 @@ public interface IEventBroker
     /// <summary>The Podman network that widgets declaring events join.</summary>
     string Network { get; }
     Task Apply(BrokerPlan plan, CancellationToken token);
+
+    /// <summary>
+    /// Answers consumers' snapshot requests with <paramref name="read"/>'s body for the named source, or tells them to
+    /// wait when it returns null, until cancelled. Waits for the broker to run and reconnects when it is lost.
+    /// </summary>
+    Task ServeSnapshots(Func<string, CancellationToken, Task<byte[]?>> read, CancellationToken token);
 }
 
 /// <summary>Broker passwords: one per installation, stable across runtime restarts, never shown to other widgets.</summary>

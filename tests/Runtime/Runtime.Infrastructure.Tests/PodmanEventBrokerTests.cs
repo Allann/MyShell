@@ -117,6 +117,39 @@ public sealed class PodmanEventBrokerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Snapshot_requests_are_answered_once_the_broker_runs_with_wait_until_the_source_can_serve_then_its_snapshot()
+    {
+        var asked = new List<string>();
+        Task<byte[]?> Read(string source, CancellationToken ct)
+        {
+            lock (asked) asked.Add(source);
+            return Task.FromResult(asked.Count == 1 ? null : """{"position":3}"""u8.ToArray());
+        }
+        using var stop = new CancellationTokenSource();
+        // Serving starts with the runtime, before any widget declaring events has started the broker.
+        var serving = broker.ServeSnapshots(Read, stop.Token);
+        await broker.Apply(Plan((Calendars, CalendarsInstallation), (Organisation, OrganisationInstallation)), CancellationToken.None);
+        await using var organisation = await Connect("organisation", secrets.Password(OrganisationInstallation));
+
+        NatsMsg<byte[]> reply = default;
+        await Until(async () =>
+        {
+            reply = await organisation.Connection.RequestAsync<byte[], byte[]>(EventNaming.SnapshotSubject("calendars"), []);
+            return !reply.HasNoResponders;
+        });
+        Assert.Equal(EventNaming.SnapshotWaiting, reply.Headers?[EventNaming.SnapshotStatusHeader].ToString());
+        reply = await organisation.Connection.RequestAsync<byte[], byte[]>(EventNaming.SnapshotSubject("calendars"), []);
+        Assert.Equal("""{"position":3}""", System.Text.Encoding.UTF8.GetString(reply.Data!));
+        Assert.Equal(["calendars", "calendars"], asked);
+
+        // A widget may ask only for the snapshots of sources it consumes.
+        await Assert.ThrowsAnyAsync<NatsException>(async () => await organisation.Connection.RequestAsync<byte[], byte[]>(EventNaming.SnapshotSubject("people"), [],
+            replyOpts: new NatsSubOpts { Timeout = TimeSpan.FromSeconds(2) }));
+        await stop.CancelAsync();
+        await serving;
+    }
+
+    [Fact]
     public async Task Removing_a_consumer_widget_drops_its_user_and_consumers_and_leaves_the_publisher_untouched()
     {
         await broker.Apply(Plan((Calendars, CalendarsInstallation), (Organisation, OrganisationInstallation)), CancellationToken.None);

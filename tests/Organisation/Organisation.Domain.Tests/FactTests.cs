@@ -114,7 +114,7 @@ public class FactTests
     {
         var x = Build();
         var (aussie, france, floor) = (CalendarId.New(), CalendarId.New(), LocationId.New());
-        var s0 = x.Structure.KnowCalendar(aussie, 1, Code.Parse("AUS")!.Value, Name.Parse("Aussie")!.Value).KnowCalendar(france, 1, Code.Parse("FRA")!.Value, Name.Parse("France")!.Value);
+        var s0 = x.Structure.KnowCalendar(aussie, 1, Name.Parse("Aussie")!.Value).KnowCalendar(france, 1, Name.Parse("France")!.Value);
         s0 = Accept(s0.CreateLocation(floor, Location("F1", x.Brisbane, LocationType.Floor, calendar: france), Jan1));
         s0 = Accept(s0.LinkUnitLocation(x.Ops, floor, Jan1));
         s0 = Accept(s0.StartPlacement(PlacementId.New(), Placement(x.Ann, x.Staff, x.Brisbane, fte: 0.5m), Jan1, null));

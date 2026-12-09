@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 using MyShell.EventDelivery;
+using MyShell.WidgetContracts;
 using NATS.Client.Core;
 using NATS.Client.JetStream;
 using NATS.Client.JetStream.Models;
@@ -15,7 +16,8 @@ public sealed record BrokerUser(string Widget, params string[] Consumes);
 
 /// <summary>
 /// A real, pinned NATS JetStream server in Podman, one per test, with a user per widget restricted as the runtime will
-/// restrict it: publish only under its own id, read only its own durable consumers, replies only on its own inbox prefix.
+/// restrict it: publish only under its own id, read only its own durable consumers and ask for their sources' snapshots,
+/// replies only on its own inbox prefix.
 /// </summary>
 public sealed class NatsBroker : IAsyncDisposable
 {
@@ -128,7 +130,7 @@ public sealed class NatsBroker : IAsyncDisposable
         {
             var publish = new List<string> { user.Widget + ".>" };
             foreach (var source in user.Consumes)
-                publish.AddRange([$"$JS.API.CONSUMER.INFO.{source}.{user.Widget}", $"$JS.API.CONSUMER.MSG.NEXT.{source}.{user.Widget}", $"$JS.ACK.{source}.{user.Widget}.>"]);
+                publish.AddRange([EventNaming.SnapshotSubject(source), $"$JS.API.CONSUMER.INFO.{source}.{user.Widget}", $"$JS.API.CONSUMER.MSG.NEXT.{source}.{user.Widget}", $"$JS.ACK.{source}.{user.Widget}.>"]);
             lines.AppendLine($"  {{ user: \"{user.Widget}\", password: \"{passwords[user.Widget]}\", permissions: {{ publish: {{ allow: {List(publish)} }}, subscribe: {{ allow: {List([EventSettings.InboxPrefixFor(user.Widget) + ".>"])} }} }} }}");
         }
         lines.AppendLine("] } }");

@@ -45,8 +45,8 @@ const data = {
     { id: "par", revision: 1, needsAttention: true, effectiveCalendar: "old", units: [], details: { code: "PAR", name: "Paris", type: "site", parent: null, calendar: "old" } },
   ],
   calendars: [
-    { id: "aus", name: "Aussie", isRetired: false },
-    { id: "old", name: "Old France", isRetired: true },
+    { id: "aus", name: "Aussie", isActive: true, isRetired: false },
+    { id: "old", name: "Old France", isActive: true, isRetired: true },
   ],
   links: [{ unit: "team", location: "bne", from: "2026-01-01", to: null }],
 };
@@ -106,6 +106,13 @@ test("the structure tree nests units and lists heads first with job shares, acti
   assert.deepEqual(lead.occupants.map((o) => o.name), ["Bob", "Cat"]);
   assert.equal(spare.vacant, true);
   assert.deepEqual(staff.occupants.map((o) => [o.name, o.role]), [["Dan", "covered"], ["Eve", "acting"]]);
+});
+
+test("the location tree marks an inactive calendar by name", () => {
+  const calendars = [{ id: "aus", name: "Aussie", isActive: false, isRetired: false }, data.calendars[1]];
+  const [brisbane] = locationTree(data.locations, calendars, new Map());
+  assert.equal(brisbane.calendar, "Aussie (inactive)");
+  assert.equal(brisbane.children[0].calendar, "Aussie (inactive)");
 });
 
 test("the location tree shows own and inherited calendars and flags retired ones", () => {

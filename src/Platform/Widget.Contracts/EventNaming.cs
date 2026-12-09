@@ -18,4 +18,11 @@ public static class EventNaming
     public static string AllSubjects(string widget) => widget + ".>";
 
     public static string InboxPrefix(string widget) => "_INBOX_" + widget;
+
+    /// <summary>Where a consumer asks the runtime for a source's snapshot; the runtime relays it to the route the source declared.</summary>
+    public static string SnapshotSubject(string source) => "_MYSHELL.snapshot." + source;
+
+    /// <summary>A reply header the runtime sets, with <see cref="SnapshotWaiting"/>, while the source cannot be asked yet.</summary>
+    public const string SnapshotStatusHeader = "MyShell-Snapshot";
+    public const string SnapshotWaiting = "waiting";
 }

@@ -80,6 +80,15 @@ It advances the [Project Goal](../vault/Project%20Goal.md) by letting independen
 - The sample organisation no longer creates calendars: Brisbane gets the replica calendar named **Aussie** if known, otherwise no calendar; Paris gets none. AC-12 is amended accordingly.
 - The People replica stays fed by sample data and test fakes.
 
+### Developer tools (added 2026-12-09)
+
+- Each widget's details show the events it publishes and consumes, and whether its broker access is provisioned.
+- A new **Events** list shows recent events crossing the broker, live: time, source widget, type, sequence and id. Payloads are never shown, because they may carry HR data the shell otherwise never sees.
+- The runtime watches the broker as its admin user.
+- Proposed details, not yet confirmed:
+  - the runtime keeps the most recent 200 events in memory, observed since it started, and does not persist them;
+  - the feed reaches the shell through the existing change stream and snapshot.
+
 ### Exclusions
 
 - People and Organisation's AC-11; the People widget does not exist yet.
@@ -104,6 +113,7 @@ It advances the [Project Goal](../vault/Project%20Goal.md) by letting independen
 - AC-11: The sample organisation creates no calendars; Brisbane gets **Aussie** when the replica knows it.
 - AC-12: A calendar a location uses but missing from Calendar's snapshot is kept by name and marked retired.
 - AC-13: With no broker configured, each widget runs standalone as before and reports `events: disconnected`.
+- AC-14: Developer tools show each widget's declared events and broker provisioning, and a live list of recent events (time, source, type, sequence, id) without payloads.
 
 ## Test boundaries
 
@@ -115,6 +125,7 @@ It advances the [Project Goal](../vault/Project%20Goal.md) by letting independen
 
 ## Decisions
 
+- 2026-12-09: developer tools show event declarations and a live, payload-free feed of events crossing the broker ("Declarations + live feed (Recommended)").
 - 2026-12-09: the runtime reaches the broker through a loopback-only published port with a runtime-held admin password, instead of a helper container; amends "no host port" ("Loopback admin port (Recommended)").
 - 2026-12-09: the first event-delivery slice is Calendar → Organisation, not People first ("yes, as recommended").
 - 2026-12-09: the runtime owns one NATS JetStream container on its own network ("yes, as recommended").
@@ -151,6 +162,18 @@ These details were chosen while building. They are not separate decisions by the
   - A consumer of an uninstalled source is created once that source's stream exists.
   - With no widget declaring events, no broker is started.
 - **Failures:** a broker that cannot be reached never fails an installation. The failure is logged, the widget still starts with its credentials, and the plan is applied again at each safety rescan until it succeeds.
+- **Snapshot relay (increment 5):**
+  - A consumer asks for a source's snapshot with a NATS request on `_MYSHELL.snapshot.<source>`. Each consumer may publish only to the snapshot subjects of the sources it consumes.
+  - The runtime answers as the admin user: it calls the snapshot route in the source's manifest, as it relays capability calls.
+  - The runtime replies with the header `MyShell-Snapshot: waiting` when the source is not installed or not ready, declares no snapshot, or fails to serve it. Nothing answers while the runtime is down.
+  - In both cases the consumer asks again after its retry delay, and consumes no events until the snapshot is applied.
+  - The runtime starts serving with itself, waits for the broker to run, and connects afresh when the connection is lost, because a restarted broker may publish a new loopback port.
+- **Bootstrap once:** a consumer counts as bootstrapped once its inbox records a position for the source, even position 0. It applies the snapshot and records the position in one transaction.
+- **Consumer transactions** are immediate (`BEGIN IMMEDIATE`). An applier reads, then writes, and must not fail to upgrade its lock behind another writer.
+- **Organisation's outbox:** Organisation's facts move to the shared `event_outbox`.
+  - Facts already in its old `outbox` table are moved on first open, keeping their positions, and the old table is dropped. They are published once delivery runs.
+  - `/api/facts` and `/api/snapshot` read the shared outbox. A fact's effective date comes from its data.
+- **Unknown types:** a `calendar.*` type Organisation does not know is recorded as seen and otherwise ignored.
 
 ## Verification
 
@@ -216,7 +239,28 @@ In progress (2026-12-09).
     - a restart re-applying the plan with the same credentials;
     - an unreachable broker not stopping an install, with provisioning retried at the next rescan.
 - Not yet proven in real containers: a widget container reaching the broker through the `broker` alias with its credentials. Increment 6 covers that end to end with Calendar and Organisation.
-- Not yet built: Organisation consumption and bootstrap, the runtime-relayed snapshot, the AsyncAPI payload documents, end-to-end tests and scripts.
+- Increment 5, Organisation as consumer and the runtime-relayed snapshot (Organisation changes, Bootstrap, the parts of AC-1, AC-2, AC-9, AC-11, AC-12 and AC-13 testable without both widgets in containers). Tests, all passing on 2026-12-09:
+  - `tests/Organisation/Organisation.Domain.Tests` (102): `CalendarReplicaTests` cover:
+    - inactive calendars shown, not flagged and still assignable;
+    - renames and reactivation applied, stale versions ignored;
+    - retirement recorded, even for an unknown calendar, and final;
+    - bootstrap authoritative: used calendars missing from the snapshot kept as retired, unused ones dropped.
+  - `SampleOrganisationTests`: the sample creates no calendars; Brisbane gets an unretired **Aussie** when known, otherwise none; Paris gets none.
+  - `tests/Organisation/Organisation.Infrastructure.Tests` (9): facts go to the shared outbox with UUIDv7 ids; an older database's facts move across keeping their positions; a change inside a consumer's transaction commits or rolls back with it.
+  - `tests/Organisation/Organisation.Tests` (10), `EventTests` cover:
+    - calendar events applied once each over HTTP views;
+    - bootstrap from a snapshot, then skipping covered events;
+    - `/health` reporting `events: disconnected` standalone;
+    - the valid version 2 manifest.
+  - `tests/Organisation/Organisation.Ui.Tests` (26): "(inactive)" in the location tree and the calendar picker.
+  - `tests/Platform/Widget.Events.Tests` (21, real NATS): bootstrapping once, waiting while told to or while nothing answers, applying only later events, and a failed snapshot recording nothing.
+  - `tests/Platform/Widget.Contracts.Tests` (111): the snapshot subject and waiting header.
+  - `tests/Runtime/Runtime.Domain.Tests` (65): consumers may ask only for their sources' snapshots.
+  - `tests/Runtime/Runtime.Infrastructure.Tests` (18, real Podman): the broker serves snapshot requests once running, answers "waiting" and then the snapshot, and refuses a request for a source the widget does not consume.
+  - `tests/Runtime/Runtime.Tests` (47): `SnapshotRelayTests`. `FaultTests` (unhealthy) failed once and passed on rerun, a known intermittent failure.
+  - `tests/Runtime/Runtime.Acceptance` `EventSnapshots.feature` (3): relaying to the declared route, and waiting while the source is absent or failing. 67 scenarios pass. The symlink scenario still needs Windows privilege.
+  - Calendar's domain (113) and HTTP (53) suites still pass.
+- Not yet built: the AsyncAPI payload documents, the end-to-end tests with both widgets in containers (AC-1, AC-2, AC-6 in full), the scenario script and the developer-tools event view (AC-14).
 
 ## Usage guide
 

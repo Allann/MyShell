@@ -110,9 +110,10 @@ public sealed class RuntimeWorld : IAsyncDisposable
         await PublishDeclaration(id, change: release => release with { Manifest = WithCapability(id) });
     }
 
-    /// <summary>Publishes a contract version 2 release declaring these events; its container serves the same manifest.</summary>
-    public async Task PublishWithEvents(string id, WidgetEvents events)
+    /// <summary>Publishes a contract version 2 release declaring these events; its container serves the same manifest, and with a backend its real routes.</summary>
+    public async Task PublishWithEvents(string id, WidgetEvents events, WidgetBackend? backend = null)
     {
+        if (backend is not null) Containers.HostPorts[ImageOf(id)] = backend.Port;
         var manifest = ManifestFor(id) with { ContractVersion = 2, Events = events };
         Serve(id, manifest);
         await PublishArchive(id);

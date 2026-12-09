@@ -20,6 +20,8 @@ public sealed class Containers(IConfiguration configuration, Registry registry, 
     private readonly ConcurrentDictionary<string, Endpoint> _endpoints = new();
     // Capability relay only; probes go through IWidgetProbe.
     private readonly HttpClient _http = new(new SocketsHttpHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(1) };
+    // Snapshot relay: a whole source's state, answered within a consumer's broker request timeout.
+    private readonly HttpClient _snapshots = new(new SocketsHttpHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(4) };
     public string? Address(string id) => _endpoints.GetValueOrDefault(id)?.Address;
     private string ShellOrigin => configuration["Shell:Origin"] ?? "https://shell.dev.localhost:7443";
 
@@ -149,6 +151,35 @@ public sealed class Containers(IConfiguration configuration, Registry registry, 
         }
     }
 
+    /// <summary>
+    /// Reads a source's snapshot from the route its manifest declares, for a consumer bootstrapping its copy. Null means
+    /// "wait": the source is not installed, not ready, declares no snapshot or cannot serve it now. Reading has no effect,
+    /// so the consumer simply asks again.
+    /// </summary>
+    public async Task<byte[]?> ReadSnapshot(string source, CancellationToken token)
+    {
+        var widget = registry.Read().Widgets.SingleOrDefault(w => w.Id == source);
+        if (widget?.Lifecycle is not WidgetLifecycle.Ready ready || ready.Serving.Manifest.Events?.Snapshot is not { } route
+            || !_endpoints.TryGetValue(source, out var endpoint) || endpoint.Address is null) return null;
+        try
+        {
+            using var response = await _snapshots.GetAsync(endpoint.Address + route, token);
+            if (!response.IsSuccessStatusCode)
+            {
+                registry.Log(source, $"Snapshot unavailable ({(int)response.StatusCode}); the consumer will ask again");
+                return null;
+            }
+            var body = await response.Content.ReadAsByteArrayAsync(token);
+            registry.Log(source, "Snapshot relayed to a consumer");
+            return body;
+        }
+        catch (Exception error) when (error is HttpRequestException || (error is OperationCanceledException && !token.IsCancellationRequested))
+        {
+            registry.Log(source, "Snapshot unavailable; the consumer will ask again");
+            return null;
+        }
+    }
+
     public async Task Refresh(InstalledWidget widget, CancellationToken token)
     {
         if (widget.Lifecycle is not (WidgetLifecycle.Ready or WidgetLifecycle.Unavailable) || !_endpoints.TryGetValue(widget.Id, out var endpoint)) return;
@@ -185,7 +216,11 @@ public sealed class Containers(IConfiguration configuration, Registry registry, 
         catch (InvalidOperationException error) { registry.Log("runtime", error.Message); }
     }
 
-    public void Dispose() => _http.Dispose();
+    public void Dispose()
+    {
+        _http.Dispose();
+        _snapshots.Dispose();
+    }
 
     /// <summary>Relays a widget capability response (status, content type, body) unchanged.</summary>
     private sealed record RelayedResponse(int StatusCode, string? ContentType, byte[] Body) : IResult

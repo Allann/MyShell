@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><TreatWarningsAsErrors>true</TreatWarningsAsErrors><RootNamespace>MyShell.Organisation</RootNamespace><WidgetSdkRoot>$(MSBuildThisFileDirectory)../../Platform/WidgetSdk/</WidgetSdkRoot></PropertyGroup>
-  <ItemGroup><ProjectReference Include="../Organisation.Domain/Organisation.Domain.csproj"/><ProjectReference Include="../Organisation.Infrastructure/Organisation.Infrastructure.csproj"/><ProjectReference Include="../../Platform/Widget.Contracts/Widget.Contracts.csproj"/></ItemGroup>
+  <ItemGroup><ProjectReference Include="../Organisation.Domain/Organisation.Domain.csproj"/><ProjectReference Include="../Organisation.Infrastructure/Organisation.Infrastructure.csproj"/><ProjectReference Include="../../Platform/Widget.Contracts/Widget.Contracts.csproj"/><ProjectReference Include="../../Platform/Widget.Events/Widget.Events.csproj"/></ItemGroup>
   <ItemGroup><WidgetSdkSource Include="$(WidgetSdkRoot)src/**/*.ts;$(WidgetSdkRoot)package.json;$(WidgetSdkRoot)tsconfig.json"/><Content Remove="wwwroot/sdk/**;wwwroot/.vite/**"/></ItemGroup>
   <Target Name="BuildWidgetSdk" BeforeTargets="BeforeBuild" Inputs="@(WidgetSdkSource)" Outputs="$(WidgetSdkRoot)dist/index.js">
     <Exec Condition="!Exists('$(WidgetSdkRoot)node_modules')" Command="npm ci --no-audit --no-fund" WorkingDirectory="$(WidgetSdkRoot)"/><Exec Command="npm run build" WorkingDirectory="$(WidgetSdkRoot)"/>

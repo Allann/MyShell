@@ -54,7 +54,7 @@ public class DesignationAndCalendarTests
     {
         var x = Build();
         var (aussie, floor) = (CalendarId.New(), LocationId.New());
-        var s = x.Structure.KnowCalendar(aussie, 1, Code.Parse("AUS")!.Value, Name.Parse("Aussie")!.Value);
+        var s = x.Structure.KnowCalendar(aussie, 1, Name.Parse("Aussie")!.Value);
         s = Accept(s.ChangeLocation(x.Brisbane, Revision.Initial, Location("BNE", calendar: aussie), Jan1));
         s = Accept(s.CreateLocation(floor, Location("F1", x.Brisbane, LocationType.Floor), Jan1));
         s = Accept(s.LinkUnitLocation(x.Ops, floor, Jan1));

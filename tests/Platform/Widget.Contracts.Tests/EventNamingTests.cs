@@ -21,4 +21,11 @@ public class EventNamingTests
         Assert.Equal("nats://broker:4222", EventNaming.BrokerUrl);
         Assert.Equal(("Events__Url", "Events__User", "Events__Password"), (EventNaming.UrlVariable, EventNaming.UserVariable, EventNaming.PasswordVariable));
     }
+
+    [Fact]
+    public void A_consumer_asks_the_runtime_for_a_sources_snapshot_on_a_runtime_subject_and_may_be_told_to_wait()
+    {
+        Assert.Equal("_MYSHELL.snapshot.calendars", EventNaming.SnapshotSubject("calendars"));
+        Assert.Equal(("MyShell-Snapshot", "waiting"), (EventNaming.SnapshotStatusHeader, EventNaming.SnapshotWaiting));
+    }
 }

@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json.Nodes;
 using MyShell.Runtime.Domain;
+using MyShell.WidgetContracts;
 using NATS.Client.Core;
 using NATS.Client.JetStream;
 using NATS.Client.JetStream.Models;
@@ -22,6 +23,8 @@ public sealed class PodmanEventBroker(PodmanOptions podman, string resourcePrefi
     private const string AdminUser = "admin";
     private const string ConfigPath = "/etc/nats/myshell.conf";
     private static readonly TimeSpan ConnectDeadline = TimeSpan.FromSeconds(30);
+    /// <summary>How often snapshot serving looks for a broker to serve on, and checks that its connection is still open.</summary>
+    internal static TimeSpan ServeCheckInterval { get; set; } = TimeSpan.FromSeconds(1);
     private readonly PodmanCli _cli = new(podman);
     private string Container => resourcePrefix + "-broker";
     private string Volume => resourcePrefix + "-broker";
@@ -56,6 +59,75 @@ public sealed class PodmanEventBroker(PodmanOptions podman, string resourcePrefi
         else await _cli.Run(token, "start", Container);
         await using var admin = await ConnectAdmin(token);
         await Provision(admin.CreateJetStreamContext(), plan, token);
+    }
+
+    public async Task ServeSnapshots(Func<string, CancellationToken, Task<byte[]?>> read, CancellationToken token)
+    {
+        try
+        {
+            while (true)
+            {
+                try
+                {
+                    if (await IsRunning(token)) await ServeWhileConnected(read, token);
+                }
+                // Not running yet, gone, or unreachable: look again shortly; consumers keep asking meanwhile.
+                catch (Exception error) when (error is NatsException or InvalidOperationException) { }
+                await Task.Delay(ServeCheckInterval, token);
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+    }
+
+    private async Task<bool> IsRunning(CancellationToken token) =>
+        await Inspect(token) is { } existing
+        && existing["Config"]?["Labels"]?[OwnershipLabel]?.GetValue<string>() == resourcePrefix
+        && (existing["State"]?["Running"]?.GetValue<bool>() ?? false);
+
+    /// <summary>
+    /// Serves until the connection has been lost for a whole check interval: a restarted broker may publish a new
+    /// loopback port, so serving connects afresh rather than retrying the old address.
+    /// </summary>
+    private async Task ServeWhileConnected(Func<string, CancellationToken, Task<byte[]?>> read, CancellationToken token)
+    {
+        await using var admin = await ConnectAdmin(token);
+        using var lost = CancellationTokenSource.CreateLinkedTokenSource(token);
+        var prefix = EventNaming.SnapshotSubject("");
+        await using var subscription = await admin.Connection.SubscribeCoreAsync<byte[]>(EventNaming.SnapshotSubject("*"), cancellationToken: token);
+        var watching = Watch(admin.Connection, lost);
+        try
+        {
+            await foreach (var request in subscription.Msgs.ReadAllAsync(lost.Token))
+            {
+                if (request.ReplyTo is null) continue;
+                byte[]? body;
+                try { body = await read(request.Subject[prefix.Length..], token); }
+                catch (Exception error) when (error is not OperationCanceledException) { body = null; }
+                await request.ReplyAsync(body ?? [], headers: body is null ? new NatsHeaders { [EventNaming.SnapshotStatusHeader] = EventNaming.SnapshotWaiting } : null,
+                    cancellationToken: token);
+            }
+        }
+        catch (OperationCanceledException) when (!token.IsCancellationRequested) { }
+        finally
+        {
+            await lost.CancelAsync();
+            await watching;
+        }
+    }
+
+    private static async Task Watch(INatsConnection connection, CancellationTokenSource lost)
+    {
+        var closedChecks = 0;
+        try
+        {
+            while (closedChecks < 2)
+            {
+                await Task.Delay(ServeCheckInterval, lost.Token);
+                closedChecks = connection.ConnectionState == NatsConnectionState.Open ? 0 : closedChecks + 1;
+            }
+            await lost.CancelAsync();
+        }
+        catch (OperationCanceledException) { }
     }
 
     private async Task<JsonNode?> Inspect(CancellationToken token)

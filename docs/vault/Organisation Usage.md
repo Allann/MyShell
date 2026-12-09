@@ -8,6 +8,8 @@ The [Organisation widget](../features/organisation-widget.md) keeps an
 effective-dated structure: units, positions, locations, placements and reporting
 lines. It adds a working HR foundation widget to the [[Project Goal]] and runs on
 its own. You need neither People nor a Calendar release (see [[HR Widget Catalogue]]).
+With a Calendar release installed, its calendars come from Calendar (see
+[Calendars from Calendar](#calendars-from-calendar)).
 
 This guide covers slice 1. The domain, storage, API and views pass their automated
 tests, and the packaged image has been run and probed. Using it inside the shell in
@@ -56,8 +58,12 @@ Every name ends in "(sample)". It covers every agreed case:
 - the **HR** designation on People & Culture;
 - a future move: Platform moves under Technology on the first of next month.
 
-The locations are Brisbane (calendar **Aussie (sample)**), with Tower One and Levels
-10 and 11 inheriting it, and Paris (**France (sample)**).
+The locations are Brisbane, with Tower One and Levels 10 and 11, and Paris. The
+sample creates no calendars. Brisbane gets Calendar's calendar named **Aussie** when
+Organisation already knows it and it isn't retired, and its floors inherit it.
+Otherwise Brisbane has no calendar. Paris never gets one. ~~Brisbane (calendar
+**Aussie (sample)**) and Paris (**France (sample)**).~~ Changed 2026-12-09 by
+[event delivery](../features/event-delivery.md).
 
 Loading again adds only records whose codes are missing. It never changes your edits.
 
@@ -77,6 +83,8 @@ command. Change the date to see the structure on any past or future day.
 - **Locations**: the location tree with each location's calendar, marked
   *(inherited)* when it comes from an ancestor, plus its zone, address and units.
   **Needs attention: calendar retired** flags a location whose calendar is retired.
+  A calendar Calendar has deactivated shows as "Name (inactive)". It flags nothing
+  and can still be chosen. Retired calendars can't be newly chosen.
 - **Reporting line**: choose a person to see their managers, the managing position
   and each step taken. For example: "Unit head: Support Lead (SUP-LEAD), vacant, so
   the line escalates". A person with no manager is told so.
@@ -107,13 +115,39 @@ All routes are under `/api` and accept `?asAt=yyyy-MM-dd` where a date applies.
 | Placements | as above, but `POST /{id}/end` |
 | Unit–location links | `GET /unit-locations` · `POST /unit-locations` · `POST /unit-locations/end` |
 | People | `GET /people` · `GET /people/{id}/reporting-line` |
-| Calendars | `GET /calendars` |
+| Calendars | `GET /calendars`: id, name, `isActive`, `isRetired` |
 | Publishing | `GET /snapshot` · `GET /facts?after=&limit=` |
 | Developer | `POST /sample` |
+
+`GET /health` answers `{"events": "connected"}` or `{"events": "disconnected"}`.
 
 Errors are ProblemDetails with a snake_case `code`. Conflicts such as
 `stale_revision` return 409, other rule breaches return 400, and an unknown record
 returns 404.
+
+## Calendars from Calendar
+
+Organisation's calendar list is a copy of Calendar's calendars: id, name, whether
+each is active or retired, and its version. When the runtime gives Organisation broker
+settings, it does the following:
+- On first start it asks the runtime for Calendar's snapshot and makes its copy
+  exactly that. While Calendar isn't installed or ready it waits and asks again.
+- A calendar a location still uses but that is missing from the snapshot is kept by
+  name and marked retired.
+- From then on it applies `calendar.created`, `calendar.changed` and
+  `calendar.retired` once each, in order. It skips any event the snapshot already
+  covered.
+- It publishes its own facts (see the
+  [agreement](../features/organisation-widget.md)) through the same broker.
+
+Without broker settings it runs standalone and reports `events: disconnected`.
+Calendars then come only from data already stored.
+
+Each part is covered by automated tests: against a real NATS broker, through the
+runtime's relay, and in Organisation's HTTP host. Running Calendar and Organisation
+together in the shell is the
+[event-delivery](../features/event-delivery.md) feature's next increment, and has
+not been done yet.
 
 ## Checks
 
@@ -128,10 +162,11 @@ prepares the release and checks the bundled SDK. Last run 2026-12-09: 95 domain,
 
 ## Limitations in slice 1
 
-- **No event delivery.** Calendar and People don't publish to Organisation yet. Its
-  calendars and people come only from the sample. Real people can't be placed until
-  the platform event-delivery feature exists. The facts Organisation publishes are
-  recorded and served at `/api/facts`, but nothing consumes them yet.
+- ~~**No event delivery.** Calendar and People don't publish to Organisation yet.~~
+  Calendars now arrive from Calendar (above), not yet checked end to end.
+  **No People.** People come only from the sample. Real people can't be placed until
+  the People widget exists. Organisation's facts are published to the broker, and
+  served at `/api/facts`, but nothing consumes them yet.
 - **No editing rights.** Any signed-in user can edit. Authorization must exist before
   shared use with real HR data.
 - **Not yet checked in the shell.** Install, command and view use in Chrome inside the

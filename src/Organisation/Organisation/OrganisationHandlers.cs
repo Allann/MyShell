@@ -185,7 +185,7 @@ internal static partial class OrganisationApi
 
     private static async Task<IResult> ListCalendars(IOrganisationStore store, CancellationToken ct) =>
         Json((await store.ReadAsync(ct)).ToDocument().Calendars
-            .OrderBy(c => c.Name.Value, StringComparer.CurrentCultureIgnoreCase).Select(c => new { c.Id, c.Code, c.Name, c.IsRetired }));
+            .OrderBy(c => c.Name.Value, StringComparer.CurrentCultureIgnoreCase).Select(c => new { c.Id, c.Name, c.IsActive, c.IsRetired }));
 
     private static async Task<IResult> GetReportingLine(Guid id, DateOnly? asAt, IOrganisationStore store, TimeProvider clock, CancellationToken ct)
     {

@@ -10,8 +10,8 @@ public class LocationCalendarTests
     private static readonly CalendarId Aussie = CalendarId.New(), France = CalendarId.New();
 
     private static Structure WithCalendars() => Structure.Empty
-        .KnowCalendar(Aussie, version: 1, Code.Parse("AUS")!.Value, Name.Parse("Aussie")!.Value)
-        .KnowCalendar(France, version: 1, Code.Parse("FRA")!.Value, Name.Parse("France")!.Value);
+        .KnowCalendar(Aussie, version: 1, Name.Parse("Aussie")!.Value)
+        .KnowCalendar(France, version: 1, Name.Parse("France")!.Value);
 
     [Fact]
     public void A_location_can_only_reference_a_calendar_in_the_replica()
@@ -68,9 +68,9 @@ public class LocationCalendarTests
     [Fact]
     public void Duplicate_or_older_calendar_facts_change_nothing()
     {
-        var s = WithCalendars().KnowCalendar(Aussie, version: 3, Code.Parse("AUS")!.Value, Name.Parse("Aussie renamed")!.Value);
+        var s = WithCalendars().KnowCalendar(Aussie, version: 3, Name.Parse("Aussie renamed")!.Value);
 
-        s = s.KnowCalendar(Aussie, version: 2, Code.Parse("AUS")!.Value, Name.Parse("Stale")!.Value).RetireCalendar(Aussie, version: 3);
+        s = s.KnowCalendar(Aussie, version: 2, Name.Parse("Stale")!.Value).RetireCalendar(Aussie, version: 3);
 
         Assert.Equal(("Aussie renamed", false), (s.Calendar(Aussie)!.Name.Value, s.Calendar(Aussie)!.IsRetired));
     }

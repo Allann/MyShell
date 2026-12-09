@@ -28,11 +28,11 @@ public sealed partial class Structure
 
     private static readonly (string Code, string Name, LocationType Type, string? Parent, string? Calendar, string? Zone, string? Address)[] SampleLocations =
     [
-        ("BNE", "Brisbane", LocationType.Site, null, "AUS", "Australia/Brisbane", "100 Example Street, Brisbane"),
+        ("BNE", "Brisbane", LocationType.Site, null, "Aussie", "Australia/Brisbane", "100 Example Street, Brisbane"),
         ("BNE-T1", "Tower One", LocationType.Building, "BNE", null, null, null),
         ("BNE-L10", "Level 10", LocationType.Floor, "BNE-T1", null, null, null),
         ("BNE-L11", "Level 11", LocationType.Floor, "BNE-T1", null, null, null),
-        ("PAR", "Paris", LocationType.Site, null, "FRA", "Europe/Paris", "1 Rue d'Exemple, Paris"),
+        ("PAR", "Paris", LocationType.Site, null, null, "Europe/Paris", "1 Rue d'Exemple, Paris"),
     ];
 
     private static readonly (string Unit, string Location)[] SampleLinks =
@@ -91,15 +91,13 @@ public sealed partial class Structure
 
         public void Load(DateOnly today)
         {
-            s = s.KnowCalendar(SampleId<CalendarId>("calendar:AUS"), 1, Code.Parse("AUS")!.Value, Name.Parse("Aussie (sample)")!.Value)
-                 .KnowCalendar(SampleId<CalendarId>("calendar:FRA"), 1, Code.Parse("FRA")!.Value, Name.Parse("France (sample)")!.Value);
             foreach (var person in SamplePositions.SelectMany(p => p.Holders).Select(h => h.Person).Distinct())
                 s = s.KnowPerson(PersonOf(person), 1, Name.Parse(person + " (sample)")!.Value, baseline, null);
 
             foreach (var u in SampleUnits)
                 Create(u.Code, UnitByCode(u.Code), id => s.CreateUnit(new UnitId(id), new(C(u.Code), N(u.Name), u.Type, u.Parent is { } p ? UnitByCode(p) : null, u.Designation is { } d ? Designation.Parse(d) : null), baseline));
             foreach (var l in SampleLocations)
-                Create(l.Code, LocationByCode(l.Code), id => s.CreateLocation(new LocationId(id), new(C(l.Code), N(l.Name), l.Type, l.Parent is { } p ? LocationByCode(p) : null, l.Address, l.Zone is { } z ? Zone.Parse(z) : null, l.Calendar is { } c ? SampleId<CalendarId>("calendar:" + c) : null), baseline));
+                Create(l.Code, LocationByCode(l.Code), id => s.CreateLocation(new LocationId(id), new(C(l.Code), N(l.Name), l.Type, l.Parent is { } p ? LocationByCode(p) : null, l.Address, l.Zone is { } z ? Zone.Parse(z) : null, l.Calendar is { } c ? CalendarNamed(c) : null), baseline));
             foreach (var (unit, location) in SampleLinks.Where(link => created.Contains(link.Unit) || created.Contains(link.Location)))
                 Apply(s.LinkUnitLocation(UnitByCode(unit)!.Value, LocationByCode(location)!.Value, baseline));
             foreach (var p in SamplePositions)
@@ -137,6 +135,8 @@ public sealed partial class Structure
 
         private UnitId? UnitByCode(string code) => s.units.Values.FirstOrDefault(u => u.Versions.Any(v => v.Details.Code.Matches(C(code))))?.Id;
         private LocationId? LocationByCode(string code) => s.locations.Values.FirstOrDefault(l => l.Versions.Any(v => v.Details.Code.Matches(C(code))))?.Id;
+        /// <summary>Calendar's unretired calendar of this name, when the copy knows one: the sample never invents calendars (event delivery AC-11).</summary>
+        private CalendarId? CalendarNamed(string name) => s.state.Calendars.Values.Where(c => !c.IsRetired && c.Name.Value == name).Select(c => (CalendarId?)c.Id).FirstOrDefault();
         private PositionId? PositionByCode(string code) => s.positions.Values.FirstOrDefault(p => p.Versions.Any(v => v.Details.Code.Matches(C(code))))?.Id;
         private static PersonId PersonOf(string name) => SampleId<PersonId>("person:" + name);
         private static Code C(string value) => Code.Parse(value)!.Value;

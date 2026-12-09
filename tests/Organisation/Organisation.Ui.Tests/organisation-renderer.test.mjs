@@ -61,6 +61,22 @@ test("the locations view flags a retired calendar that needs attention", () => {
   assert.match(html, /Needs attention/);
 });
 
+test("the location editor offers inactive calendars marked as inactive and hides retired ones", () => {
+  const html = renderOrganisation({
+    ...base,
+    calendars: [
+      { id: "aus", name: "Aussie", isActive: true, isRetired: false },
+      { id: "nz", name: "Kiwi", isActive: false, isRetired: false },
+      { id: "old", name: "Old France", isActive: true, isRetired: true },
+    ],
+    editor: { resource: "locations", mode: "create", draft: { code: "", name: "", type: "site", parent: null, address: null, timeZone: null, calendar: null, effectiveFrom: "2026-12-09" }, error: null },
+  });
+
+  assert.match(html, />Aussie</);
+  assert.match(html, />Kiwi \(inactive\)</);
+  assert.doesNotMatch(html, /Old France/);
+});
+
 test("an open editor shows its error and the fields for its resource", () => {
   const html = renderOrganisation({
     ...base,

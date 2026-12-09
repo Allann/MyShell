@@ -1,5 +1,5 @@
 // Pure HTML rendering of view-model state; every action is a data-action, every input a data-field.
-import { stepLabel } from "./organisation-view-model.js";
+import { calendarLabel, stepLabel } from "./organisation-view-model.js";
 
 export const escapeHtml = (value) =>
   String(value ?? "")
@@ -230,7 +230,7 @@ function resourceFields(state, resource, draft, mode) {
         selectField("type", "Type", draft.type, enumOptions(["site", "building", "floor"]), null),
         selectField("parent", "Parent location", draft.parent, locations),
         textField("address", "Address", draft.address), textField("timeZone", "Time zone (e.g. Australia/Brisbane)", draft.timeZone),
-        selectField("calendar", "Calendar (blank inherits the parent's)", draft.calendar, state.calendars.filter((c) => !c.isRetired || c.id === draft.calendar).map((c) => [c.id, c.name]), "Inherit"),
+        selectField("calendar", "Calendar (blank inherits the parent's)", draft.calendar, state.calendars.filter((c) => !c.isRetired || c.id === draft.calendar).map((c) => [c.id, calendarLabel(c)]), "Inherit"),
         ...(mode === "create" ? [dateField("effectiveFrom", "Effective from", draft.effectiveFrom)] : effective),
       ];
     case "placements":

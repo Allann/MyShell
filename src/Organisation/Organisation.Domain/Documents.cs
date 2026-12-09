@@ -9,7 +9,7 @@ public sealed record VersionDocument<T>(DateOnly From, DateOnly To, T Details);
 public sealed record EntityDocument<TId, T>(TId Id, long Revision, IReadOnlyList<VersionDocument<T>> Versions);
 
 public sealed record LinkDocument(UnitId Unit, LocationId Location, DateOnly From, DateOnly To);
-public sealed record CalendarDocument(CalendarId Id, long Version, Code Code, Name Name, bool IsRetired);
+public sealed record CalendarDocument(CalendarId Id, long Version, Name Name, bool IsRetired, bool IsActive = true);
 public sealed record PersonDocument(PersonId Id, long Version, Name Name, DateOnly? Start, DateOnly? End);
 
 /// <summary>Everything Organisation holds, in a plain form that storage adapters can persist and restore.</summary>
@@ -30,7 +30,7 @@ public sealed partial class Structure
         [.. locations.Values.Select(ToDocument)],
         [.. state.Links.Select(l => new LinkDocument(l.Unit, l.Location, l.Period.From, l.Period.To))],
         [.. placements.Values.Select(ToDocument)],
-        [.. state.Calendars.Values.Select(c => new CalendarDocument(c.Id, c.Version, c.Code, c.Name, c.IsRetired))],
+        [.. state.Calendars.Values.Select(c => new CalendarDocument(c.Id, c.Version, c.Name, c.IsRetired, c.IsActive))],
         [.. state.People.Values.Select(p => new PersonDocument(p.Id, p.Version, p.Name, p.Start, p.End))]);
 
     /// <summary>Restores a structure saved with <see cref="ToDocument"/>. Throws <see cref="InvalidDataException"/> when the document is malformed.</summary>
@@ -40,7 +40,7 @@ public sealed partial class Structure
         document.Locations.ToImmutableDictionary(l => l.Id, FromDocument),
         [.. document.Links.Select(l => new UnitLocationLink(l.Unit, l.Location, Checked(l.From, l.To)))],
         document.Placements.ToImmutableDictionary(p => p.Id, FromDocument),
-        document.Calendars.ToImmutableDictionary(c => c.Id, c => new CalendarReplica(c.Id, c.Version, c.Code, c.Name, c.IsRetired)),
+        document.Calendars.ToImmutableDictionary(c => c.Id, c => new CalendarReplica(c.Id, c.Version, c.Name, c.IsActive, c.IsRetired)),
         document.People.ToImmutableDictionary(p => p.Id, p => new PersonReplica(p.Id, p.Version, p.Name, p.Start, p.End))));
 
     private static EntityDocument<TId, T> ToDocument<TId, T>(Entity<TId, T> entity) =>

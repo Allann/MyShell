@@ -28,22 +28,35 @@ public class SampleOrganisationTests
     }
 
     [Fact]
-    public void It_loads_about_25_people_and_two_calendars_labelled_as_sample_data()
+    public void It_loads_about_25_people_labelled_as_sample_data_and_creates_no_calendars()
     {
+        // Calendars come only from Calendar (event delivery AC-11).
         var document = Sample.ToDocument();
         Assert.InRange(document.People.Count, 20, 30);
         Assert.All(document.People, p => Assert.EndsWith("(sample)", p.Name.Value));
-        Assert.Equal(["Aussie (sample)", "France (sample)"], document.Calendars.Select(c => c.Name.Value).Order());
+        Assert.Empty(document.Calendars);
     }
 
     [Fact]
-    public void Brisbane_floors_have_no_calendar_of_their_own_and_inherit_aussie_while_paris_uses_france()
+    public void Brisbane_gets_the_aussie_calendar_when_the_copy_knows_it_and_its_floors_inherit_it_while_paris_gets_none()
     {
-        var floors = Sample.LocationsAsAt(Today).Where(l => l.Details.Type == LocationType.Floor).ToList();
+        var aussie = CalendarId.New();
+        var sample = Accept(Structure.Empty.KnowCalendar(aussie, 1, Name.Parse("Aussie")!.Value).KnowCalendar(CalendarId.New(), 1, Name.Parse("Other")!.Value).WithSampleOrganisation(Today));
+        var floors = sample.LocationsAsAt(Today).Where(l => l.Details.Type == LocationType.Floor).ToList();
         Assert.Equal(2, floors.Count);
         Assert.All(floors, f => Assert.Null(f.Details.Calendar));
-        Assert.All(floors, f => Assert.Equal("Aussie (sample)", Sample.Calendar(Sample.EffectiveCalendar(f.Id, Today)!.Value)!.Name.Value));
-        Assert.Equal("France (sample)", Sample.Calendar(Sample.EffectiveCalendar(LocationByCode(Sample, "PAR").Id, Today)!.Value)!.Name.Value);
+        Assert.All(floors, f => Assert.Equal(aussie, sample.EffectiveCalendar(f.Id, Today)));
+        Assert.Equal(aussie, LocationByCode(sample, "BNE").Details.Calendar);
+        Assert.Null(sample.EffectiveCalendar(LocationByCode(sample, "PAR").Id, Today));
+    }
+
+    [Fact]
+    public void Without_an_aussie_calendar_in_the_copy_brisbane_gets_no_calendar()
+    {
+        Assert.Null(LocationByCode(Sample, "BNE").Details.Calendar);
+        var retired = CalendarId.New();
+        var sample = Accept(Structure.Empty.KnowCalendar(retired, 1, Name.Parse("Aussie")!.Value).RetireCalendar(retired, 2).WithSampleOrganisation(Today));
+        Assert.Null(LocationByCode(sample, "BNE").Details.Calendar);
     }
 
     [Fact]

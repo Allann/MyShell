@@ -40,14 +40,14 @@ public class BrokerPlanTests
     }
 
     [Fact]
-    public void A_consumer_gets_a_durable_consumer_per_source_and_may_read_only_those()
+    public void A_consumer_gets_a_durable_consumer_per_source_and_may_read_only_those_and_ask_for_their_snapshots()
     {
         var plan = BrokerPlan.For([new BrokerMember(Calendars, "a"), new BrokerMember(Organisation, "b")]);
         var organisation = plan.Users.Single(u => u.Name == "organisation");
         Assert.Equal([
             "organisation.>",
-            "$JS.API.CONSUMER.INFO.calendars.organisation", "$JS.API.CONSUMER.MSG.NEXT.calendars.organisation", "$JS.ACK.calendars.organisation.>",
-            "$JS.API.CONSUMER.INFO.people.organisation", "$JS.API.CONSUMER.MSG.NEXT.people.organisation", "$JS.ACK.people.organisation.>",
+            "$JS.API.CONSUMER.INFO.calendars.organisation", "$JS.API.CONSUMER.MSG.NEXT.calendars.organisation", "$JS.ACK.calendars.organisation.>", "_MYSHELL.snapshot.calendars",
+            "$JS.API.CONSUMER.INFO.people.organisation", "$JS.API.CONSUMER.MSG.NEXT.people.organisation", "$JS.ACK.people.organisation.>", "_MYSHELL.snapshot.people",
         ], organisation.Publish);
         Assert.Equal(["_INBOX_organisation.>"], organisation.Subscribe);
         Assert.Equal([
@@ -66,7 +66,7 @@ public class BrokerPlanTests
     }
 
     [Fact]
-    public void A_consumer_that_publishes_nothing_may_not_publish_at_all()
+    public void A_consumer_that_publishes_nothing_may_publish_no_events()
     {
         var reader = Manifest("leave", new WidgetEvents([], [new EventSubscription("calendars", ["calendar.retired"])]));
         var user = Assert.Single(BrokerPlan.For([new BrokerMember(reader, "c")]).Users);

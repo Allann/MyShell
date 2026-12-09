@@ -47,9 +47,12 @@ export function structureTree(units, positions, placements, people) {
   return units.filter((u) => !u.details.parent || !known.has(u.details.parent)).map(node).sort(byCode);
 }
 
+/** A calendar's name as shown, marking one Calendar has deactivated. */
+export const calendarLabel = (calendar) => (calendar.isActive === false ? `${calendar.name} (inactive)` : calendar.name);
+
 /** Locations nested by parent, with the calendar in force and whether it is inherited. */
 export function locationTree(locations, calendars, unitNames) {
-  const calendarNames = new Map(calendars.map((c) => [c.id, c.name]));
+  const calendarNames = new Map(calendars.map((c) => [c.id, calendarLabel(c)]));
   const known = new Set(locations.map((l) => l.id));
   const node = (location) => ({
     id: location.id,

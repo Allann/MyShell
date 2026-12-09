@@ -19,7 +19,7 @@ internal sealed record State(
 internal sealed record UnitLocationLink(UnitId Unit, LocationId Location, Period Period);
 
 /// <summary>Organisation's copy of the calendar facts it needs: enough to pick and show a calendar.</summary>
-internal sealed record CalendarReplica(CalendarId Id, long Version, Code Code, Name Name, bool IsRetired);
+internal sealed record CalendarReplica(CalendarId Id, long Version, Name Name, bool IsActive, bool IsRetired);
 
 /// <summary>Organisation's copy of a person's published profile: name and current employment dates.</summary>
 internal sealed record PersonReplica(PersonId Id, long Version, Name Name, DateOnly? Start, DateOnly? End)

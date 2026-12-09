@@ -9,7 +9,10 @@ public sealed record LocationDetails(Code Code, Name Name, LocationType Type, Lo
 public sealed record LocationView(LocationId Id, Revision Revision, LocationDetails Details, bool NeedsAttention);
 
 /// <summary>A calendar as Organisation knows it from Calendar's published facts.</summary>
-public sealed record CalendarView(CalendarId Id, Code Code, Name Name, bool IsRetired);
+public sealed record CalendarView(CalendarId Id, Name Name, bool IsActive, bool IsRetired);
+
+/// <summary>Calendar's published state of one calendar, as carried by its events and snapshot.</summary>
+public sealed record CalendarCopy(CalendarId Id, long Version, Name Name, bool IsActive, bool IsRetired);
 
 /// <summary>Locations (the physical view), their calendar links, the unit–location links and the Calendar replica.</summary>
 public sealed partial class Structure
@@ -118,20 +121,37 @@ public sealed partial class Structure
         return null;
     }
 
-    /// <summary>Applies a published calendar fact. Duplicate or older versions change nothing.</summary>
-    public Structure KnowCalendar(CalendarId id, long version, Code code, Name name) =>
-        state.Calendars.TryGetValue(id, out var known) && known.Version >= version
-            ? this
-            : new(state with { Calendars = state.Calendars.SetItem(id, new CalendarReplica(id, version, code, name, IsRetired: false)) });
+    /// <summary>Applies Calendar's published state of one calendar. Duplicate or older versions change nothing; retirement is final.</summary>
+    public Structure ApplyCalendar(CalendarCopy copy)
+    {
+        if (state.Calendars.TryGetValue(copy.Id, out var known) && known.Version >= copy.Version) return this;
+        var retired = copy.IsRetired || (known?.IsRetired ?? false);
+        return new(state with { Calendars = state.Calendars.SetItem(copy.Id, new CalendarReplica(copy.Id, copy.Version, copy.Name, copy.IsActive, retired)) });
+    }
 
-    /// <summary>Applies <c>calendar.retired</c>: the calendar keeps its name, its locations are flagged and it cannot be newly assigned.</summary>
+    /// <summary>
+    /// Makes the copy exactly Calendar's snapshot. A calendar a location uses that the snapshot no longer holds
+    /// is kept, marked retired, so its locations are flagged; other calendars missing from it are dropped.
+    /// </summary>
+    public Structure BootstrapCalendars(IEnumerable<CalendarCopy> snapshot)
+    {
+        var copies = snapshot.ToDictionary(c => c.Id);
+        var used = locations.Values.SelectMany(l => l.Versions).Select(v => v.Details.Calendar).OfType<CalendarId>().ToHashSet();
+        var calendars = state.Calendars.Where(c => copies.ContainsKey(c.Key) || used.Contains(c.Key))
+            .ToImmutableDictionary(c => c.Key, c => copies.ContainsKey(c.Key) ? c.Value : c.Value with { IsRetired = true });
+        return copies.Values.Aggregate(new Structure(state with { Calendars = calendars }), (s, copy) => s.ApplyCalendar(copy));
+    }
+
+    /// <summary>Applies an active, unretired calendar at <paramref name="version"/>.</summary>
+    public Structure KnowCalendar(CalendarId id, long version, Name name, bool isActive = true) =>
+        ApplyCalendar(new(id, version, name, isActive, IsRetired: false));
+
+    /// <summary>Applies <c>calendar.retired</c> to a known calendar: it keeps its name, its locations are flagged and it cannot be newly assigned.</summary>
     public Structure RetireCalendar(CalendarId id, long version) =>
-        !state.Calendars.TryGetValue(id, out var known) || known.Version >= version
-            ? this
-            : new(state with { Calendars = state.Calendars.SetItem(id, known with { Version = version, IsRetired = true }) });
+        state.Calendars.TryGetValue(id, out var known) ? ApplyCalendar(new(id, version, known.Name, known.IsActive, IsRetired: true)) : this;
 
     public CalendarView? Calendar(CalendarId id) =>
-        state.Calendars.TryGetValue(id, out var c) ? new CalendarView(c.Id, c.Code, c.Name, c.IsRetired) : null;
+        state.Calendars.TryGetValue(id, out var c) ? new CalendarView(c.Id, c.Name, c.IsActive, c.IsRetired) : null;
 
     private bool IsRetired(CalendarId? calendar) => calendar is { } id && state.Calendars.TryGetValue(id, out var c) && c.IsRetired;
 

@@ -32,4 +32,14 @@ public sealed class SimulatedBroker(EffectLog effects) : IEventBroker
         effects.Add("broker " + string.Join(",", plan.Users.Select(user => user.Name)));
         return Task.CompletedTask;
     }
+
+    /// <summary>The relay the runtime serves with; scenarios call <see cref="MyShell.Runtime.Containers.ReadSnapshot"/> directly.</summary>
+    public Func<string, CancellationToken, Task<byte[]?>>? SnapshotReader { get; private set; }
+
+    public async Task ServeSnapshots(Func<string, CancellationToken, Task<byte[]?>> read, CancellationToken token)
+    {
+        SnapshotReader = read;
+        try { await Task.Delay(Timeout.Infinite, token); }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+    }
 }

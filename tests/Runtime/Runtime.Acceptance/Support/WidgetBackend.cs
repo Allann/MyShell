@@ -15,6 +15,8 @@ namespace Runtime.Acceptance.Support;
 public sealed class WidgetBackend : IAsyncDisposable
 {
     public const string CapabilityPath = "/api/evaluate";
+    public const string SnapshotPath = "/events/snapshot";
+    public const string Snapshot = """{"position":2,"calendars":[]}""";
     private readonly WebApplication _app;
     private int _actions;
     private TaskCompletionSource _reply = Released();
@@ -29,6 +31,9 @@ public sealed class WidgetBackend : IAsyncDisposable
 
     /// <summary>The capability still receives each action, but reports it failed.</summary>
     public bool FailActions { get; set; }
+
+    /// <summary>The snapshot route answers 503 instead of <see cref="Snapshot"/>.</summary>
+    public bool FailSnapshot { get; set; }
 
     public void HoldReplies() => _reply = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
     public void ReleaseReplies() => _reply.TrySetResult();
@@ -47,6 +52,7 @@ public sealed class WidgetBackend : IAsyncDisposable
             await backend._reply.Task;
             return backend.FailActions ? Results.Problem("Evaluation failed.", statusCode: 500) : Results.Ok(new { result = 3 });
         });
+        app.MapGet(SnapshotPath, () => backend.FailSnapshot ? Results.StatusCode(503) : Results.Text(Snapshot, "application/json"));
         app.MapFallback((HttpContext context) =>
         {
             backend.Requests.Enqueue((context.Request.Path.Value ?? "", context.Request.Headers.Authorization.ToString()));

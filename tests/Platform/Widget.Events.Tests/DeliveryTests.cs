@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration;
 using MyShell.EventDelivery;
+using MyShell.WidgetContracts;
 using NATS.Client.Core;
 using NATS.Client.JetStream;
 using NATS.Net;
@@ -143,6 +144,57 @@ public sealed class DeliveryTests : IDisposable
         }
     }
 
+    /// <summary>Organisation's side of a snapshot: the names it holds, applied inside the bootstrap transaction.</summary>
+    private static async Task ApplySnapshotAsync(SqliteConnection connection, SqliteTransaction transaction, JsonElement snapshot, CancellationToken ct)
+    {
+        foreach (var name in snapshot.GetProperty("names").EnumerateArray())
+        {
+            await using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = "INSERT INTO applied(name) VALUES ($name)";
+            command.Parameters.AddWithValue("$name", "snapshot:" + name.GetString());
+            await command.ExecuteNonQueryAsync(ct);
+        }
+    }
+
+    /// <summary>Answers snapshot requests for a source as the runtime does: "waiting" for the first <paramref name="waits"/> requests, then the body.</summary>
+    private sealed class SnapshotResponder : IAsyncDisposable
+    {
+        private readonly NatsClient admin;
+        private readonly CancellationTokenSource stop = new();
+        private readonly Task serving;
+        public int Requests;
+
+        public SnapshotResponder(NatsBroker broker, string source, object body, int waits = 0)
+        {
+            admin = broker.Admin();
+            var ready = new TaskCompletionSource();
+            serving = Task.Run(async () =>
+            {
+                await using var subscription = await admin.Connection.SubscribeCoreAsync<byte[]>(EventNaming.SnapshotSubject(source), cancellationToken: stop.Token);
+                ready.SetResult();
+                await foreach (var request in subscription.Msgs.ReadAllAsync(stop.Token))
+                {
+                    if (Interlocked.Increment(ref Requests) <= waits)
+                        await request.ReplyAsync(Array.Empty<byte>(), headers: new NatsHeaders { [EventNaming.SnapshotStatusHeader] = EventNaming.SnapshotWaiting });
+                    else
+                        await request.ReplyAsync(JsonSerializer.SerializeToUtf8Bytes(body));
+                }
+            });
+            Ready = ready.Task;
+        }
+
+        public Task Ready { get; }
+
+        public async ValueTask DisposeAsync()
+        {
+            await stop.CancelAsync();
+            try { await serving; } catch (OperationCanceledException) { }
+            await admin.DisposeAsync();
+            stop.Dispose();
+        }
+    }
+
     private static async Task Until(Func<Task<bool>> condition)
     {
         var deadline = DateTime.UtcNow.AddSeconds(20);
@@ -257,6 +309,67 @@ public sealed class DeliveryTests : IDisposable
 
         Assert.Equal(["Depot"], await replica.AppliedAsync());
         Assert.Equal(2, await consumer.PositionAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task A_consumer_bootstraps_once_from_the_relayed_snapshot_waiting_until_it_is_available_then_applies_only_later_events()
+    {
+        var (broker, organisation, replica) = await PublisherAndConsumerAsync();
+        await using var _ = broker;
+        await PublishAsync(broker, "Workshop", "Office", "Depot");
+        await using var client = broker.As("organisation");
+        await using (var responder = new SnapshotResponder(broker, "calendars", new { position = 2, names = new[] { "Workshop", "Office" } }, waits: 1))
+        {
+            await responder.Ready;
+            using var stop = new CancellationTokenSource();
+            var running = new EventConsumer("calendars", "organisation", organisation, replica.ApplyAsync) { Bootstrap = ApplySnapshotAsync, RetryDelay = TimeSpan.FromMilliseconds(100) }
+                .RunAsync(client.CreateJetStreamContext(), stop.Token);
+
+            await Until(async () => (await replica.AppliedAsync()).Length == 3 && await broker.PendingAcknowledgementsAsync("calendars", "organisation") == 0);
+            Assert.Equal(["snapshot:Workshop", "snapshot:Office", "Depot"], await replica.AppliedAsync());
+            Assert.Equal(2, responder.Requests);
+            await stop.CancelAsync(); await running;
+        }
+
+        // A restarted consumer that has bootstrapped already never asks again.
+        await using var silent = new SnapshotResponder(broker, "calendars", new { position = 0, names = new[] { "Again" } });
+        await silent.Ready;
+        await PublishAsync(broker, "Annex");
+        using var again = new CancellationTokenSource();
+        var restarted = new EventConsumer("calendars", "organisation", organisation, replica.ApplyAsync) { Bootstrap = ApplySnapshotAsync }
+            .RunAsync(client.CreateJetStreamContext(), again.Token);
+        await Until(async () => (await replica.AppliedAsync()).Length == 4);
+        Assert.Equal(0, silent.Requests);
+        await again.CancelAsync(); await restarted;
+    }
+
+    [Fact]
+    public async Task A_consumer_keeps_asking_while_no_runtime_answers_and_a_snapshot_that_fails_to_apply_records_nothing()
+    {
+        var (broker, organisation, replica) = await PublisherAndConsumerAsync();
+        await using var _ = broker;
+        await using var client = broker.As("organisation");
+        var failures = 1;
+        var consumer = new EventConsumer("calendars", "organisation", organisation, replica.ApplyAsync)
+        {
+            Bootstrap = async (connection, transaction, snapshot, ct) =>
+            {
+                await ApplySnapshotAsync(connection, transaction, snapshot, ct);
+                if (failures-- > 0) throw new InvalidOperationException("Replica unavailable");
+            },
+            RetryDelay = TimeSpan.FromMilliseconds(100),
+        };
+        using var stop = new CancellationTokenSource();
+        var running = consumer.RunAsync(client.CreateJetStreamContext(), stop.Token);
+        await Task.Delay(500);
+        Assert.Empty(await replica.AppliedAsync());
+
+        await using var responder = new SnapshotResponder(broker, "calendars", new { position = 0, names = new[] { "Workshop" } });
+        await responder.Ready;
+        await Until(async () => (await replica.AppliedAsync()).Length == 1);
+        Assert.Equal(["snapshot:Workshop"], await replica.AppliedAsync());
+        Assert.Equal(2, responder.Requests);
+        await stop.CancelAsync(); await running;
     }
 
     [Fact]

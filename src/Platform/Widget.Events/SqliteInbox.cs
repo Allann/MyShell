@@ -41,6 +41,16 @@ public static class SqliteInbox
         return (long)(await command.ExecuteScalarAsync(ct).ConfigureAwait(false))!;
     }
 
+    /// <summary>Whether a snapshot of the source has been applied, at any position.</summary>
+    public static async Task<bool> IsBootstrappedAsync(SqliteConnection connection, SqliteTransaction? transaction, string source, CancellationToken ct = default)
+    {
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "SELECT EXISTS (SELECT 1 FROM event_sources WHERE source = $source)";
+        command.Parameters.AddWithValue("$source", source);
+        return (long)(await command.ExecuteScalarAsync(ct).ConfigureAwait(false))! == 1;
+    }
+
     public static async Task SetPositionAsync(SqliteConnection connection, SqliteTransaction transaction, string source, long position, CancellationToken ct = default)
     {
         await using var command = connection.CreateCommand();

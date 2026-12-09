@@ -43,7 +43,9 @@ public sealed record BrokerPlan(IReadOnlyList<BrokerUser> Users, IReadOnlyList<B
                 publish.AddRange([
                     $"$JS.API.CONSUMER.INFO.{subscription.From}.{id}",
                     $"$JS.API.CONSUMER.MSG.NEXT.{subscription.From}.{id}",
-                    $"$JS.ACK.{subscription.From}.{id}.>"]);
+                    $"$JS.ACK.{subscription.From}.{id}.>",
+                    // Asks the runtime for the source's snapshot to bootstrap from.
+                    EventNaming.SnapshotSubject(subscription.From)]);
                 consumers.Add(new(subscription.From, id, [.. subscription.Types.Select(type => EventNaming.Subject(subscription.From, type))]));
             }
             users.Add(new(id, member.Password, publish, [EventNaming.InboxPrefix(id) + ".>"]));
