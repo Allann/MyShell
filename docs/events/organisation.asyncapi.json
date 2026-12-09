@@ -1,0 +1,1071 @@
+{
+  "asyncapi": "3.0.0",
+  "info": {
+    "title": "Organisation events",
+    "version": "1.0.0",
+    "description": "Facts the Organisation widget (`organisation`) publishes. Facts are effective-dated: a future-dated change or a correction is published at once, with the date it takes effect. A consumer bootstraps from `GET /api/snapshot`: `{ \"structure\": <whole structure>, \"position\": <outbox position> }`.\n\nEach message travels as a CloudEvents 1.0 envelope in structured JSON mode (content type application/cloudevents+json): `id` (UUIDv7, also the JetStream message id), `source` (the publishing widget id), `type` (the message name), `time`, `sequence` (the publisher's outbox position, increasing) and `data`, described here as the payload. Delivery is at least once and in order per publisher; consumers apply each id once."
+  },
+  "defaultContentType": "application/json",
+  "channels": {
+    "orgUnitCreated": {
+      "address": "organisation.orgUnit.created",
+      "messages": {
+        "orgUnitCreated": {
+          "$ref": "#/components/messages/orgUnitCreated"
+        }
+      }
+    },
+    "orgUnitChanged": {
+      "address": "organisation.orgUnit.changed",
+      "messages": {
+        "orgUnitChanged": {
+          "$ref": "#/components/messages/orgUnitChanged"
+        }
+      }
+    },
+    "orgUnitMoved": {
+      "address": "organisation.orgUnit.moved",
+      "messages": {
+        "orgUnitMoved": {
+          "$ref": "#/components/messages/orgUnitMoved"
+        }
+      }
+    },
+    "orgUnitClosed": {
+      "address": "organisation.orgUnit.closed",
+      "messages": {
+        "orgUnitClosed": {
+          "$ref": "#/components/messages/orgUnitClosed"
+        }
+      }
+    },
+    "positionCreated": {
+      "address": "organisation.position.created",
+      "messages": {
+        "positionCreated": {
+          "$ref": "#/components/messages/positionCreated"
+        }
+      }
+    },
+    "positionChanged": {
+      "address": "organisation.position.changed",
+      "messages": {
+        "positionChanged": {
+          "$ref": "#/components/messages/positionChanged"
+        }
+      }
+    },
+    "positionClosed": {
+      "address": "organisation.position.closed",
+      "messages": {
+        "positionClosed": {
+          "$ref": "#/components/messages/positionClosed"
+        }
+      }
+    },
+    "locationCreated": {
+      "address": "organisation.location.created",
+      "messages": {
+        "locationCreated": {
+          "$ref": "#/components/messages/locationCreated"
+        }
+      }
+    },
+    "locationChanged": {
+      "address": "organisation.location.changed",
+      "messages": {
+        "locationChanged": {
+          "$ref": "#/components/messages/locationChanged"
+        }
+      }
+    },
+    "locationMoved": {
+      "address": "organisation.location.moved",
+      "messages": {
+        "locationMoved": {
+          "$ref": "#/components/messages/locationMoved"
+        }
+      }
+    },
+    "locationClosed": {
+      "address": "organisation.location.closed",
+      "messages": {
+        "locationClosed": {
+          "$ref": "#/components/messages/locationClosed"
+        }
+      }
+    },
+    "placementStarted": {
+      "address": "organisation.placement.started",
+      "messages": {
+        "placementStarted": {
+          "$ref": "#/components/messages/placementStarted"
+        }
+      }
+    },
+    "placementChanged": {
+      "address": "organisation.placement.changed",
+      "messages": {
+        "placementChanged": {
+          "$ref": "#/components/messages/placementChanged"
+        }
+      }
+    },
+    "placementEnded": {
+      "address": "organisation.placement.ended",
+      "messages": {
+        "placementEnded": {
+          "$ref": "#/components/messages/placementEnded"
+        }
+      }
+    },
+    "unitLocationAdded": {
+      "address": "organisation.unitLocation.added",
+      "messages": {
+        "unitLocationAdded": {
+          "$ref": "#/components/messages/unitLocationAdded"
+        }
+      }
+    },
+    "unitLocationRemoved": {
+      "address": "organisation.unitLocation.removed",
+      "messages": {
+        "unitLocationRemoved": {
+          "$ref": "#/components/messages/unitLocationRemoved"
+        }
+      }
+    },
+    "reportingLineChanged": {
+      "address": "organisation.reportingLine.changed",
+      "messages": {
+        "reportingLineChanged": {
+          "$ref": "#/components/messages/reportingLineChanged"
+        }
+      }
+    },
+    "workCalendarChanged": {
+      "address": "organisation.workCalendar.changed",
+      "messages": {
+        "workCalendarChanged": {
+          "$ref": "#/components/messages/workCalendarChanged"
+        }
+      }
+    },
+    "designationChanged": {
+      "address": "organisation.designation.changed",
+      "messages": {
+        "designationChanged": {
+          "$ref": "#/components/messages/designationChanged"
+        }
+      }
+    }
+  },
+  "operations": {
+    "sendOrgUnitCreated": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/orgUnitCreated"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/orgUnitCreated/messages/orgUnitCreated"
+        }
+      ]
+    },
+    "sendOrgUnitChanged": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/orgUnitChanged"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/orgUnitChanged/messages/orgUnitChanged"
+        }
+      ]
+    },
+    "sendOrgUnitMoved": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/orgUnitMoved"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/orgUnitMoved/messages/orgUnitMoved"
+        }
+      ]
+    },
+    "sendOrgUnitClosed": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/orgUnitClosed"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/orgUnitClosed/messages/orgUnitClosed"
+        }
+      ]
+    },
+    "sendPositionCreated": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/positionCreated"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/positionCreated/messages/positionCreated"
+        }
+      ]
+    },
+    "sendPositionChanged": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/positionChanged"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/positionChanged/messages/positionChanged"
+        }
+      ]
+    },
+    "sendPositionClosed": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/positionClosed"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/positionClosed/messages/positionClosed"
+        }
+      ]
+    },
+    "sendLocationCreated": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/locationCreated"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/locationCreated/messages/locationCreated"
+        }
+      ]
+    },
+    "sendLocationChanged": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/locationChanged"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/locationChanged/messages/locationChanged"
+        }
+      ]
+    },
+    "sendLocationMoved": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/locationMoved"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/locationMoved/messages/locationMoved"
+        }
+      ]
+    },
+    "sendLocationClosed": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/locationClosed"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/locationClosed/messages/locationClosed"
+        }
+      ]
+    },
+    "sendPlacementStarted": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/placementStarted"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/placementStarted/messages/placementStarted"
+        }
+      ]
+    },
+    "sendPlacementChanged": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/placementChanged"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/placementChanged/messages/placementChanged"
+        }
+      ]
+    },
+    "sendPlacementEnded": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/placementEnded"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/placementEnded/messages/placementEnded"
+        }
+      ]
+    },
+    "sendUnitLocationAdded": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/unitLocationAdded"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/unitLocationAdded/messages/unitLocationAdded"
+        }
+      ]
+    },
+    "sendUnitLocationRemoved": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/unitLocationRemoved"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/unitLocationRemoved/messages/unitLocationRemoved"
+        }
+      ]
+    },
+    "sendReportingLineChanged": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/reportingLineChanged"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/reportingLineChanged/messages/reportingLineChanged"
+        }
+      ]
+    },
+    "sendWorkCalendarChanged": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/workCalendarChanged"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/workCalendarChanged/messages/workCalendarChanged"
+        }
+      ]
+    },
+    "sendDesignationChanged": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/designationChanged"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/designationChanged/messages/designationChanged"
+        }
+      ]
+    }
+  },
+  "components": {
+    "messages": {
+      "orgUnitCreated": {
+        "name": "orgUnit.created",
+        "title": "orgUnit.created",
+        "summary": "A unit was created.",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "#/components/schemas/UnitFact"
+        }
+      },
+      "orgUnitChanged": {
+        "name": "orgUnit.changed",
+        "title": "orgUnit.changed",
+        "summary": "A unit was changed from the effective date.",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "#/components/schemas/UnitFact"
+        }
+      },
+      "orgUnitMoved": {
+        "name": "orgUnit.moved",
+        "title": "orgUnit.moved",
+        "summary": "A unit was moved to another parent from the effective date.",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "#/components/schemas/UnitFact"
+        }
+      },
+      "orgUnitClosed": {
+        "name": "orgUnit.closed",
+        "title": "orgUnit.closed",
+        "summary": "A unit was closed; details are null.",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "#/components/schemas/UnitFact"
+        }
+      },
+      "positionCreated": {
+        "name": "position.created",
+        "title": "position.created",
+        "summary": "A position was created.",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "#/components/schemas/PositionFact"
+        }
+      },
+      "positionChanged": {
+        "name": "position.changed",
+        "title": "position.changed",
+        "summary": "A position was changed from the effective date.",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "#/components/schemas/PositionFact"
+        }
+      },
+      "positionClosed": {
+        "name": "position.closed",
+        "title": "position.closed",
+        "summary": "A position was closed; details are null.",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "#/components/schemas/PositionFact"
+        }
+      },
+      "locationCreated": {
+        "name": "location.created",
+        "title": "location.created",
+        "summary": "A location was created.",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "#/components/schemas/LocationFact"
+        }
+      },
+      "locationChanged": {
+        "name": "location.changed",
+        "title": "location.changed",
+        "summary": "A location was changed from the effective date.",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "#/components/schemas/LocationFact"
+        }
+      },
+      "locationMoved": {
+        "name": "location.moved",
+        "title": "location.moved",
+        "summary": "A location was moved to another parent from the effective date.",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "#/components/schemas/LocationFact"
+        }
+      },
+      "locationClosed": {
+        "name": "location.closed",
+        "title": "location.closed",
+        "summary": "A location was closed; details are null.",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "#/components/schemas/LocationFact"
+        }
+      },
+      "placementStarted": {
+        "name": "placement.started",
+        "title": "placement.started",
+        "summary": "A placement was started.",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "#/components/schemas/PlacementFact"
+        }
+      },
+      "placementChanged": {
+        "name": "placement.changed",
+        "title": "placement.changed",
+        "summary": "A placement was changed from the effective date.",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "#/components/schemas/PlacementFact"
+        }
+      },
+      "placementEnded": {
+        "name": "placement.ended",
+        "title": "placement.ended",
+        "summary": "A placement was ended; details are null.",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "#/components/schemas/PlacementFact"
+        }
+      },
+      "unitLocationAdded": {
+        "name": "unitLocation.added",
+        "title": "unitLocation.added",
+        "summary": "A unit–location link was added.",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "#/components/schemas/UnitLocationFact"
+        }
+      },
+      "unitLocationRemoved": {
+        "name": "unitLocation.removed",
+        "title": "unitLocation.removed",
+        "summary": "A unit–location link was removed.",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "#/components/schemas/UnitLocationFact"
+        }
+      },
+      "reportingLineChanged": {
+        "name": "reportingLine.changed",
+        "title": "reportingLine.changed",
+        "summary": "A person's reporting line changed: their managing position or its occupants.",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "#/components/schemas/ReportingLineFact"
+        }
+      },
+      "workCalendarChanged": {
+        "name": "workCalendar.changed",
+        "title": "workCalendar.changed",
+        "summary": "A person's work calendar changed.",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "#/components/schemas/WorkCalendarFact"
+        }
+      },
+      "designationChanged": {
+        "name": "designation.changed",
+        "title": "designation.changed",
+        "summary": "A person started or stopped holding a designation, such as HR.",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "#/components/schemas/DesignationFact"
+        }
+      }
+    },
+    "schemas": {
+      "UnitDetails": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "name",
+          "type",
+          "parent",
+          "designation"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Unique code, compared case-insensitively."
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "company",
+              "division",
+              "department",
+              "team"
+            ]
+          },
+          "parent": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "description": "The parent unit."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "designation": {
+            "oneOf": [
+              {
+                "type": "string",
+                "description": "A named role such as HR, upper case."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "PositionDetails": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "title",
+          "fte",
+          "unit",
+          "isHead",
+          "reportsTo"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Unique code, compared case-insensitively."
+          },
+          "title": {
+            "type": "string"
+          },
+          "fte": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "unit": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The unit the position belongs to."
+          },
+          "isHead": {
+            "type": "boolean"
+          },
+          "reportsTo": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "description": "An explicit \"reports to\" position."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "LocationDetails": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "name",
+          "type",
+          "parent",
+          "address",
+          "zone",
+          "calendar"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Unique code, compared case-insensitively."
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "site",
+              "building",
+              "floor"
+            ]
+          },
+          "parent": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "description": "The parent location."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "address": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "zone": {
+            "oneOf": [
+              {
+                "type": "string",
+                "description": "IANA time zone, such as Australia/Brisbane."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "calendar": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "description": "Its own Calendar calendar; null inherits the parent's."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "PlacementDetails": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "person",
+          "position",
+          "location",
+          "fte",
+          "type",
+          "covers",
+          "isPrimary"
+        ],
+        "properties": {
+          "person": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The person (People's id)."
+          },
+          "position": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The position filled."
+          },
+          "location": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Where the person works."
+          },
+          "fte": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "type": {
+            "enum": [
+              "substantive",
+              "acting"
+            ]
+          },
+          "covers": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "description": "For acting cover, the substantive placement covered."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "isPrimary": {
+            "type": "boolean"
+          }
+        }
+      },
+      "UnitFact": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "effective",
+          "unit",
+          "details"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "The event type, repeated."
+          },
+          "effective": {
+            "type": "string",
+            "format": "date",
+            "description": "The first day the fact applies; for a close or end, the first day without it."
+          },
+          "unit": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The unit."
+          },
+          "details": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UnitDetails"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "PositionFact": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "effective",
+          "position",
+          "details"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "The event type, repeated."
+          },
+          "effective": {
+            "type": "string",
+            "format": "date",
+            "description": "The first day the fact applies; for a close or end, the first day without it."
+          },
+          "position": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The position."
+          },
+          "details": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PositionDetails"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "LocationFact": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "effective",
+          "location",
+          "details"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "The event type, repeated."
+          },
+          "effective": {
+            "type": "string",
+            "format": "date",
+            "description": "The first day the fact applies; for a close or end, the first day without it."
+          },
+          "location": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The location."
+          },
+          "details": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LocationDetails"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "PlacementFact": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "effective",
+          "placement",
+          "details"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "The event type, repeated."
+          },
+          "effective": {
+            "type": "string",
+            "format": "date",
+            "description": "The first day the fact applies; for a close or end, the first day without it."
+          },
+          "placement": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The placement."
+          },
+          "details": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PlacementDetails"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "UnitLocationFact": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "effective",
+          "unit",
+          "location"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "The event type, repeated."
+          },
+          "effective": {
+            "type": "string",
+            "format": "date",
+            "description": "The first day the fact applies; for a close or end, the first day without it."
+          },
+          "unit": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The unit."
+          },
+          "location": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The location."
+          }
+        }
+      },
+      "ReportingLineFact": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "effective",
+          "person",
+          "managingPosition",
+          "managers"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "The event type, repeated."
+          },
+          "effective": {
+            "type": "string",
+            "format": "date",
+            "description": "The first day the fact applies; for a close or end, the first day without it."
+          },
+          "person": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The person."
+          },
+          "managingPosition": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "description": "The position that manages them."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "managers": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "description": "A person filling the managing position."
+            },
+            "description": "Empty when the position is vacant all the way up."
+          }
+        }
+      },
+      "WorkCalendarFact": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "effective",
+          "person",
+          "calendar"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "The event type, repeated."
+          },
+          "effective": {
+            "type": "string",
+            "format": "date",
+            "description": "The first day the fact applies; for a close or end, the first day without it."
+          },
+          "person": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The person."
+          },
+          "calendar": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "description": "The effective calendar of their primary placement's location."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "DesignationFact": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "effective",
+          "person",
+          "designation",
+          "held"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "The event type, repeated."
+          },
+          "effective": {
+            "type": "string",
+            "format": "date",
+            "description": "The first day the fact applies; for a close or end, the first day without it."
+          },
+          "person": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The person."
+          },
+          "designation": {
+            "type": "string"
+          },
+          "held": {
+            "type": "boolean",
+            "description": "Whether they hold it from the effective date."
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,6 +1,6 @@
 ---
 status: developed
-status_date: 2026-12-05
+status_date: 2026-12-09
 ---
 # Usage Index
 
@@ -8,6 +8,7 @@ status_date: 2026-12-05
 - [[Spatial Workspace Usage]] — the spatial layout for ultrawide and multi-monitor setups; automated checks pass, manual check on the owner's setups pending.
 - [[Widget SDK]] — what the shared bridge package owns and how widgets bundle it.
 - [[Calendar Usage]] — standalone Calendar management, calculation and calendar retirement; integration verification in progress.
+- [[Events Usage]] — Calendar → Organisation event delivery through the runtime's broker; end-to-end tests pass, check inside the shell pending.
 - [[Organisation Usage]] — standalone, effective-dated organisation structure (slice 1); automated checks pass, check inside the shell pending.
 - [[Podman Spike Usage]] — native per-user feasibility harness.
 - [[Browser Runtime Spike Usage]] — verified local HTTPS browser/runtime slice.

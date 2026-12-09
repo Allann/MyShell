@@ -143,11 +143,9 @@ settings, it does the following:
 Without broker settings it runs standalone and reports `events: disconnected`.
 Calendars then come only from data already stored.
 
-Each part is covered by automated tests: against a real NATS broker, through the
-runtime's relay, and in Organisation's HTTP host. Running Calendar and Organisation
-together in the shell is the
-[event-delivery](../features/event-delivery.md) feature's next increment, and has
-not been done yet.
+Each part is covered by automated tests, including end to end with real Calendar
+and Organisation containers. See [[Events Usage]] for the scenario that installs
+both. Using it inside the shell in Chrome is still a manual check.
 
 ## Checks
 
@@ -163,7 +161,7 @@ prepares the release and checks the bundled SDK. Last run 2026-12-09: 95 domain,
 ## Limitations in slice 1
 
 - ~~**No event delivery.** Calendar and People don't publish to Organisation yet.~~
-  Calendars now arrive from Calendar (above), not yet checked end to end.
+  Calendars now arrive from Calendar (above), verified end to end by automated tests.
   **No People.** People come only from the sample. Real people can't be placed until
   the People widget exists. Organisation's facts are published to the broker, and
   served at `/api/facts`, but nothing consumes them yet.

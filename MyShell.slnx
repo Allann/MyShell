@@ -31,6 +31,7 @@
     <Project Path="tests/Calendar/Calendars.Domain.Tests/Calendars.Domain.Tests.csproj" />
     <Project Path="tests/Calendar/Calendars.Tests/Calendars.Tests.csproj" />
     <Project Path="tests/Calculator/Calculator.Tests/Calculator.Tests.csproj" />
+    <Project Path="tests/EventDelivery/EventDelivery.EndToEnd/EventDelivery.EndToEnd.csproj" />
     <Project Path="tests/Organisation/Organisation.Domain.Tests/Organisation.Domain.Tests.csproj" />
     <Project Path="tests/Organisation/Organisation.Infrastructure.Tests/Organisation.Infrastructure.Tests.csproj" />
     <Project Path="tests/Organisation/Organisation.Tests/Organisation.Tests.csproj" />

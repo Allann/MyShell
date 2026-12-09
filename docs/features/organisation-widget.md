@@ -240,11 +240,10 @@ Event delivery, increment 5 (2026-12-09):
 - The Calendar replica is fed by Calendar's snapshot and events, and the sample no longer creates calendars.
 - Organisation publishes through the shared outbox and declares its events in a version 2 manifest.
 - See the [event-delivery verification](event-delivery.md#verification) for the tests.
-- AC-1's calendar replica and AC-9 are verified per component, but not yet end to end with Calendar in containers.
+- ~~AC-1's calendar replica and AC-9 are verified per component, but not yet end to end with Calendar in containers.~~ Verified end to end with real containers in increment 6.
 
 Not yet verified:
 - install and use inside the shell in Chrome (manual check pending; no browser suite yet);
-- event delivery end to end (AC-1's event-seeded replica, AC-9);
 - AC-10 and AC-11.
 
 ## Usage guide

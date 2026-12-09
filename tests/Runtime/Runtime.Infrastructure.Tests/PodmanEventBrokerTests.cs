@@ -132,9 +132,11 @@ public sealed class PodmanEventBrokerTests : IAsyncLifetime
         await using var organisation = await Connect("organisation", secrets.Password(OrganisationInstallation));
 
         NatsMsg<byte[]> reply = default;
+        // Until serving has subscribed there are no responders, reported either way by the client.
         await Until(async () =>
         {
-            reply = await organisation.Connection.RequestAsync<byte[], byte[]>(EventNaming.SnapshotSubject("calendars"), []);
+            try { reply = await organisation.Connection.RequestAsync<byte[], byte[]>(EventNaming.SnapshotSubject("calendars"), []); }
+            catch (NatsNoRespondersException) { return false; }
             return !reply.HasNoResponders;
         });
         Assert.Equal(EventNaming.SnapshotWaiting, reply.Headers?[EventNaming.SnapshotStatusHeader].ToString());

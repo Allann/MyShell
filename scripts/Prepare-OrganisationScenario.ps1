@@ -1,15 +1,19 @@
 param(
     [string]$ScenarioRoot,
     [string]$ResourcePrefix = 'myshell-organisation',
-    [string]$Connection = 'myshell-spike'
+    [string]$Connection = 'myshell-spike',
+    # Adds the Organisation release to a scenario whose shell is already prepared (used by Prepare-EventsScenario.ps1).
+    [switch]$SkipShell
 )
 # Prepares the first shell scenario plus an Organisation release. Organisation stands alone:
-# no Calendar or People release is needed, and their replicas stay empty until event delivery exists.
+# no Calendar or People release is needed. With Calendar installed too, its calendars arrive by event delivery.
 $ErrorActionPreference = 'Stop'
 $workspace = Split-Path -Parent $PSScriptRoot
 if (!$ScenarioRoot) { $ScenarioRoot = Join-Path $workspace 'artifacts/organisation-scenario' }
 $ScenarioRoot = [IO.Path]::GetFullPath($ScenarioRoot)
-& (Join-Path $PSScriptRoot 'Prepare-FirstShellScenario.ps1') -ScenarioRoot $ScenarioRoot -ResourcePrefix $ResourcePrefix -Connection $Connection
+if (!$SkipShell) {
+    & (Join-Path $PSScriptRoot 'Prepare-FirstShellScenario.ps1') -ScenarioRoot $ScenarioRoot -ResourcePrefix $ResourcePrefix -Connection $Connection
+}
 $podmanCommand = Get-Command podman.exe -ErrorAction SilentlyContinue
 if ($podmanCommand) {
     $podmanExecutable = $podmanCommand.Source

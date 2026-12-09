@@ -1,6 +1,6 @@
 # Event delivery, slice 1: Calendar → Organisation
 
-Status: Agreed, 2026-12-09. In progress.
+Status: Agreed, 2026-12-09. ~~In progress.~~ Developed 2026-12-09: all six increments built and their automated checks pass. Manual check inside the shell in Chrome is pending.
 The owner confirmed shared understanding ("yes, confirmed") on 2026-12-09, after ten questions each answered "yes, as recommended" (question 3 with the correction recorded under Decisions).
 
 ## Problem and outcome
@@ -184,7 +184,7 @@ These details were chosen while building. They are not separate decisions by the
 
 ## Verification
 
-In progress (2026-12-09).
+Developed (2026-12-09).
 - Increment 1, contract version 2 (AC-7, validation part): `tests/Platform/Widget.Contracts.Tests` (108 tests, all passing), including `EventDeclarationTests` (valid publisher and consumer declarations, events needing version 2, malformed type names, patterns and sources, a snapshot needing published types, origin-relative snapshot routes, duplicates, null lists, version 1 manifests keeping their exact JSON shape, round-tripping) and `ReleaseValidationTests` (versions 1 and 2 accepted, 0 and 3 rejected, mismatched release and manifest versions rejected). `SchemaDriftTests` cover the new `WidgetEvents` and `EventSubscription` records and the version and pattern rules. The Widget SDK's generated `contract.ts` is regenerated and builds; shell type-check and 81 unit tests pass; `tests/Runtime/Runtime.Tests` (44) and the acceptance scenario for an unsupported version (now 3) pass.
 - Increment 2, Calendar publishing (AC-8, and Calendar's side of AC-9 and AC-10). Tests:
   - `tests/Platform/Widget.Events.Tests`: 5 tests for the shared SQLite outbox (namespace `MyShell.EventDelivery`).
@@ -245,7 +245,7 @@ In progress (2026-12-09).
     - uninstall removing only the consumer's user and consumers;
     - a restart re-applying the plan with the same credentials;
     - an unreachable broker not stopping an install, with provisioning retried at the next rescan.
-- Not yet proven in real containers: a widget container reaching the broker through the `broker` alias with its credentials. Increment 6 covers that end to end with Calendar and Organisation.
+- ~~Not yet proven in real containers: a widget container reaching the broker through the `broker` alias with its credentials.~~ Proven by increment 6 below.
 - Increment 5, Organisation as consumer and the runtime-relayed snapshot (Organisation changes, Bootstrap, the parts of AC-1, AC-2, AC-9, AC-11, AC-12 and AC-13 testable without both widgets in containers). Tests, all passing on 2026-12-09:
   - `tests/Organisation/Organisation.Domain.Tests` (102): `CalendarReplicaTests` cover:
     - inactive calendars shown, not flagged and still assignable;
@@ -277,8 +277,23 @@ In progress (2026-12-09).
   - `tests/Runtime/Runtime.Acceptance` `EventBroker.feature`: the runtime reports the broker as `provisioned`, `none` or `pending`, then `provisioned` after a retry. 67 scenarios pass; the symlink scenario still needs Windows privilege.
   - Shell: `tests/Platform/Shell.Unit/eventTools.test.ts` (3) covers declarations, broker wording, and newest-first events without payload fields. The type-check and all 84 unit tests pass.
   - **Blocked:** the Playwright spec "developer tools show declared events, broker provisioning and recent events without payloads" is written but cannot launch, because the `chrome` channel isn't installed. Neither can the other shell browser specs.
-- Not yet built: the AsyncAPI payload documents, the end-to-end tests with both widgets in containers (AC-1, AC-2, AC-6 in full) and the scenario script.
+- Increment 6, end to end and documents (AC-1, AC-2 and AC-6 in full; AC-9 and AC-14 across real containers). Tests:
+  - `tests/EventDelivery/EventDelivery.EndToEnd` (3, all passing) runs the real runtime with real Podman, the pinned broker, and Calendar and Organisation images built from the workspace. Each test uses its own prefix and removes its containers, volumes, network and images.
+    - **AC-2:** Organisation installed after Calendar holds an active and an inactive calendar bootstraps from Calendar's snapshot and matches Calendar exactly (id, name, active, retired). It then follows a rename. The runtime reports the broker `provisioned`, and its event list holds the `calendar.changed` envelope with no other fields. Organisation reports `events: connected`. This proves widget containers reach the broker through the `broker` alias with their own credentials.
+    - **AC-1:** a location uses a calendar; Organisation's container is stopped, the calendar retired in Calendar, and the container started again. The location then needs attention.
+    - **AC-6:** uninstalling Organisation removes its consumer on Calendar's stream and its broker login. Calendar's stream stays, and Calendar's next event still crosses the broker.
+  - AsyncAPI 3.0 documents: `docs/events/calendars.asyncapi.json` and `docs/events/organisation.asyncapi.json`. `AsyncApiTests` in `tests/Calendar/Calendars.Tests` (54) and `tests/Organisation/Organisation.Tests` (11) check two things:
+    - the messages are exactly the manifest's published types;
+    - each payload schema's property names, nested `details` included, match the payloads the widget really writes to its outbox.
+
+    Renaming one schema property makes the Organisation test fail, as expected.
+  - Scripts:
+    - `scripts/Prepare-EventsScenario.ps1` prepares the shell with Calendar and Organisation releases (contract version 2), and the F5 configuration "Events scenario (Calendar and Organisation)" uses it.
+    - `scripts/Prepare-OrganisationScenario.ps1` gains `-SkipShell`.
+    - `scripts/Test-EventsQa.ps1 -Package` passed on 2026-12-09 (`TestResults/2026-12-09/events-qa/run-af77c787…`). Results: Widget.Contracts 113, Widget.Events 21, Runtime.Domain 65, Runtime.Infrastructure 19, Runtime acceptance event scenarios 8, Calendar domain 113 and HTTP 54, Organisation domain 102, infrastructure 9 and HTTP 11, end to end 3, Organisation UI 26 and shell unit 84. The scenario was also prepared.
+    - The first QA run failed in `PodmanEventBrokerTests`: the NATS client reported "no responders" by throwing while serving was still subscribing, and the test only handled the other form. The test now treats both as "not yet", as the library already does.
+- Not yet verified: the developer-tools Playwright spec and a manual check inside the shell in Chrome. The Chrome channel isn't installed on this machine.
 
 ## Usage guide
 
-None yet.
+[Events Usage](../vault/Events%20Usage.md): starting the events scenario, what happens at install, stop and uninstall, developer tools, the AsyncAPI documents, checks and limits.
