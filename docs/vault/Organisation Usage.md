@@ -35,7 +35,7 @@ To run it on its own, outside the shell:
 
 ```powershell
 $env:ORGANISATION_DATA_PATH = "$PWD/artifacts/organisation-dev.db"
-dotnet run --project src/Organisation
+dotnet run --project src/Organisation/Organisation
 ```
 
 Then open `/views/structure`. The shell commands aren't available there.

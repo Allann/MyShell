@@ -8,7 +8,7 @@ The versioned contract every widget release follows. It is the stable interface
 other contributors build against, which the [[Project Goal]] needs.
 
 - Source of truth (agreed and developed 2026-12-05): the hand-written JSON Schema at
-  `src/Widget.Contracts/widget-contract.schema.json`. Contributors in any language
+  `src/Platform/Widget.Contracts/widget-contract.schema.json`. Contributors in any language
   read this file.
 - Contract version 1 has two parts:
   - the **manifest**: id, title, version, views with their commands, and
@@ -21,7 +21,7 @@ other contributors build against, which the [[Project Goal]] needs.
   still contract version 1: no real widgets needed compatibility.
 - How the copies are kept in step:
   - C# records and validation live in `Widget.Contracts`.
-    `tests/Widget.Contracts.Tests/SchemaDriftTests` fails if property names, JSON
+    `tests/Platform/Widget.Contracts.Tests/SchemaDriftTests` fails if property names, JSON
     kinds, required fields, id/path/hash patterns, the port range or the HTTP
     methods differ from the schema.
   - TypeScript types are generated into the [[Widget SDK]] (`src/contract.ts`,
@@ -42,7 +42,7 @@ other contributors build against, which the [[Project Goal]] needs.
     and each branch states which fields are guaranteed. For example, `ready` always
     has an origin and a manifest, and `failed` always has an error.
   - The JSON is unchanged. The shell uses the generated union types.
-  - `tests/Runtime.Domain.Tests` checks that every reachable lifecycle state
+  - `tests/Runtime/Runtime.Domain.Tests` checks that every reachable lifecycle state
     conforms to its branch.
 
 [[Third-Party Widgets]] · [[Widget Distribution]] · [[Shell Contributions]] · [[Ecosystem Map]]

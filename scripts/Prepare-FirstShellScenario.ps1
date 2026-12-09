@@ -24,11 +24,11 @@ if (!$podmanExecutable) {
     throw 'Podman was not found. Install Podman Desktop or add podman.exe to PATH.'
 }
 
-& dotnet build (Join-Path $workspace 'src/Runtime/Runtime.csproj')
+& dotnet build (Join-Path $workspace 'src/Runtime/Runtime/Runtime.csproj')
 if ($LASTEXITCODE -ne 0) { throw 'Runtime build failed.' }
-& dotnet publish (Join-Path $workspace 'src/Calculator/Calculator.csproj') -c Release -o (Join-Path $workspace 'artifacts/calculator')
+& dotnet publish (Join-Path $workspace 'src/Calculator/Calculator.Ui/Calculator.csproj') -c Release -o (Join-Path $workspace 'artifacts/calculator')
 if ($LASTEXITCODE -ne 0) { throw 'Calculator publish failed.' }
-Push-Location (Join-Path $workspace 'src/Shell')
+Push-Location (Join-Path $workspace 'src/Platform/Shell')
 try {
     & npm ci --no-audit --no-fund
     if ($LASTEXITCODE -ne 0) { throw 'Shell dependency install failed.' }
@@ -38,7 +38,7 @@ try {
 finally { Pop-Location }
 
 $image = 'localhost/myshell-calculator-dev:1.0.0'
-& $podmanExecutable --connection $Connection build --tag $image --file (Join-Path $workspace 'src/Calculator/Containerfile') $workspace
+& $podmanExecutable --connection $Connection build --tag $image --file (Join-Path $workspace 'src/Calculator/Calculator.Ui/Containerfile') $workspace
 if ($LASTEXITCODE -ne 0) { throw "Calculator image build failed; check the running $Connection connection." }
 $releaseFolder = Join-Path $ScenarioRoot 'releases/calculator'
 New-Item -ItemType Directory -Path $releaseFolder -Force | Out-Null
@@ -75,7 +75,7 @@ $settings = @(
     "Shell__Podman=$podmanExecutable"
     "Shell__ApprovedFolder=$ScenarioRoot/approved"
     "Shell__CacheFolder=$ScenarioRoot/cache"
-    "Shell__StaticFiles=$workspace/src/Shell/dist"
+    "Shell__StaticFiles=$workspace/src/Platform/Shell/dist"
     'Shell__PrintLaunchUrl=true'
 )
 $settings.Replace('\', '/') | Set-Content -LiteralPath (Join-Path $ScenarioRoot 'debug.env')

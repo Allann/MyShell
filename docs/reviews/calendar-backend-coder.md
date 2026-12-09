@@ -86,8 +86,8 @@ the actionable date wording was corrected after the failed acceptance run, and a
 
 ## Current verification and handoff
 
-- `tests/Calendars.Domain.Tests/Calendars.Domain.Tests.csproj`: 74 passed, 0 skipped.
-- `tests/Calendars.Tests/Calendars.Tests.csproj`: 21 passed, 0 skipped.
+- `tests/Calendar/Calendars.Domain.Tests/Calendars.Domain.Tests.csproj`: 74 passed, 0 skipped.
+- `tests/Calendar/Calendars.Tests/Calendars.Tests.csproj`: 21 passed, 0 skipped.
 - Full acceptance run before frontend/platform bindings: 114 passed, 8 failed,
   0 skipped. The eight failures were explicitly unbound UI/platform scenarios,
   not reported as passing. Latest filtered backend acceptance run excludes these

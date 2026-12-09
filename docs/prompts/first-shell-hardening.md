@@ -7,8 +7,8 @@ still needs agreement first.
 
 ---
 
-You are bringing the first shell scenario in `M:/myshell` (`src/Runtime`,
-`src/Calculator`, `src/Shell` and their `tests/`) up to the owner's agreed
+You are bringing the first shell scenario in `M:/myshell` (`src/Runtime/Runtime`,
+`src/Calculator/Calculator.Ui`, `src/Platform/Shell` and their `tests/`) up to the owner's agreed
 engineering standards. The aim is an implementation designed for many widgets and
 very large user counts, not just this scenario. Follow `AGENTS.md` and
 `.agents/skills/feature-delivery/SKILL.md`; they override anything below.

@@ -40,23 +40,25 @@ try {
     $env:CALENDAR_PREPARED = Join-Path $EvidenceRoot 'prepared'
     $env:CALENDAR_QA_EVIDENCE = $EvidenceRoot
     # Force ordinary production assemblies after mutation tooling; timestamps are insufficient.
+    $projectFolders = @{ Runtime = "Runtime/Runtime"; Calculator = "Calculator/Calculator.Ui"; Calendars = "Calendar/Calendars" }
+    $folders = @{ "Calendars.Domain.Tests" = "Calendar"; "Calendars.Tests" = "Calendar"; "Calendars.ArchitectureTests" = "Calendar"; "Calendars.Acceptance" = "Calendar"; "Widget.Contracts.Tests" = "Platform"; "Calculator.Tests" = "Calculator" }
     foreach ($project in @('Runtime', 'Calculator', 'Calendars')) {
         $configuration = if ($project -eq 'Runtime') { 'Debug' } else { 'Release' }
-        Checked dotnet @('build', "src/$project/$project.csproj", '-c', $configuration, '--no-incremental', '--nologo', '--verbosity', 'quiet')
+        Checked dotnet @('build', "src/$($projectFolders[$project])/$project.csproj", '-c', $configuration, '--no-incremental', '--nologo', '--verbosity', 'quiet')
     }
     & (Join-Path $PSScriptRoot 'Prepare-CalendarScenario.ps1') -ScenarioRoot $env:CALENDAR_PREPARED -ResourcePrefix 'myshell-calendar-qa-prepared' 2>&1 | Tee-Object -FilePath (Join-Path $EvidenceRoot 'preparation.log')
-    foreach ($asset in Get-ChildItem -LiteralPath (Join-Path $workspace 'src/WidgetSdk/dist') -Filter '*.js') {
+    foreach ($asset in Get-ChildItem -LiteralPath (Join-Path $workspace 'src/Platform/WidgetSdk/dist') -Filter '*.js') {
         $bundled = Join-Path $workspace "artifacts/calendars/wwwroot/sdk/$($asset.Name)"
         if ((Get-FileHash -LiteralPath $asset.FullName).Hash -ne (Get-FileHash -LiteralPath $bundled).Hash) { throw "Bundled SDK differs: $($asset.Name)" }
         Write-Host "Bundled SDK matches: $($asset.Name)"
     }
     # real.config runs the debug host; preparation publishes the release separately.
-    Checked dotnet @('build', 'src/Calendars/Calendars.csproj', '--no-incremental', '--nologo', '--verbosity', 'quiet')
+    Checked dotnet @('build', 'src/Calendar/Calendars/Calendars.csproj', '--no-incremental', '--nologo', '--verbosity', 'quiet')
     # QA 2-12: exact fixtures, validation, CRUD, ranges, clock, restart, concurrency;
     # CalendarQaTests adds an actual HTTP-triggered SQLite transaction rollback.
     foreach ($suite in @('Calendars.Domain.Tests', 'Calendars.Tests', 'Calendars.ArchitectureTests', 'Widget.Contracts.Tests', 'Calculator.Tests', 'Calendars.Acceptance')) {
-        Checked dotnet @('build', "tests/$suite/$suite.csproj", '--no-incremental', '--nologo', '--verbosity', 'quiet')
-        Checked dotnet @('test', "tests/$suite/$suite.csproj", '--no-build', '--nologo', '--verbosity', 'quiet', '--logger', "trx;LogFileName=$suite.trx", '--results-directory', $EvidenceRoot)
+        Checked dotnet @('build', "tests/$($folders[$suite])/$suite/$suite.csproj", '--no-incremental', '--nologo', '--verbosity', 'quiet')
+        Checked dotnet @('test', "tests/$($folders[$suite])/$suite/$suite.csproj", '--no-build', '--nologo', '--verbosity', 'quiet', '--logger', "trx;LogFileName=$suite.trx", '--results-directory', $EvidenceRoot)
     }
     foreach ($suite in @('Calendars.Domain.Tests', 'Calendars.Tests', 'Calendars.ArchitectureTests', 'Widget.Contracts.Tests', 'Calculator.Tests', 'Calendars.Acceptance')) {
         [xml]$trx = Get-Content -LiteralPath (Join-Path $EvidenceRoot "$suite.trx")
@@ -67,14 +69,14 @@ try {
             if ($regression.Count -ne 1 -or $regression[0].outcome -ne 'Passed') { throw 'Original step 9 regression did not pass.' }
         }
     }
-    Checked node @('--test', 'tests/Calendars.Ui.Tests/*.test.mjs')
+    Checked node @('--test', 'tests/Calendar/Calendars.Ui.Tests/*.test.mjs')
     # QA 1-13: execute ALL browser checks, not only those selected by Gherkin.
-    Push-Location (Join-Path $workspace 'src/Shell')
+    Push-Location (Join-Path $workspace 'src/Platform/Shell')
     try {
         foreach ($config in @('playwright', 'real', 'platform')) {
             $env:CALENDAR_EVIDENCE = Join-Path $EvidenceRoot "$config-browser"
             $env:PLAYWRIGHT_JSON_OUTPUT_NAME = Join-Path $EvidenceRoot "$config-report.json"
-            Checked node @('node_modules/@playwright/test/cli.js', 'test', '--config', "../../tests/Calendars.Browser/$config.config.ts", '--reporter=json')
+            Checked node @('node_modules/@playwright/test/cli.js', 'test', '--config', "../../../tests/Calendar/Calendars.Browser/$config.config.ts", '--reporter=json')
             $report = Get-Content -LiteralPath $env:PLAYWRIGHT_JSON_OUTPUT_NAME -Raw | ConvertFrom-Json
             $expected = @{ playwright = 8; real = 2; platform = 1 }[$config]
             if ($report.stats.expected -ne $expected -or $report.stats.unexpected -or $report.stats.skipped -or $report.stats.flaky -or $report.errors.Count) { throw "Incomplete browser proof: $config" }

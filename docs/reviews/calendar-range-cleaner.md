@@ -17,7 +17,7 @@ all had zero failed or skipped tests. The final closed `NominalCalculation` mode
 is included. No production code needed refactoring.
 
 The actual duplication gate found one group of three repeated setup fragments
-in `tests/Calendars.Tests/RangeOffsetTests.cs`. A private `CalendarDefinition`
+in `tests/Calendar/Calendars.Tests/RangeOffsetTests.cs`. A private `CalendarDefinition`
 fixture helper now creates the calendar and default definition. Assertions and
 public HTTP behavior are unchanged. This is the only source edit by this stage.
 

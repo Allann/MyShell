@@ -126,13 +126,13 @@ Compilation/setup failures are not red steps.
 
 ### Hardening increments — 2026-12-05
 
-- Revised AC-10, calculator side: `dotnet test tests/Calculator.Tests` passes 12 (stateless evaluate, typed ProblemDetails, versioned manifest, removed stateful endpoints).
-  `npm run test:unit` in `src/Shell` passes 17.
+- Revised AC-10, calculator side: `dotnet test tests/Calculator/Calculator.Tests` passes 12 (stateless evaluate, typed ProblemDetails, versioned manifest, removed stateful endpoints).
+  `npm run test:unit` in `src/Platform/Shell` passes 17.
   These cover the shell `PresentationBridge`, the calculator view model and the presentation command receiver; each was red for missing behaviour first.
   The calculator browser suite passes 4 (page-held state, independent views, bridge Clear acknowledged, undeclared command rejected).
   Disconnecting the page receiver made both bridge cases fail.
 - Step 1, contract migration (2026-12-05):
-  - `Widget.Contracts` holds pure release/manifest validation that returns typed problems; `tests/Widget.Contracts.Tests` passes 23, red first.
+  - `Widget.Contracts` holds pure release/manifest validation that returns typed problems; `tests/Platform/Widget.Contracts.Tests` passes 23, red first.
   - The runtime reads `WidgetRelease`, uses the declared container port and health/manifest paths, compares the served manifest canonically, passes the shell origin to containers, and invokes declared backend capabilities at `/api/widgets/{id}/capabilities/{capability}`.
   - Runtime tests were rewritten to the new format; 8 failed against the old runtime.
     Afterwards: 16 fast and 4 real-Podman runtime tests pass (evidence `TestResults/2026-12-05/hardening-step1-runtime/podman-2.trx`).
@@ -141,9 +141,9 @@ Compilation/setup failures are not red steps.
   - Fixture regression found and fixed: the added `dotnet publish` held redirected output via reused MSBuild nodes (15 min).
     Build servers and node reuse are now disabled; the Podman scenarios take 1m29s again.
 - Prior-art alignment step 1, widget SDK extraction (2026-12-05, behaviour-preserving):
-  - `src/WidgetSdk` owns the bridge protocol and the presentation receiver.
+  - `src/Platform/WidgetSdk` owns the bridge protocol and the presentation receiver.
     The shell imports it as a package, and the calculator bundles it into `wwwroot/sdk/` at build.
-    The duplicated `presentation-commands.js` is deleted, and the receiver tests moved unchanged to `tests/WidgetSdk.Unit`.
+    The duplicated `presentation-commands.js` is deleted, and the receiver tests moved unchanged to `tests/Platform/WidgetSdk.Unit`.
   - Mutation check: a receiver that always rejects fails the SDK unit test and the real-browser Clear test.
   - Results after the change:
     - unit 17;
@@ -175,7 +175,7 @@ Compilation/setup failures are not red steps.
     - integrated Chrome/HTTPS/Podman 1.
   - The prepare script's `release.json` validates against the schema with an independent validator (Python `jsonschema`).
 - Prior-art alignment step 4a, closed runtime lifecycle (2026-12-05; owner decision Q2 = exactly today's seven states):
-  - `src/Runtime.Domain` holds `WidgetLifecycle`, where each state carries only its valid data, plus pure transitions and the projection to the wire status. 18 of its 19 first tests failed against a stub; the 19th was satisfied by the stub.
+  - `src/Runtime/Runtime.Domain` holds `WidgetLifecycle`, where each state carries only its valid data, plus pure transitions and the projection to the wire status. 18 of its 19 first tests failed against a stub; the 19th was satisfied by the stub.
   - The registry stores it.
     The JSON is unchanged.
   - The snapshot schema is a union keyed by `state`.
@@ -285,7 +285,7 @@ Compilation/setup failures are not red steps.
   - Architect: `tools/architecture/dependency-rules.json` is a reviewed allow-list, not a seed.
     Domains depend only on contracts, adapters on their domain, and the host composes; no runtime project references a widget or spike.
     The checker reports no violations across the 6 committed projects, and flagged a planted domain → infrastructure edge.
-    `tests/Runtime.ArchitectureTests` (NetArchTest, 7 tests) enforces the same direction on the compiled assemblies, plus an IO-free domain.
+    `tests/Runtime/Runtime.ArchitectureTests` (NetArchTest, 7 tests) enforces the same direction on the compiled assemblies, plus an IO-free domain.
     Planted IO and widget references each failed it.
     `AllocationPropertyTests` (CsCheck): ids round-trip their random bytes; distinct randomness never shares an origin, container or image; an origin keeps scheme and port.
     Planted port-dropping and upper-case mutants each failed it.
@@ -372,12 +372,12 @@ No hardening implementation has started before agreement of its open behavior.
 
 ### Earlier incremental evidence
 
-Partial evidence (2026-12-05): `dotnet test tests/Calculator.Tests --settings coverage.runsettings --collect:"XPlat Code Coverage"` passes 16 cases, including AC-9/10 backend arithmetic/Clear and AC-2 manifest.
+Partial evidence (2026-12-05): `dotnet test tests/Calculator/Calculator.Tests --settings coverage.runsettings --collect:"XPlat Code Coverage"` passes 16 cases, including AC-9/10 backend arithmetic/Clear and AC-2 manifest.
 `CalculatorHttpTests` records the cases.
 Real arithmetic, Clear/error, input and manifest red/green TRX files are retained in `TestResults/2026-12-05/first-shell-01` and `first-shell-02`.
 Calculator CRAP check: zero methods over 30.
 
-`dotnet test tests/Runtime.Tests` passes eight public HTTP/real-folder cases; `RuntimeHttpTests` covers guards/empty registry and `ReleaseValidationTests` covers incomplete publication and invalid hashes (partial AC-1/3/8/15).
+`dotnet test tests/Runtime/Runtime.Tests` passes eight public HTTP/real-folder cases; `RuntimeHttpTests` covers guards/empty registry and `ReleaseValidationTests` covers incomplete publication and invalid hashes (partial AC-1/3/8/15).
 Red and corrected green evidence: `first-shell-03` and `first-shell-04` beneath the same dated results root.
 Initial validation green attempt failed because InvalidDataException escaped the worker; corrected run passes.
 

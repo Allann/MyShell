@@ -254,7 +254,7 @@ to the owner; no solution-wide green result is claimed here.
 
 ### Acceptance coverage map
 
-Stable AC tags in [the Gherkin feature](../../tests/Calendars.Acceptance/Calendars.feature)
+Stable AC tags in [the Gherkin feature](../../tests/Calendar/Calendars.Acceptance/Calendars.feature)
 identify corresponding scenarios. Additional public-boundary proof:
 
 | Criteria | Tests and evidence |

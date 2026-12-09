@@ -1,0 +1,28 @@
+{
+  "name": "myshell-shell",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "predev": "npm run build --prefix ../WidgetSdk",
+    "dev": "vite",
+    "prebuild": "npm run build --prefix ../WidgetSdk",
+    "build": "tsc --noEmit && vite build",
+    "pretest": "npm run build --prefix ../WidgetSdk",
+    "test": "playwright test",
+    "pretest:unit": "npm run build --prefix ../WidgetSdk",
+    "test:unit": "node --test ../../../tests/Platform/Shell.Unit/*.test.ts ../../../tests/Calculator/Calculator.Unit/*.test.js ../../../tests/Platform/WidgetSdk.Unit/*.test.js"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "@myshell/widget-sdk": "file:../WidgetSdk"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.1"
+  }
+}

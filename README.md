@@ -20,18 +20,18 @@ the features that depend on it.
    └─ Shell (React) hosts each widget view in an isolated frame on its own origin
 ```
 
-- **Runtime** (`src/Runtime*`): a per-user local agent. It watches an
+- **Runtime** (`src/Runtime/Runtime*`): a per-user local agent. It watches an
   admin-approved folder for widget releases, verifies and imports their images, runs
   them in Podman, and reconciles state after a restart.
-- **Shell** (`src/Shell`): a TypeScript, React and Vite UI. It shows installed
+- **Shell** (`src/Platform/Shell`): a TypeScript, React and Vite UI. It shows installed
   widgets, their commands, availability and developer tools.
-- **Widget contract** (`src/Widget.Contracts`): the versioned release and manifest
+- **Widget contract** (`src/Platform/Widget.Contracts`): the versioned release and manifest
   format, with a JSON schema.
-- **Widget SDK** (`src/WidgetSdk`): the `postMessage` bridge between the shell and
+- **Widget SDK** (`src/Platform/WidgetSdk`): the `postMessage` bridge between the shell and
   widget frames. Each widget bundles it.
-- **Sample widgets**: `src/Calculator*` (stateless calculator),
-  `src/Calendars*` (jurisdictions, public-holiday rules and working-day calendars)
-  and `src/Organisation*` (units, positions, locations, placements and reporting
+- **Sample widgets**: `src/Calculator/Calculator.Ui*` (stateless calculator),
+  `src/Calendar/Calendars*` (jurisdictions, public-holiday rules and working-day calendars)
+  and `src/Organisation/Organisation*` (units, positions, locations, placements and reporting
   lines, effective-dated).
 - **Spikes** (`spikes/`): feasibility experiments kept as evidence. They are not
   production code.
@@ -85,7 +85,7 @@ Get-Content "$scenario/debug.env" | ForEach-Object {
 }
 
 # 3. Start the runtime; it prints "MyShell launch URL: https://..."
-dotnet src/Runtime/bin/Debug/net10.0/Runtime.dll
+dotnet src/Runtime/Runtime/bin/Debug/net10.0/Runtime.dll
 ```
 
 Open the printed URL in Chrome. The URL contains the session token, so don't share
@@ -124,9 +124,9 @@ arguments and troubleshooting, see [Shell Usage](docs/vault/Shell%20Usage.md) an
 
 ```powershell
 dotnet build MyShell.slnx
-dotnet test tests/Calculator.Tests
-dotnet test tests/Runtime.Tests        # needs Podman
-Push-Location src/Shell
+dotnet test tests/Calculator/Calculator.Tests
+dotnet test tests/Runtime/Runtime.Tests        # needs Podman
+Push-Location src/Platform/Shell
 npm ci
 npm run test:unit
 npm test -- --grep-invert 'real HTTPS shell'
@@ -147,8 +147,8 @@ browser suites.
 
 | Path | Contents |
 | --- | --- |
-| `src/` | Runtime, shell, contracts, SDK and sample widgets |
-| `tests/` | Unit, acceptance, architecture, integration and browser tests |
+| `src/` | One folder per feature (`Calculator`, `Calendar`, `Organisation`, `Runtime`) holding its projects, plus `Platform` for the shell, widget contract, widget SDK and shared event library |
+| `tests/` | Unit, acceptance, architecture, integration and browser tests, in the same feature folders as `src/`; `tests/Fixtures` holds shared test widgets |
 | `spikes/` | Feasibility experiments and their tests |
 | `scripts/` | Scenario preparation and QA scripts (PowerShell) |
 | `docs/vault/` | Obsidian vault: the source of truth for goals, decisions, status and usage |

@@ -59,9 +59,9 @@ VS Code debugger keypress was not automated. See the feature verification record
 From `M:/MyShell` in PowerShell:
 
 ```powershell
-dotnet build src/Runtime
-dotnet publish src/Calculator -c Release -o artifacts/calculator
-Push-Location src/Shell
+dotnet build src/Runtime/Runtime
+dotnet publish src/Calculator/Calculator.Ui -c Release -o artifacts/calculator
+Push-Location src/Platform/Shell
 npm ci
 npm run build
 Pop-Location
@@ -72,10 +72,10 @@ Pop-Location
 ```powershell
 $sessionToken = [Guid]::NewGuid().ToString('N')
 Write-Host "Open https://shell.dev.localhost:7443/#token=$sessionToken"
-dotnet run --project src/Runtime --no-build -- `
+dotnet run --project src/Runtime/Runtime --no-build -- `
   --Shell:Origin https://shell.dev.localhost:7443 --Shell:Port 7443 `
   --Shell:Token $sessionToken --Shell:ApprovedFolder "$PWD/artifacts/approved" `
-  --Shell:CacheFolder "$PWD/artifacts/cache" --Shell:StaticFiles "$PWD/src/Shell/dist" `
+  --Shell:CacheFolder "$PWD/artifacts/cache" --Shell:StaticFiles "$PWD/src/Platform/Shell/dist" `
   --Shell:Connection myshell-spike
 ```
 
@@ -104,8 +104,8 @@ In another PowerShell at the repository root:
 ```powershell
 $podmanExecutable = Join-Path $env:LOCALAPPDATA 'Programs/Podman/podman.exe'
 $image = 'localhost/myshell-calculator-demo:1.0.0'
-dotnet publish src/Calculator/Calculator.csproj -c Release -o artifacts/calculator
-& $podmanExecutable --connection myshell-spike build --tag $image --file "$PWD/src/Calculator/Containerfile" "$PWD"
+dotnet publish src/Calculator/Calculator.Ui/Calculator.csproj -c Release -o artifacts/calculator
+& $podmanExecutable --connection myshell-spike build --tag $image --file "$PWD/src/Calculator/Calculator.Ui/Containerfile" "$PWD"
 $releaseFolder = Join-Path $PWD 'artifacts/approved/calculator'
 New-Item -ItemType Directory -Path $releaseFolder -Force
 & $podmanExecutable --connection myshell-spike save --output "$releaseFolder/image.tar" $image
@@ -148,7 +148,7 @@ authenticated runtime at `POST /api/widgets/{id}/capabilities/{capability}`. The
 return 409 while the widget is unavailable and 504 (outcome unknown) on timeout,
 and are never retried. Checks:
 `npm run test:unit` and `npx playwright test --config calculator.playwright.config.ts`
-in `src/Shell`; `dotnet test tests/Calculator.Tests`.
+in `src/Platform/Shell`; `dotnet test tests/Calculator/Calculator.Tests`.
 
 ## Developer tools
 
@@ -221,10 +221,10 @@ deleted while stopped is uninstalled. Full Windows/browser support beyond this m
 verified Chrome/Podman setup is not claimed.
 
 ```powershell
-dotnet test tests/Calculator.Tests --settings coverage.runsettings --collect:"XPlat Code Coverage"
+dotnet test tests/Calculator/Calculator.Tests --settings coverage.runsettings --collect:"XPlat Code Coverage"
 dotnet publish tests/Fixtures/FaultWidget -c Release -o artifacts/fault-widget
-dotnet test tests/Runtime.Tests --settings coverage.runsettings --collect:"XPlat Code Coverage"
-Push-Location src/Shell
+dotnet test tests/Runtime/Runtime.Tests --settings coverage.runsettings --collect:"XPlat Code Coverage"
+Push-Location src/Platform/Shell
 npm test -- --grep-invert 'real HTTPS shell'
 npx playwright test --config calculator.playwright.config.ts
 $env:SHELL_INTEGRATED = '1'

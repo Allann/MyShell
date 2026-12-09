@@ -10,8 +10,8 @@ artifacts/
 .vs/
 .idea/
 docs/vault/.obsidian/workspace.json
-src/Calculator/wwwroot/sdk/
-src/Calendars/wwwroot/sdk/
-src/Organisation/wwwroot/sdk/
+src/Calculator/Calculator.Ui/wwwroot/sdk/
+src/Calendar/Calendars/wwwroot/sdk/
+src/Organisation/Organisation/wwwroot/sdk/
 **/.vite/
-tests/Calendars.Acceptance/*.feature.cs
+tests/Calendar/Calendars.Acceptance/*.feature.cs
