@@ -15,3 +15,5 @@ artifacts/*
 !artifacts/fault-widget/**
 !artifacts/organisation/
 !artifacts/organisation/**
+!artifacts/people/
+!artifacts/people/**

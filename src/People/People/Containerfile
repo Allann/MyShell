@@ -1,0 +1,12 @@
+FROM mcr.microsoft.com/dotnet/aspnet:10.0
+WORKDIR /app
+COPY artifacts/people/ .
+RUN mkdir -p /data && chown app:app /data
+ENV ASPNETCORE_URLS=http://+:8092
+ENV PEOPLE_DATA_PATH=/data/people.db
+# The installing administrator: the viewer while the shell forwards no identity, with HR rights in bootstrap mode.
+ENV PEOPLE_ADMINISTRATOR_SUBJECT=administrator
+VOLUME /data
+USER app
+EXPOSE 8092
+ENTRYPOINT ["dotnet", "People.dll"]

@@ -1,13 +1,17 @@
 param(
     [string]$ScenarioRoot,
     [string]$ResourcePrefix = 'myshell-calendars',
-    [string]$Connection = 'myshell-spike'
+    [string]$Connection = 'myshell-spike',
+    # Adds the Calendar release to a scenario whose shell is already prepared (used by Prepare-DefaultScenario.ps1).
+    [switch]$SkipShell
 )
 $ErrorActionPreference = 'Stop'
 $workspace = Split-Path -Parent $PSScriptRoot
 if (!$ScenarioRoot) { $ScenarioRoot = Join-Path $workspace 'artifacts/calendar-scenario' }
 $ScenarioRoot = [IO.Path]::GetFullPath($ScenarioRoot)
-& (Join-Path $PSScriptRoot 'Prepare-FirstShellScenario.ps1') -ScenarioRoot $ScenarioRoot -ResourcePrefix $ResourcePrefix -Connection $Connection
+if (!$SkipShell) {
+    & (Join-Path $PSScriptRoot 'Prepare-FirstShellScenario.ps1') -ScenarioRoot $ScenarioRoot -ResourcePrefix $ResourcePrefix -Connection $Connection
+}
 $podmanCommand = Get-Command podman.exe -ErrorAction SilentlyContinue
 if ($podmanCommand) {
     $podmanExecutable = $podmanCommand.Source

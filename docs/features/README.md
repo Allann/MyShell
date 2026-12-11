@@ -7,6 +7,7 @@ It is not an agreed feature specification or permission to implement those propo
 
 The [Organisation](organisation-widget.md) and [People](people-widget.md) specifications were agreed on 2026-12-07; both have dependencies to resolve before implementation.
 The [Leave](leave-widget.md) specification is a draft proposal under discussion.
+The [Default scenario](default-scenario.md) (one development scenario with every product widget installed) is developed (2026-12-11); a look in Chrome is pending.
 The [Event delivery](event-delivery.md) specification (slice 1: Calendar → Organisation) was agreed on 2026-12-09.
 ~~The [Spatial workspace](spatial-workspace.md) specification was agreed on 2026-12-08; implementation is in progress.~~ The [Spatial workspace](spatial-workspace.md) was implemented on 2026-12-08; its automated tests pass and the owner's manual check (AC-20) is pending.
 The [Display setups](display-setups.md) specification (monitor rules, saved places per display setup, Classic's theme in Spatial) was agreed and implemented on 2026-12-10. It changes parts of the spatial workspace's AC-4 to AC-7 and AC-14 to AC-17. Its automated tests pass; the owner's manual check (AC-15) and one implementation-time decision are pending.

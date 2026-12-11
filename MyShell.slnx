@@ -19,6 +19,9 @@
     <Project Path="src/Organisation/Organisation.Domain/Organisation.Domain.csproj" />
     <Project Path="src/Organisation/Organisation.Infrastructure/Organisation.Infrastructure.csproj" />
     <Project Path="src/Organisation/Organisation/Organisation.csproj" />
+    <Project Path="src/People/People.Domain/People.Domain.csproj" />
+    <Project Path="src/People/People.Infrastructure/People.Infrastructure.csproj" />
+    <Project Path="src/People/People/People.csproj" />
     <Project Path="src/Runtime/Runtime.Domain/Runtime.Domain.csproj" />
     <Project Path="src/Runtime/Runtime.Infrastructure/Runtime.Infrastructure.csproj" />
     <Project Path="src/Runtime/Runtime/Runtime.csproj" />
@@ -35,6 +38,9 @@
     <Project Path="tests/Organisation/Organisation.Domain.Tests/Organisation.Domain.Tests.csproj" />
     <Project Path="tests/Organisation/Organisation.Infrastructure.Tests/Organisation.Infrastructure.Tests.csproj" />
     <Project Path="tests/Organisation/Organisation.Tests/Organisation.Tests.csproj" />
+    <Project Path="tests/People/People.Domain.Tests/People.Domain.Tests.csproj" />
+    <Project Path="tests/People/People.Infrastructure.Tests/People.Infrastructure.Tests.csproj" />
+    <Project Path="tests/People/People.Tests/People.Tests.csproj" />
     <Project Path="tests/Runtime/Runtime.Acceptance/Runtime.Acceptance.csproj" />
     <Project Path="tests/Runtime/Runtime.Domain.Tests/Runtime.Domain.Tests.csproj" />
     <Project Path="tests/Runtime/Runtime.Infrastructure.Tests/Runtime.Infrastructure.Tests.csproj" />

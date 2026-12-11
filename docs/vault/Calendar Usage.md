@@ -11,9 +11,10 @@ status_date: 2026-12-09
 
 Use the prerequisites in [[Shell Usage]]: .NET 10.0.404, Node, Chrome, Podman's
 running `myshell-spike` connection and the existing trusted development certificate.
-In VS Code select **Calendar and calculator scenario**, then F5. Its task builds
-the shell/runtime and publishes, packages and exports both widgets. Equivalent
-preparation from the repository root:
+In VS Code choose **Default scenario**, then F5: Calendar is installed with the other
+widgets (see [[Default Scenario Usage]]). ~~In VS Code select **Calendar and calculator scenario**, then F5.~~
+That launch entry was removed on 2026-12-11. The Calendar-only preparation still works; it
+builds the shell/runtime and publishes, packages and exports both widgets:
 
 ```powershell
 pwsh -NoProfile -File scripts/Prepare-CalendarScenario.ps1
