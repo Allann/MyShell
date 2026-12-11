@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { ShakeDetector, nearerSide, settle, sideScaleAt, stackSide, thumbnailScale, tierAt, zonesFor } from '../../../src/Platform/Shell/src/spatial/zones.ts';
 import type { Segment } from '../../../src/Platform/Shell/src/spatial/screens.ts';
 
-const monitors = (count: number, width = 1920, primary = -1): Segment[] =>
-  Array.from({ length: count }, (_, i) => ({ left: i * width, right: (i + 1) * width, primary: i === primary, label: `M${i + 1}` }));
+const monitors = (count: number, width = 1920, overlaps: number[] = []): Segment[] =>
+  Array.from({ length: count }, (_, i) => ({ left: i * width, right: (i + 1) * width, overlap: overlaps[i] ?? 1, label: `M${i + 1}` }));
 
 test('one display: the work area is the centre half, with icon strips at both edges', () => {
   const zones = zonesFor(3440, 1440, monitors(1, 3440));
@@ -19,11 +19,20 @@ test('three monitors: the middle one is the work area; outer monitors are side b
   assert.deepEqual(zones.bezels, [1920, 3840]);
 });
 
-test('an even count uses the primary monitor, or left of centre when the primary is unknown', () => {
-  assert.deepEqual([zonesFor(3840, 1080, monitors(2, 1920, 1)).focusLeft, zonesFor(3840, 1080, monitors(2, 1920, 1)).iconRight], [1920, 0]);
-  const estimated = zonesFor(3840, 1080, monitors(2));
-  assert.deepEqual([estimated.focusLeft, estimated.focusRight, estimated.iconLeft, estimated.iconRight], [0, 1920, 0, 96]);
-  assert.deepEqual(zonesFor(7680, 1080, monitors(4)).focusLeft, 1920);
+test('AC-5 an even count uses the monitor the window is mostly on', () => {
+  const right = zonesFor(3840, 1080, monitors(2, 1920, [5, 9]));
+  assert.deepEqual([right.focusLeft, right.focusRight, right.iconLeft, right.iconRight], [1920, 3840, 96, 0]);
+  const left = zonesFor(3840, 1080, monitors(2, 1920, [9, 5]));
+  assert.deepEqual([left.focusLeft, left.iconRight], [0, 96]);
+  assert.equal(zonesFor(7680, 1080, monitors(4, 1920, [1, 1, 1, 9])).focusLeft, 5760);
+});
+
+test('AC-5 an exact tie goes to the monitor nearest left of centre; an odd count always uses the middle one', () => {
+  const tie = zonesFor(3840, 1080, monitors(2));
+  assert.deepEqual([tie.focusLeft, tie.focusRight, tie.iconLeft, tie.iconRight], [0, 1920, 0, 96]);
+  assert.equal(zonesFor(7680, 1080, monitors(4)).focusLeft, 1920);
+  assert.equal(zonesFor(7680, 1080, monitors(4, 1920, [1, 1, 3, 3])).focusLeft, 3840);
+  assert.equal(zonesFor(5760, 1080, monitors(3, 1920, [9, 1, 1])).focusLeft, 1920);
 });
 
 test('the work area sits between the menu bar and the dock', () => {
@@ -95,4 +104,39 @@ test('a shake is three rapid direction reversals within 700 ms; it fires once pe
   assert.deepEqual(xs.map((x, i) => slow.add(x, i * 400)), [false, false, false, false, false, false]);
   const small = new ShakeDetector();
   assert.deepEqual([0, 20, 0, 20, 0].map((x, i) => small.add(x, i * 100)), [false, false, false, false, false]);
+});
+
+// A 3440×1440 ultrawide beside a 1920×1080 monitor, tops aligned: the page area is 1440 tall, so the lower 360 px
+// beside the ultrawide are off every monitor.
+const unequal: Segment[] = [
+  { left: 0, right: 3440, top: 0, bottom: 1440, overlap: 3440 * 1440, label: 'Ultrawide' },
+  { left: 3440, right: 5360, top: 0, bottom: 1080, overlap: 1920 * 1080, label: 'Side' },
+];
+
+test('AC-6 the work area, menu bar and dock lie within the visible part of the work-area monitor', () => {
+  const onShort = zonesFor(5360, 1440, [unequal[0], { ...unequal[1], overlap: 1e9 }]);
+  assert.deepEqual([onShort.focusLeft, onShort.top, onShort.bottom], [3440, 44, 1080 - 104]);
+  const lowered = zonesFor(5360, 1440, [unequal[0], { ...unequal[1], top: 360, bottom: 1440, overlap: 1e9 }]);
+  assert.deepEqual([lowered.top, lowered.bottom], [360 + 44, 1440 - 104]);
+});
+
+test('AC-6 a side window is kept within the visible part of the monitor it is on', () => {
+  const zones = zonesFor(5360, 1440, unequal);
+  const size = { w: 920, h: 640 };
+  const low = settle({ x: 3600, y: 1300, tier: 'side', side: 'right', scale: 0.5 }, size, zones);
+  assert.equal(low.y, 1080 - 320);
+  const stacked = stackSide([1, 2, 3, 4].map(i => ({ key: `w${i}`, w: 920, h: 640 })), 'right', zones);
+  assert.ok(Object.values(stacked).every(p => p.y + 640 * 0.42 <= 1080));
+});
+
+test('AC-6 regression: no side band or icon strip lies outside the workspace monitors', () => {
+  // The page area runs 400 px past the right monitor; the work area is that right monitor.
+  const zones = zonesFor(3840, 1000, [
+    { left: 0, right: 1520, top: 0, bottom: 1000, overlap: 1, label: 'Left' },
+    { left: 1520, right: 3440, top: 0, bottom: 1000, overlap: 2, label: 'Right' },
+  ]);
+  assert.deepEqual([zones.focusLeft, zones.focusRight], [1520, 3440]);
+  assert.ok(zones.focusRight >= zones.width - zones.iconRight, 'no right band');
+  assert.equal(nearerSide(3000, zones), 'left');
+  assert.deepEqual(tierAt(3420, zones).tier, 'focus');
 });

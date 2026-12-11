@@ -1,6 +1,7 @@
 import test from 'node:test';
+import { opened } from './spatialFixtures.ts';
 import assert from 'node:assert/strict';
-import { arrange, emptyArrangement, maximisedRect, resizeRect, retidy, titleDoubleClick, toggleMaximise, unmaximiseForDrag, viewState } from '../../../src/Platform/Shell/src/spatial/arrangement.ts';
+import { arrange, emptyArrangement, maximisedRect, resizeRect, refit, titleDoubleClick, toggleMaximise, unmaximiseForDrag, viewState } from '../../../src/Platform/Shell/src/spatial/arrangement.ts';
 import { zonesFor } from '../../../src/Platform/Shell/src/spatial/zones.ts';
 
 const zones = zonesFor(3440, 1300, [{ left: 0, right: 3440, primary: false, label: 'M1' }]); // work area 860–2580, 44–1196
@@ -26,7 +27,7 @@ test('edges stop at the work area: between its sides, below the menu bar and abo
 });
 
 test('maximise fills the work area; doing it again restores the previous bounds', () => {
-  const a = arrange(emptyArrangement(), ['a/main'], zones);
+  const a = opened(['a/main'], zones);
   const before = a.windows['a/main'];
   const maximised = toggleMaximise(a, 'a/main', zones);
   const w = maximised.windows['a/main'];
@@ -37,7 +38,7 @@ test('maximise fills the work area; doing it again restores the previous bounds'
 });
 
 test('double-clicking a title: a side window comes to the centre; a work-area window maximises or restores', () => {
-  const a = arrange(emptyArrangement(), ['a/main', 'b/main'], zones);
+  const a = opened(['a/main', 'b/main'], zones);
   assert.equal(viewState(a.windows['b/main']), 'left side');
   const centred = titleDoubleClick(a, 'b/main', zones);
   assert.equal(viewState(centred.windows['b/main']), 'centre');
@@ -48,7 +49,7 @@ test('double-clicking a title: a side window comes to the centre; a work-area wi
 });
 
 test('dragging a maximised window restores its previous size under the pointer, keeping the grab point along the title', () => {
-  const a = toggleMaximise(arrange(emptyArrangement(), ['a/main'], zones), 'a/main', zones);
+  const a = toggleMaximise(opened(['a/main'], zones), 'a/main', zones);
   const maximised = a.windows['a/main'];
   // Grabbed a quarter of the way along a 1720-wide title bar, 12 px down.
   const pointer = { x: 860 + 430, y: 44 + 12 };
@@ -59,9 +60,9 @@ test('dragging a maximised window restores its previous size under the pointer, 
 });
 
 test('a maximised window stays maximised and fills a changed work area', () => {
-  const a = toggleMaximise(arrange(emptyArrangement(), ['a/main'], zones), 'a/main', zones);
+  const a = toggleMaximise(opened(['a/main'], zones), 'a/main', zones);
   const triple = zonesFor(5760, 1080, [0, 1, 2].map(i => ({ left: i * 1920, right: (i + 1) * 1920, primary: false, label: `M${i}` })));
-  const w = retidy(a, triple).windows['a/main'];
+  const w = refit(a, zones, triple).windows['a/main'];
   assert.deepEqual({ x: w.x, y: w.y, w: w.w, h: w.h }, maximisedRect(triple));
   assert.notEqual(w.maximised, null);
 });

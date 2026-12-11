@@ -9,20 +9,18 @@ import { describeOutcome } from '../usePresentationBridge';
 import { enablement, navigation, openView, visibleCommands, type Selection } from '../workspace';
 import type { useDevTools } from '../useDevTools';
 import {
-  arrange, beginDrag, bringToCentre, close, dockActivate, dockGroups, dragTo, drop, minimise, parseArrangement, pickView, raise, resize,
-  resizeRect, retidy, shake, titleDoubleClick, toggleMaximise, unmaximiseForDrag, viewState,
+  arrange, beginDrag, bringToCentre, close, dockActivate, dockGroups, dragTo, drop, minimise, pickView, raise, resize,
+  resizeRect, refit, shake, titleDoubleClick, toggleMaximise, unmaximiseForDrag, viewState,
   type Arrangement, type DockGroup, type Rect, type ResizeHandle, type WindowState,
 } from './arrangement.ts';
-import { coveredMonitors, type LayoutSetting, type ScreenInfo } from './screens.ts';
-import type { DetectOutcome } from './browserScreens.ts';
+import { coveredMonitors, setupKey, type LayoutSetting, type ScreenInfo } from './screens.ts';
+import { isKnownSetup, loadSetup, saveSetup, type SavedSetup } from './setups.ts';
 import { ShakeDetector, zonesFor, type Point, type Side } from './zones.ts';
 import { Dock } from './Dock.tsx';
 import { LayoutSelect } from './LayoutSelect.tsx';
 import { SpatialWindow } from './SpatialWindow.tsx';
 import './spatial.css';
 
-const arrangementKey = 'shell-spatial-arrangement';
-const zonesKey = 'shell-spatial-zones';
 
 type Props = {
   snapshot: Snapshot;
@@ -30,7 +28,6 @@ type Props = {
   connectionError: string;
   tools: ReturnType<typeof useDevTools>;
   info: ScreenInfo;
-  detectExactly: () => Promise<DetectOutcome>;
   setting: LayoutSetting;
   onSetting: (setting: LayoutSetting) => void;
   selected: Selection | null;
@@ -39,43 +36,50 @@ type Props = {
 
 type Drag = { window: WindowState; grab: Point; start: Point; moved: boolean; shake: ShakeDetector };
 
-const detectionMessages: Record<DetectOutcome, string> = {
-  granted: '',
-  denied: 'Exact monitor detection was not allowed; monitors are estimated from the window size.',
-  unsupported: 'This browser cannot detect monitors exactly; monitors are estimated from the window size.',
-};
+type Stored = SavedSetup & { setup: string };
 
 const visible = (window: WindowState | undefined) => !!window && !window.closed && window.minimised === null;
 
-export function SpatialWorkspace({ snapshot, widgets, connectionError, tools, info, detectExactly, setting, onSetting, selected, onSelect }: Props) {
+export function SpatialWorkspace({ snapshot, widgets, connectionError, tools, info, setting, onSetting, selected, onSelect }: Props) {
   const entries = useMemo(() => navigation(widgets), [widgets]);
   const keyList = entries.map(entry => entry.key).join('\n');
   const segments = useMemo(() => coveredMonitors(info), [info]);
   const zones = useMemo(() => zonesFor(info.viewport.width, info.viewport.height, segments), [info.viewport.width, info.viewport.height, segments]);
-  const signature = JSON.stringify([zones.width, zones.height, zones.focusLeft, zones.focusRight, zones.iconLeft, zones.iconRight]);
-  const [arrangement, setArrangement] = useState<Arrangement>(() => parseArrangement(localStorage.getItem(arrangementKey)));
+  const zonesJson = JSON.stringify(zones);
+  const setup = useMemo(() => setupKey(info), [info]);
+  const [stored, setStored] = useState<Stored>(() => ({ setup, ...loadSetup(localStorage, setup) }));
+  // Another display setup has its own windows. When exact monitors first replace the estimate, a setup not seen before
+  // keeps the windows in use, so the press that asked for exact monitors does not close them.
+  if (stored.setup !== setup) {
+    const carry = stored.setup.startsWith('estimate:') && setup.startsWith('exact:') && !isKnownSetup(localStorage, setup);
+    setStored(carry ? { ...stored, setup } : { setup, ...loadSetup(localStorage, setup) });
+  }
+  const arrangement = stored.arrangement;
+  const setArrangement = useCallback((change: Arrangement | ((current: Arrangement) => Arrangement)) =>
+    setStored(current => ({ ...current, arrangement: typeof change === 'function' ? change(current.arrangement) : change })), []);
   const [dragging, setDragging] = useState<string | null>(null);
   const [pressed, setPressed] = useState(false);
   const [message, setMessage] = useState('');
-  const [status, setStatus] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [frames, setFrames] = useState<Record<string, string | null>>({});
   const bridges = useRef(new Map<string, PresentationBridge>());
 
-  // Views that exist decide the windows; new ones are stacked in a side band. Wait for the first snapshot.
+  // Views that exist decide the windows; a view without a saved place starts closed. Wait for the first snapshot.
   useEffect(() => {
     if (!snapshot.revision) return;
     setArrangement(current => arrange(current, keyList ? keyList.split('\n') : [], zones));
-  }, [snapshot.revision, keyList, zones]);
+  }, [snapshot.revision, keyList, zones, setup, setArrangement]);
 
-  // Changed zones (resized window, other monitors): windows keep their state and are re-tidied.
+  // Changed zones within a setup (resized window, other monitors covered): saved places are refitted.
   useEffect(() => {
-    const previous = localStorage.getItem(zonesKey);
-    if (previous !== null && previous !== signature) setArrangement(current => retidy(current, zones));
-    localStorage.setItem(zonesKey, signature);
-  }, [signature, zones]);
+    setStored(current => {
+      if (current.setup !== setup || (current.zones && JSON.stringify(current.zones) === zonesJson)) return current;
+      return { ...current, zones, arrangement: current.zones ? refit(current.arrangement, current.zones, zones) : current.arrangement };
+    });
+  }, [setup, zonesJson, zones]);
 
-  useEffect(() => { localStorage.setItem(arrangementKey, JSON.stringify(arrangement)); }, [arrangement]);
+  // Saved on every window and view change, with the zones they were laid out in.
+  useEffect(() => { if (stored.zones) saveSetup(localStorage, stored.setup, stored.arrangement, stored.zones); }, [stored]);
 
   const update = useCallback((change: (current: Arrangement) => Arrangement) => setArrangement(change), []);
   const selectKey = useCallback((key: string) => {
@@ -171,11 +175,6 @@ export function SpatialWorkspace({ snapshot, widgets, connectionError, tools, in
     finally { setBusy(null); }
   }
 
-  async function detect() {
-    setStatus('');
-    setStatus(detectionMessages[await detectExactly()]);
-  }
-
   const groups = dockGroups(entries.map(entry => ({ key: entry.key, widget: entry.widget.id, widgetTitle: entry.widget.title })), arrangement);
   const activate = (group: DockGroup) => {
     const result = dockActivate(arrangement, group.keys, zones);
@@ -196,6 +195,10 @@ export function SpatialWorkspace({ snapshot, widgets, connectionError, tools, in
     frameLoaded: !!focusedOpen.frame && frames[focusedEntry.key] === focusedOpen.frame.key,
     busy: busy === focusedEntry.key,
   }) : false;
+
+  // Icon strips lie on the outer monitors; page area beyond them is off-screen.
+  const outerLeft = zones.monitors[0].left, outerRight = zones.width - zones.monitors[zones.monitors.length - 1].right;
+  const strips = { left: { left: outerLeft, width: zones.iconLeft - outerLeft }, right: { right: outerRight, width: zones.iconRight - outerRight } };
 
   const variables = {
     '--focus-left': `${zones.focusLeft}px`, '--focus-width': `${zones.focusRight - zones.focusLeft}px`,
@@ -219,7 +222,6 @@ export function SpatialWorkspace({ snapshot, widgets, connectionError, tools, in
       </> : <span className="sw-muted">Open a widget from the dock</span>}
       <span className="sw-spacer" />
       <span className="sw-muted">{segments.length > 1 ? `${segments.length} monitors${info.monitors ? '' : ' (estimated)'}` : 'One display'}</span>
-      <button onClick={() => void detect()}>Detect monitors exactly</button>
       <LayoutSelect setting={setting} onChange={onSetting} />
       <button aria-pressed={tools.open} onClick={tools.toggle}>Developer tools</button>
     </div>
@@ -237,8 +239,8 @@ export function SpatialWorkspace({ snapshot, widgets, connectionError, tools, in
         onClose={() => update(current => close(current, entry.key))} />;
     })}
 
-    {(['left', 'right'] as const).map(side => (side === 'left' ? zones.iconLeft : zones.iconRight) > 0 &&
-      <div key={side} className={`sw-icons sw-icons-${side}`}>
+    {(['left', 'right'] as const).map(side => strips[side].width > 0 &&
+      <div key={side} className={`sw-icons sw-icons-${side}`} style={strips[side]}>
         {icons(side).map(entry => <button key={entry.key} className="sw-icon" aria-label={`${entry.view.title} edge icon`}
           title={`${entry.view.title}: click to restore, drag to move`} onPointerDown={event => { focus(entry.key); startDrag(entry.key, event); }}>
           <span aria-hidden="true">{entry.view.title.slice(0, 1)}</span><small aria-hidden="true">{entry.view.title}</small>
@@ -255,7 +257,6 @@ export function SpatialWorkspace({ snapshot, widgets, connectionError, tools, in
     {tools.open && <div className={tools.container ? undefined : 'sw-tools'}>
       <DevTools snapshot={snapshot} container={tools.container} popOut={tools.popOut} dock={tools.dock} />
     </div>}
-    {status && <p role="status" className="sw-toast" onClick={() => setStatus('')}>{status}</p>}
     {(message || connectionError) && <p role="alert" className="sw-toast" onClick={() => setMessage('')}>{message || connectionError}</p>}
   </main>;
 }

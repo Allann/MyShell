@@ -1,7 +1,7 @@
 import { test, expect, type Locator, type Page } from '../../../src/Platform/Shell/node_modules/@playwright/test';
 import { calculator, calendars, presentationPage } from './fixtures';
 
-type Monitor = { left: number; width: number; height: number; isPrimary: boolean; label: string };
+type Monitor = { left: number; top?: number; width: number; height: number; label: string; devicePixelRatio?: number };
 type ScreenSetup = {
   viewport: { width: number; height: number };
   screen: { width: number; height: number };
@@ -9,32 +9,51 @@ type ScreenSetup = {
   /** Exact monitors, reported once window-management permission is granted. */
   monitors?: Monitor[];
   permission?: 'granted' | 'prompt' | 'denied';
+  /** The answer to Chrome's prompt when the shell requests exact monitors while undecided. */
+  answer?: 'grant' | 'deny';
+  /** Desktop position of the page area (the faked browser frame has no borders). */
+  screenX?: number;
+  screenY?: number;
 };
 
 const sixteenNine: ScreenSetup = { viewport: { width: 1920, height: 960 }, screen: { width: 1920, height: 1080 } };
 const ultrawideF11: ScreenSetup = { viewport: { width: 3440, height: 1440 }, screen: { width: 3440, height: 1440 } };
 const tripleStretched: ScreenSetup = { viewport: { width: 5744, height: 1000 }, screen: { width: 1920, height: 1080 }, extended: true };
 
-/** Fakes the screen information the shell reads, the runtime API and the widget pages, then opens the shell. */
+/**
+ * Fakes the screen information the shell reads, the runtime API and the widget pages, then opens the shell. The page's
+ * window.__screen holds the faked window position, monitors and the count of permission requests, for tests to change.
+ */
 async function openShell(page: Page, setup: ScreenSetup, widgets: object[] = [calendars, calculator]) {
   await page.setViewportSize(setup.viewport);
   await page.addInitScript(fake => {
-    const define = (target: object, name: string, value: unknown) => Object.defineProperty(target, name, { configurable: true, get: () => value });
-    define(Screen.prototype, 'width', fake.screen.width);
-    define(Screen.prototype, 'height', fake.screen.height);
-    define(Screen.prototype, 'availWidth', fake.screen.width);
-    define(Screen.prototype, 'availHeight', fake.screen.height);
-    define(Screen.prototype, 'isExtended', fake.extended ?? false);
-    Object.defineProperty(window, 'screenX', { configurable: true, get: () => 0 });
-    Object.defineProperty(window, 'outerWidth', { configurable: true, get: () => window.innerWidth });
-    const permission = { state: fake.permission ?? 'prompt' };
+    const define = (target: object, name: string, get: () => unknown) => Object.defineProperty(target, name, { configurable: true, get });
+    const state = { screenX: fake.screenX ?? 0, screenY: fake.screenY ?? 0, requests: 0, monitors: fake.monitors ?? [] };
+    (window as unknown as { __screen: typeof state }).__screen = state;
+    define(Screen.prototype, 'width', () => fake.screen.width);
+    define(Screen.prototype, 'height', () => fake.screen.height);
+    define(Screen.prototype, 'availWidth', () => fake.screen.width);
+    define(Screen.prototype, 'availHeight', () => fake.screen.height);
+    define(Screen.prototype, 'isExtended', () => fake.extended ?? false);
+    define(window, 'screenX', () => state.screenX);
+    define(window, 'screenY', () => state.screenY);
+    define(window, 'outerWidth', () => window.innerWidth);
+    define(window, 'outerHeight', () => window.innerHeight);
+    const permission = Object.assign(new EventTarget(), { name: 'window-management', state: fake.permission ?? 'prompt', onchange: null });
     const query = navigator.permissions.query.bind(navigator.permissions);
     navigator.permissions.query = (descriptor: PermissionDescriptor) =>
-      (descriptor.name as string) === 'window-management' ? Promise.resolve(permission as PermissionStatus) : query(descriptor);
+      (descriptor.name as string) === 'window-management' ? Promise.resolve(permission as unknown as PermissionStatus) : query(descriptor);
+    const details = new EventTarget();
+    define(details, 'screens', () => state.monitors.map(m => ({ ...m, top: m.top ?? 0, isPrimary: false, availLeft: m.left, availTop: m.top ?? 0, availWidth: m.width, availHeight: m.height, devicePixelRatio: m.devicePixelRatio ?? 1 })));
+    (window as unknown as { __details: EventTarget }).__details = details;
     (window as unknown as { getScreenDetails: () => Promise<unknown> }).getScreenDetails = async () => {
+      if (permission.state === 'prompt') {
+        state.requests++;
+        permission.state = fake.answer === 'deny' ? 'denied' : 'granted';
+        permission.dispatchEvent(new Event('change'));
+      }
       if (permission.state === 'denied') throw new DOMException('Permission denied', 'NotAllowedError');
-      permission.state = 'granted';
-      return Object.assign(new EventTarget(), { screens: (fake.monitors ?? []).map(m => ({ ...m, top: 0, availLeft: m.left, availTop: 0, availWidth: m.width, availHeight: m.height, devicePixelRatio: 1 })) });
+      return details;
     };
   }, setup);
   let current = widgets;
@@ -48,6 +67,7 @@ async function openShell(page: Page, setup: ScreenSetup, widgets: object[] = [ca
 
 const spatial = (page: Page) => page.getByRole('main', { name: 'Spatial workspace' });
 const classicNavigation = (page: Page) => page.getByRole('navigation', { name: 'Widgets' });
+const requests = (page: Page) => page.evaluate(() => (window as unknown as { __screen: { requests: number } }).__screen.requests);
 
 test('AC-1 a maximised window on a 16:9 screen shows the current (Classic) layout', async ({ page }) => {
   await openShell(page, sixteenNine);
@@ -69,13 +89,13 @@ test('AC-1 a window stretched across three monitors shows the spatial layout', a
   await expect(spatial(page)).toBeVisible();
 });
 
-const dualPrimaryRight = (permission: ScreenSetup['permission']): ScreenSetup => ({
-  viewport: { width: 3840, height: 1000 }, screen: { width: 1920, height: 1080 }, extended: true, permission,
-  monitors: [
-    { left: 0, width: 1920, height: 1080, isPrimary: false, label: 'Left' },
-    { left: 1920, width: 1920, height: 1080, isPrimary: true, label: 'Right' },
-  ],
+/** Two 1920×1080 monitors side by side; the page area starts 400 px into the left one, so it is mostly on the right. */
+const dual = (permission: ScreenSetup['permission'], answer?: ScreenSetup['answer']): ScreenSetup => ({
+  viewport: { width: 3840, height: 1000 }, screen: { width: 1920, height: 1080 }, extended: true, permission, answer, screenX: 400,
+  monitors: [{ left: 0, width: 1920, height: 1080, label: 'Left' }, { left: 1920, width: 1920, height: 1080, label: 'Right' }],
 });
+/** In page coordinates, the right monitor starts at 1520; the estimate puts the work area on the left half. */
+const rightMonitor = 1520;
 
 // Ultrawide F11 zones: work area 860–2580, side bands from the icon strips (~155 px) to the work area, menu bar 44, dock 1336.
 const work = { left: 860, right: 2580, top: 44, bottom: 1336 };
@@ -118,9 +138,24 @@ async function dragFrom(page: Page, locator: Locator, by: { x: number; y: number
   await page.mouse.up();
 }
 
-async function openUltrawide(page: Page, widgets?: object[]) {
+/**
+ * The ultrawide in F11 with views opened as a user opens them: Calendars from the dock into the centre, Jurisdictions
+ * from the dock's view list into the left band, and Calculator (when installed) from the dock into the right band.
+ */
+async function openUltrawide(page: Page, widgets: object[] = [calendars, calculator]) {
   const shell = await openShell(page, ultrawideF11, widgets);
+  await dock(page).getByRole('button', { name: 'Calendars' }).click();
   await expect(windowOf(page, 'Calendars')).toHaveAttribute('data-state', 'centre');
+  await dock(page).getByRole('button', { name: 'Calendars' }).click({ button: 'right' });
+  await page.getByRole('menu', { name: 'Calendars views' }).getByRole('menuitem', { name: /Jurisdictions/ }).click();
+  await dragTitle(page, 'Jurisdictions', { x: (band.left + band.right) / 2, y: 300 });
+  await expect(windowOf(page, 'Jurisdictions')).toHaveAttribute('data-state', 'left side');
+  if (widgets.includes(calculator)) {
+    await dock(page).getByRole('button', { name: 'Calculator' }).click();
+    await dragTitle(page, 'Calculator', { x: (work.right + 3440 - band.left) / 2, y: 300 });
+    await expect(windowOf(page, 'Calculator')).toHaveAttribute('data-state', 'right side');
+  }
+  await windowOf(page, 'Calendars').getByRole('heading').click();
   await expect(page.frameLocator('iframe[title="Calendars"]').locator('#count')).toHaveText('0');
   return shell;
 }
@@ -153,40 +188,6 @@ test('AC-3 switching to Classic opens the focused view there, and the arrangemen
   await expect(windowOf(page, 'Jurisdictions')).toHaveAttribute('data-state', 'centre');
 });
 
-test('AC-4 exact monitors are used without a prompt when permission is already granted', async ({ page }) => {
-  await openShell(page, dualPrimaryRight('granted'));
-  await expect.poll(async () => (await box(menuBar(page))).x).toBeGreaterThanOrEqual(1920);
-});
-
-test('AC-4 Detect monitors exactly switches from the estimate to exact monitors', async ({ page }) => {
-  await openShell(page, dualPrimaryRight('prompt'));
-  await expect(menuBar(page)).toBeVisible();
-  expect((await box(menuBar(page))).x).toBeLessThan(100);
-  await menuBar(page).getByRole('button', { name: 'Detect monitors exactly' }).click();
-  await expect.poll(async () => (await box(menuBar(page))).x).toBeGreaterThanOrEqual(1920);
-});
-
-test('AC-4 a refused detection is reported and estimating continues', async ({ page }) => {
-  await openShell(page, dualPrimaryRight('denied'));
-  await menuBar(page).getByRole('button', { name: 'Detect monitors exactly' }).click();
-  await expect(page.getByRole('status')).toContainText('not allowed');
-  expect((await box(menuBar(page))).x).toBeLessThan(100);
-});
-
-test('AC-5 Classic hints to stretch the window when it covers one of several monitors', async ({ page }) => {
-  await openShell(page, { ...sixteenNine, extended: true });
-  await expect(page.getByRole('status')).toContainText('Stretch this window across your monitors');
-});
-
-test('AC-5 the hint names the monitor count when it is known exactly', async ({ page }) => {
-  await openShell(page, { ...sixteenNine, extended: true, permission: 'granted', monitors: [
-    { left: 0, width: 1920, height: 1080, isPrimary: true, label: 'A' },
-    { left: 1920, width: 1920, height: 1080, isPrimary: false, label: 'B' },
-    { left: 3840, width: 1920, height: 1080, isPrimary: false, label: 'C' },
-  ] });
-  await expect(page.getByRole('status')).toContainText('across your 3 monitors');
-});
-
 test('AC-6 spanning three monitors makes the middle one the work area, with bezels drawn', async ({ page }) => {
   await openShell(page, tripleStretched);
   for (const label of ['Monitor 1', 'Monitor 2', 'Monitor 3']) await expect(spatial(page).getByText(label, { exact: true })).toBeVisible();
@@ -197,16 +198,13 @@ test('AC-6 spanning three monitors makes the middle one the work area, with beze
 });
 
 test('AC-6 a side with no monitor gets no band', async ({ page }) => {
-  await openShell(page, dualPrimaryRight('granted'));
+  await openShell(page, dual('granted'));
+  await expect.poll(async () => (await box(menuBar(page))).x).toBeGreaterThanOrEqual(rightMonitor);
   await expect(spatial(page).locator('.sw-band-right')).toHaveCount(0);
   await expect(spatial(page).locator('.sw-band-left')).toHaveCount(1);
-});
-
-test('AC-7 the first view is centred and the others stacked at the sides; a new widget arrives in a side band', async ({ page }) => {
-  const shell = await openUltrawide(page, [calendars]);
-  await expect(windowOf(page, 'Jurisdictions')).toHaveAttribute('data-state', /side$/);
-  shell.setWidgets([calendars, calculator]);
-  await expect(windowOf(page, 'Calculator')).toHaveAttribute('data-state', /side$/, { timeout: 8000 });
+  // The page area runs 400 px past the right monitor: no icon strip is drawn there, and the left one starts on screen.
+  await expect(spatial(page).locator('.sw-icons-right')).toHaveCount(0);
+  expect((await box(spatial(page).locator('.sw-icons-left'))).x).toBeGreaterThanOrEqual(0);
 });
 
 test('AC-8 dragging into a side band shrinks logarithmically, and the side window stays live', async ({ page }) => {
@@ -376,7 +374,7 @@ test('AC-15 the dock has one icon per widget, opens closed views, and lists view
   await expect(windowOf(page, 'Calculator')).toHaveCount(0);
   await expect(dock(page).getByRole('button', { name: 'Calculator' })).toHaveAttribute('data-running', 'false');
   await dock(page).getByRole('button', { name: 'Calculator' }).click();
-  await expect(windowOf(page, 'Calculator')).toHaveAttribute('data-state', 'centre');
+  await expect(windowOf(page, 'Calculator')).toHaveAttribute('data-state', 'right side');
   await calendarsIcon.click({ button: 'right' });
   const list = page.getByRole('menu', { name: 'Calendars views' });
   await expect(list.getByRole('menuitem', { name: /Calendars.*centre/ })).toBeVisible();
@@ -394,7 +392,7 @@ test('AC-15 dock icons shrink to fit instead of scrolling', async ({ page }) => 
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
-test('AC-16 the arrangement survives a reload and is re-tidied when the zones change', async ({ page }) => {
+test('AC-16 the arrangement survives a reload and is refitted when the zones change', async ({ page }) => {
   await openUltrawide(page);
   await dragTitle(page, 'Calendars', { x: 1600, y: 500 });
   const moved = await box(windowOf(page, 'Calendars'));
@@ -435,4 +433,175 @@ test('AC-18 developer tools and inspection markers work in the spatial layout', 
   await expect(popup.getByRole('complementary', { name: 'Developer tools' })).toBeVisible();
   await popup.close();
   await expect(page.getByRole('button', { name: 'Inspect calendars/calendars view' })).toHaveCount(0);
+});
+
+// Display setups (docs/features/display-setups.md).
+
+test('Setups AC-2 there is no Detect monitors exactly command, and Classic shows no stretch hint', async ({ page }) => {
+  await openShell(page, { ...sixteenNine, extended: true });
+  await expect(classicNavigation(page)).toBeVisible();
+  await expect(page.getByRole('status')).toHaveCount(0);
+  await layoutSetting(page).selectOption('Spatial');
+  await expect(menuBar(page)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Detect monitors exactly' })).toHaveCount(0);
+});
+
+test('Setups AC-3 the next press inside the shell requests exact monitors once the window covers several', async ({ page }) => {
+  await openShell(page, dual('prompt'));
+  await expect(menuBar(page)).toBeVisible();
+  expect((await box(menuBar(page))).x).toBeLessThan(100);
+  expect(await requests(page)).toBe(0);
+  await dock(page).getByRole('button', { name: 'Calendars' }).click();
+  await expect.poll(() => requests(page)).toBe(1);
+  await expect.poll(async () => (await box(menuBar(page))).x).toBeGreaterThanOrEqual(rightMonitor);
+});
+
+test('Setups AC-3 a blocked request keeps the estimate and is not repeated', async ({ page }) => {
+  await openShell(page, dual('prompt', 'deny'));
+  await dock(page).getByRole('button', { name: 'Calendars' }).click();
+  await expect.poll(() => requests(page)).toBe(1);
+  await dock(page).getByRole('button', { name: 'Calculator' }).click();
+  await page.waitForTimeout(700);
+  expect(await requests(page)).toBe(1);
+  expect((await box(menuBar(page))).x).toBeLessThan(100);
+});
+
+test('Setups AC-3 with the window on one monitor, no press requests exact monitors', async ({ page }) => {
+  await openShell(page, { ...sixteenNine, extended: true, monitors: dual('prompt').monitors });
+  await page.getByRole('heading', { name: 'Your workspace' }).click();
+  await layoutSetting(page).selectOption('Spatial');
+  await dock(page).getByRole('button', { name: 'Calendars' }).click();
+  await page.waitForTimeout(700);
+  expect(await requests(page)).toBe(0);
+});
+
+test('Setups AC-3 and AC-5 an already granted permission is used without a press; the work area is the monitor the window is mostly on', async ({ page }) => {
+  await openShell(page, dual('granted'));
+  await expect.poll(async () => (await box(menuBar(page))).x).toBeGreaterThanOrEqual(rightMonitor);
+  expect(await requests(page)).toBe(0);
+});
+
+// The owner's home setup (2026-12-10): two 2880×1620 externals side by side above a 2560×1600 laptop.
+const home = [
+  { left: 0, top: 0, width: 2560, height: 1600, label: 'Laptop' },
+  { left: -335, top: -1620, width: 2880, height: 1620, label: 'External' },
+  { left: 2546, top: -1620, width: 2880, height: 1620, label: 'External' },
+];
+const homeWindow = (screenX: number, screenY: number, width: number, height: number): ScreenSetup =>
+  ({ viewport: { width, height }, screen: { width: 2880, height: 1620 }, extended: true, permission: 'granted', monitors: home, screenX, screenY });
+
+test('Setups AC-4 home: a window across both externals is Spatial on the two externals, with the laptop ignored', async ({ page }) => {
+  await openShell(page, homeWindow(-335, -1540, 5761, 1500));
+  await expect(spatial(page).locator('.sw-bezel')).toHaveCount(1);
+  await expect(spatial(page).getByText('External', { exact: true })).toHaveCount(2);
+  await expect(spatial(page).getByText('Laptop', { exact: true })).toHaveCount(0);
+  const bar = await box(menuBar(page));
+  expect(bar.x + bar.width).toBeLessThanOrEqual(2880);
+});
+
+test('Setups AC-4 home: a window mostly over the laptop and one external shows Classic', async ({ page }) => {
+  await openShell(page, homeWindow(0, -600, 2560, 2200));
+  await expect(classicNavigation(page)).toBeVisible();
+});
+
+test('Setups AC-7 moving the window without an event changes nothing; the next event applies after it settles', async ({ page }) => {
+  await openShell(page, dual('granted'));
+  await expect.poll(async () => (await box(menuBar(page))).x).toBeGreaterThanOrEqual(rightMonitor);
+  // Now mostly on the left monitor.
+  await page.evaluate(() => { (window as unknown as { __screen: { screenX: number } }).__screen.screenX = -400; });
+  await page.waitForTimeout(1500);
+  expect((await box(menuBar(page))).x).toBeGreaterThanOrEqual(rightMonitor);
+  await page.evaluate(() => window.dispatchEvent(new Event('resize')));
+  await page.waitForTimeout(150);
+  expect((await box(menuBar(page))).x).toBeGreaterThanOrEqual(rightMonitor);
+  await expect.poll(async () => (await box(menuBar(page))).x).toBeLessThan(1000);
+});
+
+test('Setups AC-9 views without a saved place start closed with no page loaded; the dock opens one in the centre', async ({ page }) => {
+  await openShell(page, ultrawideF11);
+  await expect(dock(page).getByRole('button')).toHaveCount(2);
+  await expect(page.locator('iframe')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: / window$/ })).toHaveCount(0);
+  await dock(page).getByRole('button', { name: 'Calculator' }).click();
+  await expect(windowOf(page, 'Calculator')).toHaveAttribute('data-state', 'centre');
+  await expect(page.locator('iframe')).toHaveCount(1);
+});
+
+test('Setups AC-9 a newly installed widget opens no windows', async ({ page }) => {
+  const shell = await openUltrawide(page, [calendars]);
+  shell.setWidgets([calendars, calculator]);
+  await expect(dock(page).getByRole('button', { name: 'Calculator' })).toHaveCount(1, { timeout: 8000 });
+  await expect(windowOf(page, 'Calculator')).toHaveCount(0);
+  await expect(page.locator('iframe[title="Calculator"]')).toHaveCount(0);
+});
+
+test('Setups AC-10 a widget that returns brings its windows back at the same place, size and scale', async ({ page }) => {
+  const shell = await openUltrawide(page);
+  await dragTitle(page, 'Jurisdictions', { x: band.left + 30, y: 500 });
+  const before = await box(windowOf(page, 'Jurisdictions'));
+  expect(before.width).toBeLessThan(920 / 3);
+  shell.setWidgets([calculator]);
+  await expect(windowOf(page, 'Jurisdictions')).toHaveCount(0, { timeout: 8000 });
+  shell.setWidgets([calendars, calculator]);
+  await expect(windowOf(page, 'Jurisdictions')).toHaveAttribute('data-state', 'left side', { timeout: 8000 });
+  const after = await box(windowOf(page, 'Jurisdictions'));
+  expect([after.x, after.y, after.width].map(Math.round)).toEqual([before.x, before.y, before.width].map(Math.round));
+});
+
+test('Setups AC-11 a closed view stays closed when its widget returns; the dock reopens it at its saved place', async ({ page }) => {
+  const shell = await openUltrawide(page);
+  const before = await box(windowOf(page, 'Calculator'));
+  await windowOf(page, 'Calculator').getByRole('button', { name: 'Close Calculator' }).click();
+  shell.setWidgets([calendars]);
+  await expect(dock(page).getByRole('button', { name: 'Calculator' })).toHaveCount(0, { timeout: 8000 });
+  shell.setWidgets([calendars, calculator]);
+  await expect(dock(page).getByRole('button', { name: 'Calculator' })).toHaveCount(1, { timeout: 8000 });
+  await expect(windowOf(page, 'Calculator')).toHaveCount(0);
+  await expect(page.locator('iframe[title="Calculator"]')).toHaveCount(0);
+  await dock(page).getByRole('button', { name: 'Calculator' }).click();
+  await expect(windowOf(page, 'Calculator')).toHaveAttribute('data-state', 'right side');
+  const after = await box(windowOf(page, 'Calculator'));
+  expect([after.x, after.y, after.width].map(Math.round)).toEqual([before.x, before.y, before.width].map(Math.round));
+});
+
+test('Setups AC-1 each display setup keeps its own windows, and returning to a setup restores them', async ({ page }) => {
+  await openShell(page, dual('granted'));
+  await dock(page).getByRole('button', { name: 'Calendars' }).click();
+  await expect(windowOf(page, 'Calendars')).toHaveAttribute('data-state', 'centre');
+  const relabel = (from: string, to: string) => page.evaluate(([a, b]) => {
+    const fake = window as unknown as { __screen: { monitors: { label: string }[] }; __details: EventTarget };
+    fake.__screen.monitors = fake.__screen.monitors.map(m => ({ ...m, label: m.label.replace(a, b) }));
+    fake.__details.dispatchEvent(new Event('screenschange'));
+  }, [from, to]);
+  await relabel('Left', 'Work');
+  await expect(windowOf(page, 'Calendars')).toHaveCount(0);
+  await relabel('Work', 'Left');
+  await expect(windowOf(page, 'Calendars')).toHaveAttribute('data-state', 'centre');
+});
+
+test('Setups AC-13 the spatial layout uses Classic\'s theme', async ({ page }) => {
+  await openShell(page, sixteenNine);
+  const look = (root: string, button: string) => page.evaluate(([rootSelector, buttonSelector]) => {
+    const style = (selector: string) => getComputedStyle(document.querySelector(selector)!);
+    const r = style(rootSelector), b = style(buttonSelector);
+    return { background: r.backgroundColor, text: r.color, button: [b.backgroundColor, b.color, b.borderColor] };
+  }, [root, button]);
+  const classic = await look('main', 'header button[aria-pressed]');
+  const classicPage = await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
+  await layoutSetting(page).selectOption('Spatial');
+  await expect(menuBar(page)).toBeVisible();
+  const spatialLook = await look('main.spatial', '.sw-menubar button[aria-pressed]');
+  expect(spatialLook).toEqual({ ...classic, background: classicPage });
+});
+
+test('Setups AC-14 an arrangement saved before display setups is used by the first setup', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('seeded')) return;
+    sessionStorage.setItem('seeded', 'yes');
+    const window = { x: 1000, y: 200, w: 920, h: 640, tier: 'focus', side: 'left', scale: 1, z: 1, restore: { x: 1000, y: 200 }, maximised: null, minimised: null, closed: false };
+    localStorage.setItem('shell-spatial-arrangement', JSON.stringify({ counter: 1, windows: { 'calculator/main': window } }));
+  });
+  await openShell(page, ultrawideF11);
+  await expect(windowOf(page, 'Calculator')).toHaveAttribute('data-state', 'centre');
+  expect(Math.round((await box(windowOf(page, 'Calculator'))).x)).toBe(1000);
 });
