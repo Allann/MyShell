@@ -1,11 +1,25 @@
 # People widget
 
-Status: Agreed, 2026-12-07.
-The owner confirmed shared understanding ("yes, confirmed") of this document.
+Status: Agreed, 2026-12-07; amended 2026-12-11 (delivery slices and slice 1 details). Slice 1 developed 2026-12-11: automated checks pass and it runs packaged in the Default scenario; the check inside the shell in Chrome is pending.
+The owner confirmed shared understanding ("yes, confirmed") of this document on 2026-12-07, and of the 2026-12-11 slice 1 amendments ("yes, confirmed") after eight questions, each answered "yes, as recommended".
 
 Dependencies to resolve before implementation:
 - Authorization: this phase includes only the visibility concept; a full role and permission feature comes later.
 - Organisation's `reportingLine` and `designation.changed` facts, from the agreed [Organisation](organisation-widget.md) specification and its designation amendment.
+
+## Delivery slices
+
+Decided 2026-12-11 ("yes, as recommended"):
+- **Slice 1, People standalone**, built like [Organisation's slice 1](organisation-widget.md): widget-owned SQLite storage, an outbox with published events and a snapshot, headless capabilities, the directory, profile and request-queue views, and the developer-only sample command.
+  It covers person records, employment periods and re-hire, soft delete, new-person requests with HR approval and the duplicate warning, search, visibility by viewer, and bootstrap mode.
+  The Organisation replica (reporting lines and designations) is fed by test fakes and sample data.
+  Targets AC-1 to AC-6 and AC-10; AC-4a and AC-3d are verified against an explicit viewer.
+  The viewer is the login subject in the `X-MyShell-Subject` request header, mapped to a person through identity links; without the header, the viewer is the configured installing administrator (decided 2026-12-11).
+  The forwarded-identity feature will have the ingress set this header and strip any client copy; until then anyone reaching the widget can claim any subject, so authorization must exist before a shared backend holds real HR data.
+  `WhoAmI` (AC-7) is therefore verified over HTTP in slice 1; only its check through the ingress waits.
+- **Slice 2, People ↔ Organisation over the broker**: People consumes `reportingLine.changed` and `designation.changed`; Organisation's People replica is fed by `person.*` events, closing Organisation's AC-11.
+- **Later platform features**: forwarded login identity (AC-7, and AC-4a and AC-3d end to end), shell context and intents (AC-8), and profile contribution panels (AC-9).
+  People is not complete before then.
 
 ## Problem and outcome
 
@@ -129,6 +143,14 @@ Headless tests of the HTTP capabilities and published events (the outbox), snaps
   HR is the `HR` designation published by [Organisation](organisation-widget.md).
 - 2026-12-07: managers see the recommended subset: the published profile and emergency contacts.
 - 2026-12-07: the owner chose bootstrap mode, as recommended, to create the first HR person.
+- 2026-12-11: delivery in slices, as recommended (see Delivery slices): People standalone first, then People ↔ Organisation over the broker; identity, context and contribution panels wait for platform features.
+- 2026-12-11: People assigns employee numbers on creation (configurable prefix and zero-padded sequence, for example `E000123`, never reused, even after soft delete); HR may change one to another unique number; requests carry none; a re-hire keeps the existing number. As recommended.
+- 2026-12-11: the person record, as recommended: legal given names (one text) and family name, both required; optional preferred name; display name derived as preferred name, or first legal given name, plus family name; optional work email (unique among people neither departed nor deleted) and work phone; protected personal email, personal phone, free-text home address lines and date of birth (optional, not in the future); an ordered list of emergency contacts (name and phone required, relationship, optional email); and an optional login subject set by HR, unique across people.
+- 2026-12-11: employment periods and status, as recommended: a period has a type, a start date and an optional end date (the last day worked); status is derived as at today (pending before the current period starts, active through its end date, departed afterwards); periods never overlap and only the latest may be open; a re-hire needs the latest period ended and starts after it; correcting a period's type or dates edits it with revision checks and publishes `person.employmentChanged`; a genuine change of type ends one period and starts the next; recording an end date publishes `person.departed` with the last day worked, and removing it publishes `person.employmentChanged`.
+- 2026-12-11: new-person requests, as recommended: a request holds the person-record fields (legal names required), a proposed employment type and start date, a note, the requester's login subject and submission time; states are pending, approved, declined (reason required) and withdrawn (by the requester while pending), all final after pending; HR sees the queue, requesters see their own requests, others none; HR may correct fields when approving, keeping the submitted values on the request, and chooses to create a person (`person.registered`) or re-hire a departed person (`person.employmentChanged`); active or pending matches are declined; the duplicate warning matches non-deleted people on legal given and family names (case-insensitive) with the same date of birth, or on the same work or personal email; requests publish no events.
+- 2026-12-11: search, as recommended: the directory lists every non-deleted person, paged (25 by default) and ordered by display name, showing each result only with the fields the viewer may see; text matches display name, legal names and employee number, case-insensitively; the status filter applies only to people whose status the viewer may see; departed people are included for everyone; deleted people are excluded but still resolve to a name by id.
+- 2026-12-11: slice 1 views and sample, as recommended: **Directory** (search, status filter, paged results, opening a profile); **Profile** (sections the viewer may see; for HR Edit, Record end date, Re-hire, Change employee number, Link login and confirmed Delete; read-only for the person); **Requests** (HR's queue with duplicate warnings and create-or-re-hire approval; everyone else's own requests, **New request** and Withdraw); each with Refresh and New commands. A developer-only **Load sample people** command, adding nothing when rerun, creates Organisation's 25 sample people with the same derived `personId`s, plus departed, re-hired, contractor-to-employee, future-starter and soft-deleted cases and pending requests (one matching a departed person), and seeds linked login subjects and an Organisation replica (reporting lines and the `HR` designation) matching Organisation's sample.
+- 2026-12-11: in slice 1 the viewer comes from the `X-MyShell-Subject` header, defaulting to the configured installing administrator, as recommended.
 
 ## Open questions
 
@@ -144,9 +166,45 @@ Headless tests of the HTTP capabilities and published events (the outbox), snaps
 
 ## Verification
 
-None.
-Not yet implemented.
+Slice 1 developed 2026-12-11; `scripts/Test-PeopleQa.ps1` reran all four suites from clean builds and passed.
+- `tests/People/People.Domain.Tests` (74 tests, all passing):
+  - AC-2: creation with required legal names and auto-assigned numbers in the configured format; work email unique among people neither departed nor deleted; date of birth not in the future; changes with revision checks.
+  - AC-3: an end date makes the person departed from the next day; removing it undoes that; no overlapping periods; re-hire keeps the id and employee number and needs the latest period ended; a change of type is end plus new period.
+  - Employee numbers are never reused; one login links to at most one person.
+  - AC-3a: soft delete hides from search and profile but resolves to the name, and frees the login and work email.
+  - AC-3b/3c: requests are submitted, withdrawn, declined with a reason and approved as a new person or re-hire with HR corrections; the duplicate warning matches on names and date of birth or email.
+  - AC-3d: bootstrap mode is administrator-only, ends when anyone holds HR and returns when HR empties.
+  - AC-4/4a: search and paging; the visibility table viewer by viewer, including acting managers by date and loss of HR; the status filter never reveals status.
+  - AC-5 (domain): derived facts; unpublished changes publish nothing.
+  - AC-7 (domain): `WhoAmI`.
+  - AC-10: the sample, with Organisation's ids and a rerun that changes nothing.
+- `tests/People/People.Infrastructure.Tests` (7 tests, real SQLite, all passing):
+  - Changes and facts are written in one transaction; rejected changes write nothing; concurrent edits have one winner; every record round-trips.
+  - Payloads are plain JSON in the shared outbox.
+  - **AC-5:** protected fields never appear in any payload or the snapshot.
+  - The paged snapshot includes tombstones and the stream position.
+- `tests/People/People.Tests` (14 tests, in-process host, real SQLite, all passing):
+  - The manifest's views and commands, with every command wired in the page, and the declared events.
+  - Bootstrap mode via no header; ProblemDetails codes; HR edits, departure, re-hire, number and login link over HTTP; soft delete and name resolution.
+  - **AC-4a** per viewer header; HR following the replicated designation.
+  - **AC-4:** search, paging and the status filter.
+  - **AC-7:** `/api/me` with linked and unlinked logins.
+  - **AC-3b/3c:** the request flow.
+  - **AC-6:** a consumer bootstrapping from the paged snapshot while People changes, then applying facts by version, matches People.
+  - The configured number format; restart durability.
+  - The AsyncAPI document matches the payloads sent (`docs/events/people.asyncapi.json`).
+- `tests/People/People.Ui.Tests` (27 `node:test` tests, all passing): service routes and problem codes, the view model (searching, stale-load protection, profile, every editor, requests review and approval), and the renderer (escaping, visibility notes, HR-only actions, request actions, the duplicate warning).
+- A local run of the host (2026-12-11) served the views, the bundled SDK and the API. Bootstrap mode ended after the sample, and an acting manager saw a report at manager level.
+
+- **AC-1, 2026-12-11:** the first packaging run failed because `.containerignore` left `artifacts/people/` out of the image build context. Fixed, with a regression test in `Runtime.Tests` (see the [Default scenario](default-scenario.md) verification). `Prepare-PeopleScenario.ps1 -SkipShell` then built and exported the image, and the runtime installed it and reported it ready. Its sample loaded through the shell's ingress (30 people, 30 facts; 29 listed), and its data survived a runtime restart.
+
+Not yet verified:
+- ~~**AC-1:** packaging and the container image; `scripts/Prepare-PeopleScenario.ps1` has not been run.~~ Run 2026-12-11, see above. Still to do: opening it in Chrome inside the shell.
+- Use inside the shell in Chrome.
+- AC-7 and AC-4a through the ingress (forwarded identity).
+- AC-8 and AC-9.
+- Slice 2.
 
 ## Usage guide
 
-None yet.
+[People Usage](../vault/People%20Usage.md): running it, who you are, the sample, who sees what, the views, the API and events, checks and slice 1 limitations.

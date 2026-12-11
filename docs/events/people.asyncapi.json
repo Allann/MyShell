@@ -1,0 +1,110 @@
+{
+  "asyncapi": "3.0.0",
+  "info": {
+    "title": "People events",
+    "version": "1.0.0",
+    "description": "Facts the People widget (`people`) publishes. Every fact carries the person's whole published profile; personal contacts, date of birth, home address and emergency contacts are never published. A change to unpublished fields publishes nothing. `version` increases with every change to a person; consumers ignore a fact whose version they already hold. A consumer bootstraps from `GET /api/snapshot?page=&size=`: `{ \"profiles\": [<published profile>], \"position\": <outbox position>, \"page\", \"size\", \"total\" }`, deleted people included as tombstones; it follows facts after the first page's position.\n\nEach message travels as a CloudEvents 1.0 envelope in structured JSON mode (content type application/cloudevents+json): `id` (UUIDv7, also the JetStream message id), `source` (the publishing widget id), `type` (the message name), `time`, `sequence` (the publisher's outbox position, increasing) and `data`, described here as the payload. Delivery is at least once and in order per publisher; consumers apply each id once."
+  },
+  "defaultContentType": "application/json",
+  "channels": {
+    "personRegistered": {
+      "address": "people.person.registered",
+      "messages": { "personRegistered": { "$ref": "#/components/messages/personRegistered" } }
+    },
+    "personProfileChanged": {
+      "address": "people.person.profileChanged",
+      "messages": { "personProfileChanged": { "$ref": "#/components/messages/personProfileChanged" } }
+    },
+    "personEmploymentChanged": {
+      "address": "people.person.employmentChanged",
+      "messages": { "personEmploymentChanged": { "$ref": "#/components/messages/personEmploymentChanged" } }
+    },
+    "personDeparted": {
+      "address": "people.person.departed",
+      "messages": { "personDeparted": { "$ref": "#/components/messages/personDeparted" } }
+    },
+    "personDeleted": {
+      "address": "people.person.deleted",
+      "messages": { "personDeleted": { "$ref": "#/components/messages/personDeleted" } }
+    }
+  },
+  "operations": {
+    "publishPersonRegistered": { "action": "send", "channel": { "$ref": "#/channels/personRegistered" } },
+    "publishPersonProfileChanged": { "action": "send", "channel": { "$ref": "#/channels/personProfileChanged" } },
+    "publishPersonEmploymentChanged": { "action": "send", "channel": { "$ref": "#/channels/personEmploymentChanged" } },
+    "publishPersonDeparted": { "action": "send", "channel": { "$ref": "#/channels/personDeparted" } },
+    "publishPersonDeleted": { "action": "send", "channel": { "$ref": "#/channels/personDeleted" } }
+  },
+  "components": {
+    "messages": {
+      "personRegistered": {
+        "name": "person.registered",
+        "title": "person.registered",
+        "summary": "HR created a person, directly or by approving a new-person request.",
+        "contentType": "application/json",
+        "payload": { "$ref": "#/components/schemas/PublishedProfile" }
+      },
+      "personProfileChanged": {
+        "name": "person.profileChanged",
+        "title": "person.profileChanged",
+        "summary": "A published field changed: names, work email or phone, or the employee number.",
+        "contentType": "application/json",
+        "payload": { "$ref": "#/components/schemas/PublishedProfile" }
+      },
+      "personEmploymentChanged": {
+        "name": "person.employmentChanged",
+        "title": "person.employmentChanged",
+        "summary": "An employment period was corrected, an end date was removed, or the person was re-hired with a new period.",
+        "contentType": "application/json",
+        "payload": { "$ref": "#/components/schemas/PublishedProfile" }
+      },
+      "personDeparted": {
+        "name": "person.departed",
+        "title": "person.departed",
+        "summary": "An end date was recorded or changed. The person is departed from the day after lastDay.",
+        "contentType": "application/json",
+        "payload": { "$ref": "#/components/schemas/PersonDeparted" }
+      },
+      "personDeleted": {
+        "name": "person.deleted",
+        "title": "person.deleted",
+        "summary": "Tombstone: HR soft-deleted a person entered in error. References keep resolving to the name; nothing is erased.",
+        "contentType": "application/json",
+        "payload": { "$ref": "#/components/schemas/PublishedProfile" }
+      }
+    },
+    "schemas": {
+      "PublishedProfile": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "version", "displayName", "preferredName", "workEmail", "workPhone", "employeeNumber", "employmentType", "status", "start", "end", "deleted"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid", "description": "personId: a UUIDv7 kept for life, including re-hires." },
+          "version": { "type": "integer", "minimum": 1, "description": "Increases with every change to the person." },
+          "displayName": { "type": "string", "description": "Preferred name, or else the first legal given name, then the family name." },
+          "preferredName": { "oneOf": [{ "type": "string" }, { "type": "null" }] },
+          "workEmail": { "oneOf": [{ "type": "string", "format": "email" }, { "type": "null" }] },
+          "workPhone": { "oneOf": [{ "type": "string" }, { "type": "null" }] },
+          "employeeNumber": { "type": "string", "description": "Business key: changeable, unique and never reused; kept on re-hire." },
+          "employmentType": { "enum": ["employee", "contractor"], "description": "Of the current (latest) employment period." },
+          "status": { "enum": ["pending", "active", "departed"], "description": "As at the date the fact was published. Consumers needing it on another date derive it from start and end." },
+          "start": { "type": "string", "format": "date", "description": "Start of the current period." },
+          "end": { "oneOf": [{ "type": "string", "format": "date" }, { "type": "null" }], "description": "Last day worked in the current period; null when open-ended." },
+          "deleted": { "type": "boolean", "description": "True once soft-deleted (see person.deleted)." }
+        }
+      },
+      "PersonDeparted": {
+        "allOf": [
+          { "$ref": "#/components/schemas/PublishedProfile" },
+          {
+            "type": "object",
+            "required": ["lastDay"],
+            "properties": {
+              "lastDay": { "type": "string", "format": "date", "description": "The last day worked; equals end." }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

@@ -17,8 +17,10 @@ Chrome has not been checked yet.
 
 ## Start the scenario
 
-Prerequisites are as in [[Shell Usage]]. In VS Code choose **Organisation scenario**,
-then press F5. Or prepare it from the repository root:
+Prerequisites are as in [[Shell Usage]]. In VS Code choose **Default scenario**, then
+press F5: Organisation is installed with Calendar and the other widgets (see
+[[Default Scenario Usage]]). ~~In VS Code choose **Organisation scenario**, then press F5.~~
+That launch entry was removed on 2026-12-11. To prepare Organisation on its own, from the repository root:
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/Prepare-OrganisationScenario.ps1

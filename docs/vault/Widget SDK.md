@@ -14,6 +14,7 @@ the shell talks to it.
 - Each widget bundles the compiled SDK into its own assets (the calculator copies it
   to `wwwroot/sdk/` when it builds), so it ships in the widget's image and the
   release hash covers it. Not served by the runtime or a CDN.
+- Developed 2026-12-11: the build is incremental (`incremental` in `tsconfig.json`, build info in `dist/`), so building an unchanged SDK rewrites nothing. Widgets record the bundled files' timestamps in their static asset manifests, so rewriting them changed every widget's image (see the [Default scenario](../features/default-scenario.md)).
 - Developed 2026-12-05: the SDK exports the [[Widget Contract]] types, generated from its schema (`npm run contract:generate`; the build fails if they are stale).
 - Developed 2026-12-05, protocol and behaviour unchanged:
   - it owns the protocol version (1), the command and acknowledgement message shapes

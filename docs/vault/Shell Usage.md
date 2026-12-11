@@ -22,8 +22,11 @@ covering `*.dev.localhost`. Tests never change certificate trust.
 ## Run with VS Code F5
 
 Install/enable Microsoft's **C#** extension (recommended by this workspace).
-Open the MyShell repository, choose **Run and Debug → First shell scenario**, then press
-**F5**. The pre-launch task builds the runtime and shell, publishes the calculator,
+To run every widget together, use the **Default scenario** launch entry: see
+[[Default Scenario Usage]]. ~~Open the MyShell repository, choose **Run and Debug → First shell scenario**, then press
+**F5**.~~ Corrected 2026-12-11: there is no First shell scenario launch entry. To run
+the first shell scenario alone, run its preparation script, then start the runtime
+with `artifacts/first-shell/debug.env`. The pre-launch task builds the runtime and shell, publishes the calculator,
 builds/exports its real Podman image and generates a fresh local session credential.
 The runtime prints an opt-in launch URL for VS Code to open in your default browser;
 use Chrome for the verified browser setup. Normal runs do not print the credential.

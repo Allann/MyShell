@@ -13,5 +13,6 @@ docs/vault/.obsidian/workspace.json
 src/Calculator/Calculator.Ui/wwwroot/sdk/
 src/Calendar/Calendars/wwwroot/sdk/
 src/Organisation/Organisation/wwwroot/sdk/
+src/People/People/wwwroot/sdk/
 **/.vite/
 tests/Calendar/Calendars.Acceptance/*.feature.cs
