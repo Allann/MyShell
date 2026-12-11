@@ -1,5 +1,5 @@
 // The spatial arrangement: where every widget view's window is and what state it is in. Pure transitions.
-import { nearerSide, settle, sideScaleAt, stackSide, thumbnailScale, tierAt, type Point, type Side, type Size, type Tier, type Zones } from './zones.ts';
+import { nearerSide, settle, sideScaleAt, stackSide, thumbnailScale, tierAt, verticalAt, type Point, type Side, type Size, type Tier, type Zones } from './zones.ts';
 
 export type Rect = { x: number; y: number; w: number; h: number };
 export type WindowState = Rect & {
@@ -14,6 +14,8 @@ export type WindowState = Rect & {
   /** Order of minimising (higher is more recent), while minimised. */
   minimised: number | null;
   closed: boolean;
+  /** Whether the view has ever been opened in this setup; a closed view that has reopens at its saved place. */
+  opened: boolean;
 };
 export type Arrangement = { windows: Record<string, WindowState>; counter: number };
 export type ViewState = 'centre' | 'left side' | 'right side' | 'left edge icon' | 'right edge icon' | 'minimised' | 'closed';
@@ -44,9 +46,10 @@ function insideFocus(point: Point, size: Size, zones: Zones): Point {
   return { x: Math.min(Math.max(point.x, zones.focusLeft), Math.max(zones.focusLeft, zones.focusRight - size.w)), y: Math.max(zones.top, point.y) };
 }
 
-function newWindow(z: number, zones: Zones, tier: Tier, side: Side): WindowState {
+/** A view never opened in this setup: closed, to open in the centre at the default size. */
+function newWindow(z: number, zones: Zones): WindowState {
   const restore = centred(zones, defaultSize);
-  return { ...restore, ...defaultSize, tier, side, scale: 1, z, restore, maximised: null, minimised: null, closed: false };
+  return { ...restore, ...defaultSize, tier: 'focus', side: 'left', scale: 1, z, restore, maximised: null, minimised: null, closed: true, opened: false };
 }
 
 /** Re-stack every visible side window on one side, in their current top-to-bottom order. */
@@ -62,26 +65,16 @@ function restack(windows: Record<string, WindowState>, side: Side, zones: Zones,
 }
 
 /**
- * Brings the arrangement in line with the views that exist. First time: the first view is centred and the rest are
- * stacked in the side bands. Later: new views are stacked in the emptier side band; views that no longer exist go.
+ * Brings the arrangement in line with the views that exist. A view without a saved place starts closed. Saved places
+ * of views that no longer exist are kept, so they return unchanged with their widget.
  */
 export function arrange(arrangement: Arrangement, keys: readonly string[], zones: Zones): Arrangement {
+  const added = keys.filter(key => !arrangement.windows[key]);
+  if (!added.length) return arrangement;
   let counter = arrangement.counter;
-  const windows = Object.fromEntries(Object.entries(arrangement.windows).filter(([key]) => keys.includes(key)));
-  const added = keys.filter(key => !windows[key]);
-  if (!added.length) return { windows, counter };
-  const first = Object.keys(windows).length === 0;
-  added.forEach((key, index) => {
-    if (first && index === 0) { windows[key] = newWindow(++counter, zones, 'focus', 'left'); return; }
-    const count = (side: Side) => Object.values(windows).filter(w => visible(w) && w.tier === 'side' && w.side === side).length;
-    const preferred: Side = first ? (index % 2 ? 'left' : 'right') : count('left') <= count('right') ? 'left' : 'right';
-    const side = nearerSide(preferred === 'left' ? -Infinity : Infinity, zones);
-    windows[key] = { ...newWindow(++counter, zones, 'side', side), scale: 0.42 };
-  });
-  const fresh = new Set(added);
-  let result = windows;
-  for (const side of ['left', 'right'] as const) result = restack(result, side, zones, first ? undefined : fresh);
-  return { windows: result, counter };
+  const windows = { ...arrangement.windows };
+  for (const key of added) windows[key] = newWindow(++counter, zones);
+  return { windows, counter };
 }
 
 export function raise(arrangement: Arrangement, key: string): Arrangement {
@@ -101,7 +94,7 @@ export function bringToCentre(arrangement: Arrangement, key: string, zones: Zone
   const window = arrangement.windows[key];
   if (!window) return arrangement;
   const position = insideFocus(window.restore, window, zones);
-  const moved = settle({ ...window, ...position, tier: 'focus', scale: 1, closed: false, minimised: null }, window, zones);
+  const moved = settle({ ...window, ...position, tier: 'focus', scale: 1, closed: false, minimised: null, opened: true }, window, zones);
   return raise({ ...arrangement, windows: { ...arrangement.windows, [key]: moved } }, key);
 }
 
@@ -111,24 +104,6 @@ export function shake(arrangement: Arrangement, except: string, zones: Zones): A
   for (const [key, w] of Object.entries(windows)) {
     if (key === except || !visible(w) || w.tier !== 'focus') continue;
     windows[key] = { ...w, tier: 'side', side: nearerSide(w.x + w.w / 2, zones), restore: { x: w.x, y: w.y } };
-  }
-  for (const side of ['left', 'right'] as const) windows = restack(windows, side, zones);
-  return { ...arrangement, windows };
-}
-
-/** New zones: every window keeps its state; work-area windows fit inside it, side windows are re-stacked. */
-export function retidy(arrangement: Arrangement, zones: Zones): Arrangement {
-  const area = { w: zones.focusRight - zones.focusLeft, h: zones.bottom - zones.top };
-  let windows: Record<string, WindowState> = {};
-  for (const [key, w] of Object.entries(arrangement.windows)) {
-    if (w.minimised !== null) { windows[key] = w; continue; }
-    const size = { w: Math.min(w.w, area.w), h: Math.min(w.h, area.h) };
-    const side = nearerSide(w.side === 'left' ? -Infinity : Infinity, zones);
-    const restore = insideFocus(w.restore, size, zones);
-    if (w.tier === 'focus' && !w.closed && w.maximised) windows[key] = { ...w, ...maximisedRect(zones), restore };
-    else windows[key] = w.tier === 'focus' && !w.closed
-      ? settle({ ...w, ...size, ...insideFocus(w, size, zones), restore }, size, zones)
-      : { ...w, ...size, side, restore };
   }
   for (const side of ['left', 'right'] as const) windows = restack(windows, side, zones);
   return { ...arrangement, windows };
@@ -194,6 +169,14 @@ function unminimise(arrangement: Arrangement, key: string): Arrangement {
   return raise({ ...arrangement, windows: { ...arrangement.windows, [key]: { ...window, minimised: null } } }, key);
 }
 
+/** A closed view that has been opened before reopens at its saved place, size and scale. */
+const reopensInPlace = (window: WindowState) => window.closed && window.opened;
+
+function reopen(arrangement: Arrangement, key: string): Arrangement {
+  const window = arrangement.windows[key];
+  return raise({ ...arrangement, windows: { ...arrangement.windows, [key]: { ...window, closed: false, minimised: null } } }, key);
+}
+
 export type DockView = { key: string; widget: string; widgetTitle: string };
 export type DockGroup = { widget: string; title: string; keys: string[]; running: boolean };
 
@@ -220,13 +203,15 @@ export function dockActivate(arrangement: Arrangement, keys: readonly string[], 
   if (shown) return { arrangement: raise(arrangement, shown[0]), key: shown[0] };
   const hidden = windows.filter(([, w]) => !w.closed && w.minimised !== null).sort(([, a], [, b]) => b.minimised! - a.minimised!)[0];
   if (hidden) return { arrangement: unminimise(arrangement, hidden[0]), key: hidden[0] };
-  return { arrangement: bringToCentre(arrangement, keys[0], zones), key: keys[0] };
+  const first = arrangement.windows[keys[0]];
+  return { arrangement: first && reopensInPlace(first) ? reopen(arrangement, keys[0]) : bringToCentre(arrangement, keys[0], zones), key: keys[0] };
 }
 
 /** Picking a view from the dock list: restore a minimised one in place, bring any other to the centre. */
 export function pickView(arrangement: Arrangement, key: string, zones: Zones): Arrangement {
   const window = arrangement.windows[key];
   if (!window) return arrangement;
+  if (reopensInPlace(window)) return reopen(arrangement, key);
   return window.minimised !== null && !window.closed ? unminimise(arrangement, key) : bringToCentre(arrangement, key, zones);
 }
 
@@ -262,7 +247,7 @@ function isWindow(value: unknown): value is WindowState {
   const w = value as WindowState;
   return isRect(w) && ['focus', 'side', 'icon'].includes(w.tier) && ['left', 'right'].includes(w.side) && isNumber(w.scale) &&
     isNumber(w.z) && isPoint(w.restore) && (w.maximised === null || isRect(w.maximised)) &&
-    (w.minimised === null || isNumber(w.minimised)) && typeof w.closed === 'boolean';
+    (w.minimised === null || isNumber(w.minimised)) && typeof w.closed === 'boolean' && (w.opened === undefined || typeof w.opened === 'boolean');
 }
 
 /** A saved arrangement, or an empty one when it is missing or unreadable. */
@@ -270,7 +255,70 @@ export function parseArrangement(text: string | null): Arrangement {
   try {
     const value = JSON.parse(text ?? '') as Arrangement;
     if (isNumber(value.counter) && typeof value.windows === 'object' && value.windows !== null && Object.values(value.windows).every(isWindow))
-      return { windows: value.windows, counter: value.counter };
+      // Arrangements saved before views started closed have no opened flag: every window in them had been placed.
+      return { windows: Object.fromEntries(Object.entries(value.windows).map(([key, w]) => [key, { ...w, opened: w.opened ?? true }])), counter: value.counter };
   } catch { /* unreadable: start empty */ }
   return emptyArrangement();
+}
+
+const gap = 14;
+const overlaps = (a: WindowState, b: WindowState) =>
+  a.x < b.x + b.w * b.scale && b.x < a.x + a.w * a.scale && a.y < b.y + b.h * b.scale && b.y < a.y + a.h * a.scale;
+
+/** A side window stays on its monitor if that monitor is still a side band; its place is kept relative to the monitor. */
+function keepOnMonitor(window: WindowState, from: Zones, to: Zones): WindowState | null {
+  const centre = window.x + window.w * window.scale / 2;
+  const monitor = from.monitors.find(candidate => centre >= candidate.left && centre < candidate.right);
+  const target = monitor && to.monitors.find(candidate => candidate.id === monitor.id);
+  if (!monitor || !target) return null;
+  const moved = { ...window, x: window.x - monitor.left + target.left, y: window.y - monitor.top + target.top };
+  const { tier, side } = tierAt(moved.x + moved.w * moved.scale / 2, to);
+  return tier === 'side' ? settle({ ...moved, side }, moved, to) : null;
+}
+
+/**
+ * Into the nearest remaining side band, at the position where the band's curve gives the window's scale, then nudged
+ * down past any side window it would overlap.
+ */
+function intoBand(window: WindowState, to: Zones, others: WindowState[]): WindowState {
+  const side = nearerSide(window.side === 'left' ? -Infinity : Infinity, to);
+  const [start, end] = side === 'left' ? [to.focusLeft, to.iconLeft] : [to.focusRight, to.width - to.iconRight];
+  const thumbnail = thumbnailScale(window.w);
+  const t = thumbnail < 1 ? Math.min(1, Math.max(0, Math.log(window.scale) / Math.log(thumbnail))) : 0;
+  let placed = settle({ ...window, tier: 'side' as const, side, x: start + Math.sign(end - start) * t * Math.abs(end - start) }, window, to);
+  const obstacles = others.filter(other => other.tier === 'side' && visible(other));
+  for (let blocker = obstacles.find(other => overlaps(placed, other)); blocker; blocker = obstacles.find(other => overlaps(placed, other))) {
+    const below = blocker.y + blocker.h * blocker.scale + gap;
+    if (below + placed.h * placed.scale > verticalAt(placed.x, to).bottom) break;
+    placed = { ...placed, y: below };
+  }
+  return placed;
+}
+
+/**
+ * Changed zones within a setup. Work-area windows follow the work area, keeping their size and place within it. Side
+ * windows on a monitor still in the workspace keep their place on it; the others move into the nearest remaining band
+ * at the position matching their scale. Edge icons keep their side if its strip remains. States are kept.
+ */
+export function refit(arrangement: Arrangement, from: Zones, to: Zones): Arrangement {
+  if (JSON.stringify(from) === JSON.stringify(to)) return arrangement;
+  const area = { w: to.focusRight - to.focusLeft, h: to.bottom - to.top };
+  const follow = (point: Point, size: Size) => insideFocus({ x: to.focusLeft + point.x - from.focusLeft, y: to.top + point.y - from.top }, size, to);
+  const windows: Record<string, WindowState> = {};
+  const homeless: [string, WindowState][] = [];
+  for (const [key, w] of Object.entries(arrangement.windows)) {
+    const size = { w: Math.min(w.w, area.w), h: Math.min(w.h, area.h) };
+    const restore = follow(w.restore, size);
+    if (w.tier === 'focus') {
+      windows[key] = w.maximised ? { ...w, ...maximisedRect(to), restore } : settle({ ...w, ...size, ...follow(w, size), restore }, size, to);
+    } else if (w.tier === 'icon') {
+      const strip = (side: Side) => (side === 'left' ? to.iconLeft : to.iconRight) > 0;
+      windows[key] = { ...w, side: strip(w.side) ? w.side : w.side === 'left' ? 'right' : 'left', restore };
+    } else {
+      const kept = keepOnMonitor({ ...w, restore }, from, to);
+      if (kept) windows[key] = kept; else homeless.push([key, { ...w, restore }]);
+    }
+  }
+  for (const [key, w] of homeless) windows[key] = intoBand(w, to, Object.values(windows));
+  return { ...arrangement, windows };
 }

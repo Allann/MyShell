@@ -1,10 +1,11 @@
 import test from 'node:test';
+import { opened } from './spatialFixtures.ts';
 import assert from 'node:assert/strict';
 import { arrange, beginDrag, dragTo, drop, emptyArrangement, parseArrangement, viewState, type WindowState } from '../../../src/Platform/Shell/src/spatial/arrangement.ts';
 import { sideScaleAt, thumbnailScale, zonesFor } from '../../../src/Platform/Shell/src/spatial/zones.ts';
 
 const zones = zonesFor(3440, 1300, [{ left: 0, right: 3440, primary: false, label: 'M1' }]); // work area 860–2580, icon strips 154.8 wide
-const centred = (): WindowState => arrange(emptyArrangement(), ['a/main'], zones).windows['a/main'];
+const centred = (): WindowState => opened(['a/main'], zones).windows['a/main'];
 
 test('dragging into a side band shrinks the window along the curve and keeps the grab point under the pointer', () => {
   const window = centred();
@@ -59,7 +60,7 @@ test('dropping nudges the window inside its zone; a work-area drop becomes the n
 });
 
 test('a saved arrangement survives a round trip; anything unreadable starts empty', () => {
-  const a = arrange(emptyArrangement(), ['a/main', 'b/main'], zones);
+  const a = opened(['a/main', 'b/main'], zones);
   assert.deepEqual(parseArrangement(JSON.stringify(a)), a);
   assert.deepEqual(parseArrangement('not json'), emptyArrangement());
   assert.deepEqual(parseArrangement(null), emptyArrangement());
