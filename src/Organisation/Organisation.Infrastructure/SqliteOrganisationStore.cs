@@ -96,7 +96,8 @@ public sealed class SqliteOrganisationStore(string databasePath, TimeProvider cl
         using var transaction = connection.BeginTransaction(deferred: true);
         var structure = await ReadAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
         var position = await SqliteOutbox.PositionAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
-        return new(structure.ToDocument(), position);
+        var timelines = structure.Timelines();
+        return new(structure.ToDocument(), timelines.ReportingLines, timelines.Designations, position);
     }
 
     private async Task<SqliteConnection> OpenAsync(CancellationToken cancellationToken)

@@ -144,10 +144,10 @@ public sealed class DeliveryTests : IDisposable
         }
     }
 
-    /// <summary>Organisation's side of a snapshot: the names it holds, applied inside the bootstrap transaction.</summary>
-    private static async Task ApplySnapshotAsync(SqliteConnection connection, SqliteTransaction transaction, JsonElement snapshot, CancellationToken ct)
+    /// <summary>Organisation's side of a snapshot: the names every page holds, applied inside the bootstrap transaction.</summary>
+    private static async Task ApplySnapshotAsync(SqliteConnection connection, SqliteTransaction transaction, IReadOnlyList<JsonElement> pages, CancellationToken ct)
     {
-        foreach (var name in snapshot.GetProperty("names").EnumerateArray())
+        foreach (var name in pages.SelectMany(page => page.GetProperty("names").EnumerateArray()))
         {
             await using var command = connection.CreateCommand();
             command.Transaction = transaction;
@@ -157,15 +157,22 @@ public sealed class DeliveryTests : IDisposable
         }
     }
 
-    /// <summary>Answers snapshot requests for a source as the runtime does: "waiting" for the first <paramref name="waits"/> requests, then the body.</summary>
+    /// <summary>
+    /// Answers snapshot requests for a source as the runtime does: "waiting" for the first <paramref name="waits"/> requests,
+    /// then the body. With <paramref name="pages"/>, each request gets the page it names, or "waiting" when that returns null.
+    /// </summary>
     private sealed class SnapshotResponder : IAsyncDisposable
     {
         private readonly NatsClient admin;
         private readonly CancellationTokenSource stop = new();
         private readonly Task serving;
         public int Requests;
+        public readonly System.Collections.Concurrent.ConcurrentQueue<int> Pages = new();
 
         public SnapshotResponder(NatsBroker broker, string source, object body, int waits = 0)
+            : this(broker, source, _ => body, waits) { }
+
+        public SnapshotResponder(NatsBroker broker, string source, Func<int, object?> pages, int waits = 0)
         {
             admin = broker.Admin();
             var ready = new TaskCompletionSource();
@@ -175,7 +182,10 @@ public sealed class DeliveryTests : IDisposable
                 ready.SetResult();
                 await foreach (var request in subscription.Msgs.ReadAllAsync(stop.Token))
                 {
-                    if (Interlocked.Increment(ref Requests) <= waits)
+                    var page = EventNaming.SnapshotPage(request.Data ?? []);
+                    Pages.Enqueue(page);
+                    var body = Interlocked.Increment(ref Requests) <= waits ? null : pages(page);
+                    if (body is null)
                         await request.ReplyAsync(Array.Empty<byte>(), headers: new NatsHeaders { [EventNaming.SnapshotStatusHeader] = EventNaming.SnapshotWaiting });
                     else
                         await request.ReplyAsync(JsonSerializer.SerializeToUtf8Bytes(body));
@@ -343,6 +353,62 @@ public sealed class DeliveryTests : IDisposable
         await again.CancelAsync(); await restarted;
     }
 
+    /// <summary>A page of a paged snapshot, shaped as People's: its position, page, size, total and the names on it.</summary>
+    private static object Page(long position, int page, int total, params string[] names) => new { position, page, size = 2, total, names };
+
+    [Fact]
+    public async Task A_consumer_bootstraps_from_every_page_of_a_paged_snapshot_in_one_go_from_the_earliest_position()
+    {
+        var (broker, organisation, replica) = await PublisherAndConsumerAsync();
+        await using var _ = broker;
+        await PublishAsync(broker, "Ada", "Ben", "Cy", "Dee");
+        await using var client = broker.As("organisation");
+        // Pages are taken at different moments: People changed between them, so later pages report later positions.
+        await using var responder = new SnapshotResponder(broker, "calendars", page => page switch
+        {
+            1 => Page(2, 1, 5, "Ada", "Ben"),
+            2 => Page(3, 2, 5, "Cy", "Dee"),
+            3 => Page(4, 3, 5, "Eve"),
+            _ => null,
+        });
+        await responder.Ready;
+        using var stop = new CancellationTokenSource();
+        var running = new EventConsumer("calendars", "organisation", organisation, replica.ApplyAsync) { Bootstrap = ApplySnapshotAsync, RetryDelay = TimeSpan.FromMilliseconds(100) }
+            .RunAsync(client.CreateJetStreamContext(), stop.Token);
+
+        await Until(async () => (await replica.AppliedAsync()).Length == 7 && await broker.PendingAcknowledgementsAsync("calendars", "organisation") == 0);
+        // Events after the earliest page's position are replayed; applying them by version is the consumer's job.
+        Assert.Equal(["snapshot:Ada", "snapshot:Ben", "snapshot:Cy", "snapshot:Dee", "snapshot:Eve", "Cy", "Dee"], await replica.AppliedAsync());
+        Assert.Equal([1, 2, 3], responder.Pages);
+        await stop.CancelAsync(); await running;
+    }
+
+    [Fact]
+    public async Task A_page_that_is_not_available_yet_restarts_the_bootstrap_without_applying_any_page()
+    {
+        var (broker, organisation, replica) = await PublisherAndConsumerAsync();
+        await using var _ = broker;
+        await using var client = broker.As("organisation");
+        var secondPageReady = false;
+        await using var responder = new SnapshotResponder(broker, "calendars", page => page switch
+        {
+            1 => Page(0, 1, 3, "Ada", "Ben"),
+            2 when secondPageReady => Page(0, 2, 3, "Cy"),
+            _ => null,
+        });
+        await responder.Ready;
+        using var stop = new CancellationTokenSource();
+        var running = new EventConsumer("calendars", "organisation", organisation, replica.ApplyAsync) { Bootstrap = ApplySnapshotAsync, RetryDelay = TimeSpan.FromMilliseconds(100) }
+            .RunAsync(client.CreateJetStreamContext(), stop.Token);
+
+        await Until(() => Task.FromResult(responder.Pages.Count(page => page == 2) >= 2));
+        Assert.Empty(await replica.AppliedAsync());
+        secondPageReady = true;
+        await Until(async () => (await replica.AppliedAsync()).Length == 3);
+        Assert.Equal(["snapshot:Ada", "snapshot:Ben", "snapshot:Cy"], await replica.AppliedAsync());
+        await stop.CancelAsync(); await running;
+    }
+
     [Fact]
     public async Task A_consumer_keeps_asking_while_no_runtime_answers_and_a_snapshot_that_fails_to_apply_records_nothing()
     {
@@ -352,9 +418,9 @@ public sealed class DeliveryTests : IDisposable
         var failures = 1;
         var consumer = new EventConsumer("calendars", "organisation", organisation, replica.ApplyAsync)
         {
-            Bootstrap = async (connection, transaction, snapshot, ct) =>
+            Bootstrap = async (connection, transaction, pages, ct) =>
             {
-                await ApplySnapshotAsync(connection, transaction, snapshot, ct);
+                await ApplySnapshotAsync(connection, transaction, pages, ct);
                 if (failures-- > 0) throw new InvalidOperationException("Replica unavailable");
             },
             RetryDelay = TimeSpan.FromMilliseconds(100),

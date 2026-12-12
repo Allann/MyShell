@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_date: 2026-12-11
+status_date: 2026-12-12
 ---
 # People Usage
 
@@ -9,8 +9,9 @@ record, employment periods and employee number. Other widgets refer to a person 
 id and keep working when People is stopped (see [[HR Shared Data]] and the
 [[Project Goal]]).
 
-This guide covers slice 1, People standalone. The domain, storage, API and views
-pass their automated tests. The packaged image runs in the [[Default Scenario Usage|Default scenario]],
+This guide covers slice 1, People standalone, and slice 2, People and Organisation
+following each other over the broker (see "Following Organisation"). The domain,
+storage, API and views pass their automated tests. The packaged image runs in the [[Default Scenario Usage|Default scenario]],
 where its sample has been loaded through the shell's ingress (2026-12-11). Not yet
 checked: use inside the shell in Chrome.
 
@@ -33,7 +34,7 @@ listens on 8092, keeps its data in `/data/people.db`, and sets
 `PEOPLE_ADMINISTRATOR_SUBJECT=administrator`.
 
 Settings:
-- `PEOPLE_DATA_PATH`: the SQLite database.
+- `PEOPLE_DATA_PATH`: the SQLite database. To read it, see [[Widget Data Inspection]].
 - `PEOPLE_ADMINISTRATOR_SUBJECT`: the installing administrator's login subject.
 - `PEOPLE_EMPLOYEE_NUMBER_PREFIX` and `PEOPLE_EMPLOYEE_NUMBER_DIGITS`: the employee
   number format. The default is `E` and 6 digits, as in `E000123`.
@@ -78,8 +79,11 @@ What the sample contains:
 - **Two pending requests:** Nina Novak, and Ben Carter returning, which the duplicate
   warning finds.
 
-It also seeds People's copy of Organisation's facts to match Organisation's sample.
-Slice 2 replaces this copy with Organisation's events.
+Until People has bootstrapped from Organisation, the sample also seeds People's copy
+of Organisation's facts to match Organisation's sample. ~~Slice 2 replaces this copy
+with Organisation's events.~~ Once People is fed by Organisation, the sample seeds no
+copy: reporting lines and HR come from Organisation alone. In the Default scenario,
+load People's sample first, then Organisation's.
 - **HR:** Grace Okafor, Daniel Kim and Sofia Rossi (People & Culture) hold HR.
 - **Job share:** Hannah Scott and Ravi Patel both manage Jack Wilson and Zara Ahmed.
 - **Acting cover:** Tom Fischer manages the Support officers from two weeks ago to
@@ -140,7 +144,21 @@ outbox, as described in `docs/events/people.asyncapi.json`.
 - `GET /api/snapshot?page=&size=` is the paged bootstrap.
 - Health reports `events: disconnected` without a broker.
 
-## Checks
+## Following Organisation (slice 2)
+
+People consumes Organisation's `reportingLine.changed` and `designation.changed`.
+They decide who sees a person at manager level and who has HR rights.
+- **Installed after Organisation.** On first start People asks the runtime for
+  Organisation's snapshot and makes its copy exactly the snapshot's
+  `reportingLines` and `designations` timelines, then follows later events.
+- **HR from Organisation.** Placing someone in the HR-designated unit gives them HR
+  rights from the placement's start; ending the placement takes them away. The
+  first HR holder ends bootstrap mode.
+- **Organisation stopped or absent.** People keeps working with the copy it has.
+
+Organisation in turn follows People's `person.*` events (see [[Organisation Usage]]).
+People's snapshot is paged: a consumer asks for every page and applies them together.
+
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/Test-PeopleQa.ps1
@@ -148,10 +166,11 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/Test-PeopleQa.ps
 
 This runs the domain, infrastructure, HTTP and UI suites from clean builds.
 
-## Limitations (slice 1)
+## Limitations
 
 - No forwarded identity (see "Who you are").
-- Organisation's facts come from the sample and tests, not events (slice 2).
+- ~~Organisation's facts come from the sample and tests, not events (slice 2).~~
+  Delivered by slice 2 (above).
 - No `myshell.person` context, intents or profile panels from other widgets.
 - No self-service editing and no erasure.
 

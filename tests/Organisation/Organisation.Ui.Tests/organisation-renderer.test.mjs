@@ -88,3 +88,21 @@ test("an open editor shows its error and the fields for its resource", () => {
   assert.match(html, /data-field="code"/);
   assert.match(html, /data-field="effectiveFrom"/);
 });
+
+test("the placement editor offers only people People knows, plus the person a placement being changed already names", () => {
+  const people = [
+    { id: "ann", name: "Ann Lee", standing: "known" },
+    { id: "dee", name: "Dee Fox (deleted)", standing: "deleted" },
+    { id: "gus", name: "Gus Ray (unknown to People)", standing: "unknownToPeople" },
+  ];
+  const draft = { person: null, position: null, location: null, fte: 1, type: "substantive", covers: null, isPrimary: true, start: "2026-12-09" };
+
+  const create = renderOrganisation({ ...base, people, editor: { resource: "placements", mode: "create", draft, error: null } });
+  assert.match(create, />Ann Lee</);
+  assert.doesNotMatch(create, /Dee Fox/);
+  assert.doesNotMatch(create, /Gus Ray/);
+
+  const change = renderOrganisation({ ...base, people, editor: { resource: "placements", mode: "change", draft: { ...draft, person: "dee" }, error: null } });
+  assert.match(change, /<option value="dee" selected>Dee Fox \(deleted\)</);
+  assert.doesNotMatch(change, /Gus Ray/);
+});

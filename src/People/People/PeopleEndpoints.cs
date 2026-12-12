@@ -11,8 +11,10 @@ public static class PeopleEndpoints
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton(provider => PeopleSettings.From(provider.GetRequiredService<IConfiguration>()));
         services.AddScoped<IPeopleStore>(provider => new SqlitePeopleStore(DatabasePath(provider), provider.GetRequiredService<TimeProvider>()));
-        // Publishes People's facts from its outbox; standalone without a broker. Slice 1 consumes nothing.
-        return services.AddEventDelivery(PeopleDefinition.Manifest.Id, provider => () => SqlitePeopleStore.Connect(DatabasePath(provider)));
+        services.AddSingleton(provider => new PeopleEvents(DatabasePath(provider), provider.GetRequiredService<TimeProvider>()));
+        // Publishes People's facts from its outbox and consumes Organisation's reporting lines and designations; standalone without a broker.
+        return services.AddEventDelivery(PeopleDefinition.Manifest.Id, provider => () => SqlitePeopleStore.Connect(DatabasePath(provider)),
+            (provider, _) => [provider.GetRequiredService<PeopleEvents>().Organisation]);
     }
 
     private static string DatabasePath(IServiceProvider provider) =>

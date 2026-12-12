@@ -156,14 +156,15 @@ public sealed class Containers(IConfiguration configuration, Registry registry, 
     /// "wait": the source is not installed, not ready, declares no snapshot or cannot serve it now. Reading has no effect,
     /// so the consumer simply asks again.
     /// </summary>
-    public async Task<byte[]?> ReadSnapshot(string source, CancellationToken token)
+    public async Task<byte[]?> ReadSnapshot(string source, int page, CancellationToken token)
     {
         var widget = registry.Read().Widgets.SingleOrDefault(w => w.Id == source);
         if (widget?.Lifecycle is not WidgetLifecycle.Ready ready || ready.Serving.Manifest.Events?.Snapshot is not { } route
             || !_endpoints.TryGetValue(source, out var endpoint) || endpoint.Address is null) return null;
         try
         {
-            using var response = await _snapshots.GetAsync(endpoint.Address + route, token);
+            // Every source is asked with the page wanted; one that does not page ignores it and answers with everything.
+            using var response = await _snapshots.GetAsync(endpoint.Address + route + (route.Contains('?') ? "&" : "?") + "page=" + page.ToString(System.Globalization.CultureInfo.InvariantCulture), token);
             if (!response.IsSuccessStatusCode)
             {
                 registry.Log(source, $"Snapshot unavailable ({(int)response.StatusCode}); the consumer will ask again");

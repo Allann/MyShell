@@ -1,13 +1,14 @@
 ---
 status: in-progress
-status_date: 2026-12-09
+status_date: 2026-12-12
 ---
 # Events Usage
 
 [Event delivery](../features/event-delivery.md) lets widgets share facts without
 calling each other. It advances the [[Project Goal]]: HR widgets stay independent
 but agree. The first slice is Calendar → Organisation: Organisation's calendar list
-follows Calendar. See [[Events and Commands]] for the concepts.
+follows Calendar. People slice 2 adds People ↔ Organisation: each follows the other
+(see "People and Organisation"). See [[Events and Commands]] for the concepts.
 
 ## Start the scenario
 
@@ -52,6 +53,19 @@ Copy-Item -LiteralPath artifacts/events-scenario/releases/organisation -Destinat
   `"events": "disconnected"`, and waiting events are delivered in order once the
   broker is back.
 
+## People and Organisation
+
+Run them together in the [[Default Scenario Usage|Default scenario]].
+- **People follows Organisation's** `reportingLine.changed` and
+  `designation.changed`: manager visibility and HR rights (see [[People Usage]]).
+- **Organisation follows People's** `person.*`: names, dates, departures and
+  deletions (see [[Organisation Usage]]).
+- **Either order.** Whichever installs second bootstraps from the other's snapshot.
+  People's snapshot is paged, so a consumer asks for page 1, 2, … until it has them
+  all, then applies them in one transaction from the earliest page's position. The
+  runtime relays the page asked for as `?page=n`. Single-page snapshots, such as
+  Calendar's and Organisation's, work as before.
+
 ## Watch it in developer tools
 
 Open **Developer tools** in the shell (see [[Shell Usage]]). Each widget lists
@@ -63,6 +77,10 @@ lists recent events: time, source, type, sequence and id, never their contents.
 Each publisher's events and payloads are described in AsyncAPI 3.0:
 - [Calendar](../events/calendars.asyncapi.json)
 - [Organisation](../events/organisation.asyncapi.json)
+- [People](../events/people.asyncapi.json)
+
+Each document also declares what the widget consumes (`x-consumes`) and the snapshot
+it serves (`x-snapshot`).
 
 Tests fail if a document drifts from the widget's manifest or from the payloads
 the widget actually sends.

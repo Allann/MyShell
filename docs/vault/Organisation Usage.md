@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_date: 2026-12-09
+status_date: 2026-12-12
 ---
 # Organisation Usage
 
@@ -33,7 +33,8 @@ This prepares the first shell scenario in `artifacts/organisation-scenario` and 
 Copy-Item -LiteralPath artifacts/organisation-scenario/releases/organisation -Destination artifacts/organisation-scenario/approved -Recurse
 ```
 
-The widget listens on 8091 in its container. Its data lives in `/data/organisation.db`.
+The widget listens on 8091 in its container. Its data lives in `/data/organisation.db`
+(see [[Widget Data Inspection]] to read it).
 
 To run it on its own, outside the shell:
 
@@ -50,7 +51,10 @@ Open the Structure view, click **Developer tools** in the shell header, then
 **Load sample organisation**. Without the shell, send `POST /api/sample`.
 
 The sample loads Nova Holdings: 11 units, 5 locations, 25 positions and 25 people.
-Every name ends in "(sample)". It covers every agreed case:
+Every name ends in "(sample)". Once Organisation has bootstrapped from People, the
+sample adds no people of its own. It places only people People knows who are active
+on its baseline date, and its notice says how many placements it skipped. In the
+Default scenario, load People's sample first. It covers every agreed case:
 - a job-shared head: Payroll Lead, Hannah Scott and Ravi Patel at 0.5 each;
 - acting cover: Tom Fischer acts as Delivery Manager for Noah Taylor, from two weeks
   ago to 60 days ahead;
@@ -160,13 +164,34 @@ tests, saving evidence under `TestResults/<date>/organisation-qa`. `-Package` al
 prepares the release and checks the bundled SDK. Last run 2026-12-09: 95 domain,
 6 infrastructure, 6 HTTP and 24 UI tests passed.
 
-## Limitations in slice 1
+## People from People (People slice 2)
+
+Organisation consumes People's `person.*` events and bootstraps from People's
+paged snapshot.
+- **Names and dates** follow People's registrations, profile and employment changes.
+- **Departure** ends the person's open placements on their last day, leaving the
+  positions vacant. A re-hire updates the dates but doesn't restore ended placements.
+- **Deletion** hides the person from the placement editor and rejects new placements
+  for them. Existing placements stay, shown as "Name (deleted)"; nothing is ended.
+- **People's snapshot is authoritative.** A person People doesn't list but a placement
+  still names is kept by name, shown as "Name (unknown to People)" and hidden from
+  the editor. Anyone else People doesn't list is dropped.
+- **People stopped.** The org chart, the people list and placements for people
+  Organisation knows keep working (AC-11).
+
+`GET /api/people` returns each person's `standing`: `known`, `deleted` or
+`unknownToPeople`. Organisation's snapshot also carries `reportingLines` and
+`designations`, every person's dated timeline shaped as the published facts.
+
+## Limitations
 
 - ~~**No event delivery.** Calendar and People don't publish to Organisation yet.~~
   Calendars now arrive from Calendar (above), verified end to end by automated tests.
-  **No People.** People come only from the sample. Real people can't be placed until
+  ~~**No People.** People come only from the sample. Real people can't be placed until
   the People widget exists. Organisation's facts are published to the broker, and
-  served at `/api/facts`, but nothing consumes them yet.
+  served at `/api/facts`, but nothing consumes them yet.~~ People now arrive from
+  People, and People consumes Organisation's reporting lines and designations (see
+  "People from People").
 - **No editing rights.** Any signed-in user can edit. Authorization must exist before
   shared use with real HR data.
 - **Not yet checked in the shell.** Install, command and view use in Chrome inside the

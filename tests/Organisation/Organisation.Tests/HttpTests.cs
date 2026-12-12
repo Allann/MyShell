@@ -169,6 +169,28 @@ public class HttpTests
     }
 
     [Fact]
+    public async Task The_snapshot_carries_every_persons_reporting_line_and_designation_timeline_shaped_as_the_published_facts()
+    {
+        using var host = new OrganisationHost();
+        using var client = host.CreateClient();
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync("/api/sample", null)).StatusCode);
+
+        var snapshot = (await client.GetFromJsonAsync<JsonObject>("/api/snapshot"))!;
+        var published = (await client.GetFromJsonAsync<JsonArray>("/api/facts?after=0&limit=500"))!;
+        var lines = snapshot["reportingLines"]!.AsArray();
+        var designations = snapshot["designations"]!.AsArray();
+
+        Assert.NotNull(snapshot["structure"]);
+        Assert.True(lines.Count >= 24);
+        Assert.Equal(3, designations.Where(d => d!["held"]!.GetValue<bool>()).Select(d => d!["person"]!.GetValue<string>()).Distinct().Count());
+        // Each entry is exactly what the matching event carries, so a consumer reads both the same way.
+        static string Keys(JsonNode node) => string.Join(",", node.AsObject().Select(p => p.Key).Order());
+        Assert.Equal(Keys(published.First(f => f!["type"]!.GetValue<string>() == "reportingLine.changed")!["data"]!), Keys(lines[0]!));
+        Assert.Equal(Keys(published.First(f => f!["type"]!.GetValue<string>() == "designation.changed")!["data"]!), Keys(designations[0]!));
+        Assert.Equal("reportingLine.changed", lines[0]!["type"]!.GetValue<string>());
+    }
+
+    [Fact]
     public async Task The_sample_organisation_loads_once_and_a_second_load_adds_nothing()
     {
         using var host = new OrganisationHost();

@@ -45,6 +45,20 @@ public class SampleTests
     }
 
     [Fact]
+    public void Once_People_is_fed_by_Organisation_the_sample_seeds_no_reporting_lines_or_designations()
+    {
+        var fed = PeopleDirectory.Empty.BootstrapOrganisation([], []);
+
+        var directory = Accept(fed.WithSamplePeople(Today));
+
+        // The people are created, but who manages them and who holds HR come only from Organisation.
+        Assert.Equal(29, directory.Search(AdminOf(directory), null, null).Total);
+        Assert.True(AdminOf(directory).IsBootstrapAdministrator);
+        Assert.False(As(directory, "grace.okafor").HasHrRights);
+        Assert.Equal(Visibility.Basic, directory.Profile(As(directory, "liam.obrien"), OrganisationId("Mei Chen"))!.Visibility);
+    }
+
+    [Fact]
     public void The_HR_unit_holds_HR_so_bootstrap_mode_has_ended()
     {
         var directory = Loaded();

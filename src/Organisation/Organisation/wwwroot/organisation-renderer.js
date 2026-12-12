@@ -207,7 +207,8 @@ function resourceFields(state, resource, draft, mode) {
   const units = state.units.map((u) => [u.id, `${u.details.name} (${u.details.code})`]);
   const positions = state.positions.map((p) => [p.id, `${p.details.title} (${p.details.code})`]);
   const locations = state.locations.map((l) => [l.id, `${l.details.name} (${l.details.code})`]);
-  const people = state.people.map((p) => [p.id, p.name]);
+  // New placements only for people People knows; a placement being changed keeps the person it already names.
+  const people = state.people.filter((p) => (p.standing ?? "known") === "known" || p.id === draft.person).map((p) => [p.id, p.name]);
   switch (resource) {
     case "units":
       return [

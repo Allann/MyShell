@@ -7,7 +7,7 @@ public static class OrganisationDefinition
     public static WidgetHosting Hosting { get; } = new(8091, "/health", "/widget.json");
     private static IReadOnlyList<T> ReadOnly<T>(params T[] items) => Array.AsReadOnly(items);
 
-    /// <summary>The facts Organisation publishes (see the Organisation agreement's facts) and the Calendar events it consumes.</summary>
+    /// <summary>The facts Organisation publishes (see the Organisation agreement's facts) and the Calendar and People events it consumes.</summary>
     public static WidgetEvents Events { get; } = new(ReadOnly(
             "orgUnit.created", "orgUnit.changed", "orgUnit.moved", "orgUnit.closed",
             "position.created", "position.changed", "position.closed",
@@ -15,7 +15,7 @@ public static class OrganisationDefinition
             "placement.started", "placement.changed", "placement.ended",
             "unitLocation.added", "unitLocation.removed",
             "reportingLine.changed", "workCalendar.changed", "designation.changed"),
-        ReadOnly(new EventSubscription("calendars", ReadOnly("calendar.*"))),
+        ReadOnly(new EventSubscription("calendars", ReadOnly("calendar.*")), new EventSubscription("people", ReadOnly("person.*"))),
         "/api/snapshot");
 
     public static WidgetManifest Manifest { get; } = new(2, "organisation", "Organisation", "1.0.0", ReadOnly(

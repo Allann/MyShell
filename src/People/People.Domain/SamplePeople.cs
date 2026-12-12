@@ -7,7 +7,7 @@ namespace MyShell.PeopleDomain;
 /// AC-10: labelled sample people for developers, loaded without manual entry. It holds Organisation's 25 sample people under the
 /// same ids, so the two widgets describe one company, plus a departed person, a re-hire after a gap, a contractor who became an
 /// employee, a future starter, a person deleted in error and pending requests, one of which matches the departed person.
-/// Until People receives Organisation's events (slice 2), the sample also seeds the Organisation replica to match Organisation's
+/// Until Organisation feeds the replica (slice 2), the sample also seeds the Organisation replica to match Organisation's
 /// sample: reporting lines and the People &amp; Culture unit's HR designation. Running it again adds and changes nothing.
 /// </summary>
 public sealed partial class PeopleDirectory
@@ -131,6 +131,9 @@ public sealed partial class PeopleDirectory
             if (!directory.state.Requests.ContainsKey(id))
                 Apply(d => d.SubmitRequest(new Access(LoginSubject.Parse(Login(requester)), SamplePerson(requester), false, false, today), id, request, submitted));
         }
+
+        // Once Organisation feeds the replica, who manages whom and who holds HR come only from it (People slice 2, S2-6).
+        if (directory.FedByOrganisation) return failure is { } refused ? Rejected(refused) : Accepted(directory);
 
         // The Organisation replica, only for people this run created, so a rerun on any later day changes nothing.
         var restructure = new DateOnly(today.Year, today.Month, 1).AddMonths(1);

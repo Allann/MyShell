@@ -63,7 +63,7 @@ public sealed class PodmanEventBroker(PodmanOptions podman, string resourcePrefi
         await Provision(admin.CreateJetStreamContext(), plan, token);
     }
 
-    public Task ServeSnapshots(Func<string, CancellationToken, Task<byte[]?>> read, CancellationToken token) =>
+    public Task ServeSnapshots(Func<string, int, CancellationToken, Task<byte[]?>> read, CancellationToken token) =>
         WhileRunning((admin, lost) => AnswerSnapshots(admin, read, lost, token), token);
 
     public Task WatchEvents(Action<ObservedEvent> observe, CancellationToken token) =>
@@ -111,7 +111,7 @@ public sealed class PodmanEventBroker(PodmanOptions podman, string resourcePrefi
         }
     }
 
-    private static async Task AnswerSnapshots(NatsClient admin, Func<string, CancellationToken, Task<byte[]?>> read, CancellationToken lost, CancellationToken token)
+    private static async Task AnswerSnapshots(NatsClient admin, Func<string, int, CancellationToken, Task<byte[]?>> read, CancellationToken lost, CancellationToken token)
     {
         var prefix = EventNaming.SnapshotSubject("");
         await using var subscription = await admin.Connection.SubscribeCoreAsync<byte[]>(EventNaming.SnapshotSubject("*"), cancellationToken: token);
@@ -119,7 +119,7 @@ public sealed class PodmanEventBroker(PodmanOptions podman, string resourcePrefi
         {
             if (request.ReplyTo is null) continue;
             byte[]? body;
-            try { body = await read(request.Subject[prefix.Length..], token); }
+            try { body = await read(request.Subject[prefix.Length..], EventNaming.SnapshotPage(request.Data ?? []), token); }
             catch (Exception error) when (error is not OperationCanceledException) { body = null; }
             await request.ReplyAsync(body ?? [], headers: body is null ? new NatsHeaders { [EventNaming.SnapshotStatusHeader] = EventNaming.SnapshotWaiting } : null,
                 cancellationToken: token);

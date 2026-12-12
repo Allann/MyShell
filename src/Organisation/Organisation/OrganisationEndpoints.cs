@@ -11,9 +11,9 @@ public static class OrganisationEndpoints
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<IOrganisationStore>(provider => new SqliteOrganisationStore(DatabasePath(provider), provider.GetRequiredService<TimeProvider>()));
         services.AddSingleton(provider => new OrganisationEvents(DatabasePath(provider), provider.GetRequiredService<TimeProvider>()));
-        // Publishes Organisation's facts from its outbox and consumes Calendar's calendar events; standalone without a broker.
+        // Publishes Organisation's facts from its outbox and consumes Calendar's calendar and People's person events; standalone without a broker.
         return services.AddEventDelivery(OrganisationDefinition.Manifest.Id, provider => () => SqliteOrganisationStore.Connect(DatabasePath(provider)),
-            (provider, _) => [provider.GetRequiredService<OrganisationEvents>().Calendars]);
+            (provider, _) => { var events = provider.GetRequiredService<OrganisationEvents>(); return [events.Calendars, events.People]; });
     }
 
     private static string DatabasePath(IServiceProvider provider) =>

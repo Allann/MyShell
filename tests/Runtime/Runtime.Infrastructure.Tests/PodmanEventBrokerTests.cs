@@ -119,10 +119,10 @@ public sealed class PodmanEventBrokerTests : IAsyncLifetime
     [Fact]
     public async Task Snapshot_requests_are_answered_once_the_broker_runs_with_wait_until_the_source_can_serve_then_its_snapshot()
     {
-        var asked = new List<string>();
-        Task<byte[]?> Read(string source, CancellationToken ct)
+        var asked = new List<(string, int)>();
+        Task<byte[]?> Read(string source, int page, CancellationToken ct)
         {
-            lock (asked) asked.Add(source);
+            lock (asked) asked.Add((source, page));
             return Task.FromResult(asked.Count == 1 ? null : """{"position":3}"""u8.ToArray());
         }
         using var stop = new CancellationTokenSource();
@@ -140,9 +140,10 @@ public sealed class PodmanEventBrokerTests : IAsyncLifetime
             return !reply.HasNoResponders;
         });
         Assert.Equal(EventNaming.SnapshotWaiting, reply.Headers?[EventNaming.SnapshotStatusHeader].ToString());
-        reply = await organisation.Connection.RequestAsync<byte[], byte[]>(EventNaming.SnapshotSubject("calendars"), []);
+        reply = await organisation.Connection.RequestAsync<byte[], byte[]>(EventNaming.SnapshotSubject("calendars"), EventNaming.SnapshotRequest(2));
         Assert.Equal("""{"position":3}""", System.Text.Encoding.UTF8.GetString(reply.Data!));
-        Assert.Equal(["calendars", "calendars"], asked);
+        // An empty request asks for the first page; a paged consumer names the page it wants.
+        Assert.Equal([("calendars", 1), ("calendars", 2)], asked);
 
         // A widget may ask only for the snapshots of sources it consumes.
         await Assert.ThrowsAnyAsync<NatsException>(async () => await organisation.Connection.RequestAsync<byte[], byte[]>(EventNaming.SnapshotSubject("people"), [],
