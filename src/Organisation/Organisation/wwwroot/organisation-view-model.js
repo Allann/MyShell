@@ -316,7 +316,8 @@ export class OrganisationViewModel {
   async loadSample() {
     try {
       const result = await this.service.loadSample();
-      this.set({ notice: `Loaded the sample organisation (${result.units} units, ${result.people} people). A rerun adds only what is missing.` });
+      const skipped = result.skipped ? ` It skipped ${result.skipped} placements for people People does not know.` : "";
+      this.set({ notice: `Loaded the sample organisation (${result.units} units, ${result.people} people). A rerun adds only what is missing.${skipped}` });
       await this.refresh();
     } catch (error) {
       this.set({ error: error.message });

@@ -28,4 +28,15 @@ public class EventNamingTests
         Assert.Equal("_MYSHELL.snapshot.calendars", EventNaming.SnapshotSubject("calendars"));
         Assert.Equal(("MyShell-Snapshot", "waiting"), (EventNaming.SnapshotStatusHeader, EventNaming.SnapshotWaiting));
     }
+
+    [Fact]
+    public void A_snapshot_request_names_the_page_wanted_and_an_empty_request_means_the_first_page()
+    {
+        Assert.Equal("3"u8.ToArray(), EventNaming.SnapshotRequest(3));
+        Assert.Equal(3, EventNaming.SnapshotPage("3"u8.ToArray()));
+        Assert.Equal(1, EventNaming.SnapshotPage([]));
+        Assert.Equal(1, EventNaming.SnapshotPage("0"u8.ToArray()));
+        Assert.Equal(1, EventNaming.SnapshotPage("next"u8.ToArray()));
+        Assert.Throws<ArgumentOutOfRangeException>(() => EventNaming.SnapshotRequest(0));
+    }
 }

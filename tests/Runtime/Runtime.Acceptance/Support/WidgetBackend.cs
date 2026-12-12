@@ -35,6 +35,9 @@ public sealed class WidgetBackend : IAsyncDisposable
     /// <summary>The snapshot route answers 503 instead of <see cref="Snapshot"/>.</summary>
     public bool FailSnapshot { get; set; }
 
+    /// <summary>The <c>page</c> query value of the last snapshot request, or null when none was given.</summary>
+    public string? SnapshotPage { get; private set; }
+
     public void HoldReplies() => _reply = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
     public void ReleaseReplies() => _reply.TrySetResult();
 
@@ -52,7 +55,11 @@ public sealed class WidgetBackend : IAsyncDisposable
             await backend._reply.Task;
             return backend.FailActions ? Results.Problem("Evaluation failed.", statusCode: 500) : Results.Ok(new { result = 3 });
         });
-        app.MapGet(SnapshotPath, () => backend.FailSnapshot ? Results.StatusCode(503) : Results.Text(Snapshot, "application/json"));
+        app.MapGet(SnapshotPath, (HttpRequest request) =>
+        {
+            backend.SnapshotPage = request.Query["page"].FirstOrDefault();
+            return backend.FailSnapshot ? Results.StatusCode(503) : Results.Text(Snapshot, "application/json");
+        });
         app.MapFallback((HttpContext context) =>
         {
             backend.Requests.Enqueue((context.Request.Path.Value ?? "", context.Request.Headers.Authorization.ToString()));

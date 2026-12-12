@@ -9,8 +9,8 @@ namespace MyShell.EventDelivery;
 /// <summary>Applies one received event inside the consumer's own SQLite transaction.</summary>
 public delegate Task EventApplier(SqliteConnection connection, SqliteTransaction transaction, CloudEvent received, CancellationToken ct);
 
-/// <summary>Applies a source's snapshot (its JSON body, which carries its outbox <c>position</c>) inside the consumer's own SQLite transaction.</summary>
-public delegate Task SnapshotApplier(SqliteConnection connection, SqliteTransaction transaction, JsonElement snapshot, CancellationToken ct);
+/// <summary>Applies every page of a source's snapshot (JSON bodies, each carrying an outbox <c>position</c>) inside the consumer's own SQLite transaction.</summary>
+public delegate Task SnapshotApplier(SqliteConnection connection, SqliteTransaction transaction, IReadOnlyList<JsonElement> pages, CancellationToken ct);
 
 /// <summary>
 /// Reads a widget's durable consumer (named after the widget) on a source's stream, at least once. Each event is applied
@@ -41,10 +41,9 @@ public sealed class EventConsumer(string source, string consumer, Func<SqliteCon
         {
             try
             {
-                var reply = await connection.RequestAsync<byte[], byte[]>(EventNaming.SnapshotSubject(Source), [], cancellationToken: ct).ConfigureAwait(false);
-                if (!reply.HasNoResponders && !IsWaiting(reply) && reply.Data is { } body)
+                if (await ReadPagesAsync(connection, ct).ConfigureAwait(false) is { } pages)
                 {
-                    await ApplySnapshotAsync(body, ct).ConfigureAwait(false);
+                    await ApplySnapshotAsync(pages, ct).ConfigureAwait(false);
                     return;
                 }
             }
@@ -54,21 +53,57 @@ public sealed class EventConsumer(string source, string consumer, Func<SqliteCon
         }
     }
 
+    /// <summary>
+    /// Reads page 1, then further pages while the latest page's <c>page</c>, <c>size</c> and <c>total</c> say more remain;
+    /// a snapshot without them is a single page. Null when any page is not available, so the whole snapshot is read again.
+    /// </summary>
+    private async Task<IReadOnlyList<byte[]>?> ReadPagesAsync(INatsConnection connection, CancellationToken ct)
+    {
+        var pages = new List<byte[]>();
+        for (var page = 1; ; page++)
+        {
+            var reply = await connection.RequestAsync<byte[], byte[]>(EventNaming.SnapshotSubject(Source), EventNaming.SnapshotRequest(page), cancellationToken: ct).ConfigureAwait(false);
+            if (reply.HasNoResponders || IsWaiting(reply) || reply.Data is not { } body) return null;
+            pages.Add(body);
+            if (!MorePages(body)) return pages;
+        }
+    }
+
+    private static bool MorePages(byte[] body)
+    {
+        using var document = JsonDocument.Parse(body);
+        var root = document.RootElement;
+        return root.TryGetProperty("page", out var page) && root.TryGetProperty("size", out var size) && root.TryGetProperty("total", out var total)
+            && (long)page.GetInt32() * size.GetInt32() < total.GetInt64();
+    }
+
     private static bool IsWaiting(NatsMsg<byte[]> reply) =>
         reply.Headers?.TryGetValue(EventNaming.SnapshotStatusHeader, out var status) == true && status == EventNaming.SnapshotWaiting;
 
-    /// <summary>Applies a snapshot body with <see cref="Bootstrap"/> and records its position, in one transaction.</summary>
-    public async Task ApplySnapshotAsync(byte[] body, CancellationToken ct)
+    /// <summary>Applies a single-page snapshot body with <see cref="Bootstrap"/> and records its position, in one transaction.</summary>
+    public Task ApplySnapshotAsync(byte[] body, CancellationToken ct) => ApplySnapshotAsync([body], ct);
+
+    /// <summary>
+    /// Applies every page of a snapshot with <see cref="Bootstrap"/> and records the earliest page's position, in one
+    /// transaction: events after it are replayed, so anything that changed while the pages were read is applied again.
+    /// </summary>
+    public async Task ApplySnapshotAsync(IReadOnlyList<byte[]> bodies, CancellationToken ct)
     {
         var bootstrap = Bootstrap ?? throw new InvalidOperationException("This consumer does not bootstrap from a snapshot.");
-        using var document = JsonDocument.Parse(body);
-        var position = document.RootElement.GetProperty("position").GetInt64();
+        var documents = bodies.Select(body => JsonDocument.Parse(body)).ToList();
+        try { await ApplyPagesAsync(bootstrap, [.. documents.Select(document => document.RootElement)], ct).ConfigureAwait(false); }
+        finally { documents.ForEach(document => document.Dispose()); }
+    }
+
+    private async Task ApplyPagesAsync(SnapshotApplier bootstrap, IReadOnlyList<JsonElement> pages, CancellationToken ct)
+    {
+        var position = pages.Min(page => page.GetProperty("position").GetInt64());
         await using var connection = open();
         await connection.OpenAsync(ct).ConfigureAwait(false);
         // Immediate: an applier reads then writes, and must not fail upgrading its lock behind another writer.
         await using var transaction = connection.BeginTransaction(deferred: false);
         await SqliteInbox.EnsureAsync(connection, transaction, ct).ConfigureAwait(false);
-        await bootstrap(connection, transaction, document.RootElement, ct).ConfigureAwait(false);
+        await bootstrap(connection, transaction, pages, ct).ConfigureAwait(false);
         await SqliteInbox.SetPositionAsync(connection, transaction, Source, position, ct).ConfigureAwait(false);
         await transaction.CommitAsync(ct).ConfigureAwait(false);
     }

@@ -10,7 +10,8 @@ internal sealed record State(
     ImmutableList<UnitLocationLink> Links,
     ImmutableDictionary<PlacementId, Entity<PlacementId, PlacementDetails>> Placements,
     ImmutableDictionary<CalendarId, CalendarReplica> Calendars,
-    ImmutableDictionary<PersonId, PersonReplica> People)
+    ImmutableDictionary<PersonId, PersonReplica> People,
+    bool FedByPeople = false)
 {
     public static State Empty { get; } = new([], [], [], [], [], [], []);
 }
@@ -21,8 +22,8 @@ internal sealed record UnitLocationLink(UnitId Unit, LocationId Location, Period
 /// <summary>Organisation's copy of the calendar facts it needs: enough to pick and show a calendar.</summary>
 internal sealed record CalendarReplica(CalendarId Id, long Version, Name Name, bool IsActive, bool IsRetired);
 
-/// <summary>Organisation's copy of a person's published profile: name and current employment dates.</summary>
-internal sealed record PersonReplica(PersonId Id, long Version, Name Name, DateOnly? Start, DateOnly? End)
+/// <summary>Organisation's copy of a person's published profile: name, current employment dates and how People knows them.</summary>
+internal sealed record PersonReplica(PersonId Id, long Version, Name Name, DateOnly? Start, DateOnly? End, PersonStanding Standing = PersonStanding.Known)
 {
     public bool ActiveOn(DateOnly date) => Start is { } start && start <= date && (End is not { } end || date <= end);
 }

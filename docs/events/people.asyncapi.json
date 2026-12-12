@@ -3,9 +3,60 @@
   "info": {
     "title": "People events",
     "version": "1.0.0",
-    "description": "Facts the People widget (`people`) publishes. Every fact carries the person's whole published profile; personal contacts, date of birth, home address and emergency contacts are never published. A change to unpublished fields publishes nothing. `version` increases with every change to a person; consumers ignore a fact whose version they already hold. A consumer bootstraps from `GET /api/snapshot?page=&size=`: `{ \"profiles\": [<published profile>], \"position\": <outbox position>, \"page\", \"size\", \"total\" }`, deleted people included as tombstones; it follows facts after the first page's position.\n\nEach message travels as a CloudEvents 1.0 envelope in structured JSON mode (content type application/cloudevents+json): `id` (UUIDv7, also the JetStream message id), `source` (the publishing widget id), `type` (the message name), `time`, `sequence` (the publisher's outbox position, increasing) and `data`, described here as the payload. Delivery is at least once and in order per publisher; consumers apply each id once."
+    "description": "Facts the People widget (`people`) publishes. Every fact carries the person's whole published profile; personal contacts, date of birth, home address and emergency contacts are never published. A change to unpublished fields publishes nothing. `version` increases with every change to a person; consumers ignore a fact whose version they already hold. A consumer bootstraps from `GET /api/snapshot?page=&size=`: `{ \"profiles\": [<published profile>], \"position\": <outbox position>, \"page\", \"size\", \"total\" }`, deleted people included as tombstones; a consumer requests pages until it has them all (see `x-snapshot`), applies them together and follows facts after the earliest page's position. People consumes Organisation's `reportingLine.changed` and `designation.changed` (see `x-consumes`).\n\nEach message travels as a CloudEvents 1.0 envelope in structured JSON mode (content type application/cloudevents+json): `id` (UUIDv7, also the JetStream message id), `source` (the publishing widget id), `type` (the message name), `time`, `sequence` (the publisher's outbox position, increasing) and `data`, described here as the payload. Delivery is at least once and in order per publisher; consumers apply each id once."
   },
   "defaultContentType": "application/json",
+  "x-consumes": [
+    {
+      "from": "organisation",
+      "types": [
+        "reportingLine.changed",
+        "designation.changed"
+      ],
+      "description": "Keeps the Organisation replica behind manager visibility and HR rights; bootstraps from the `reportingLines` and `designations` of Organisation's snapshot."
+    }
+  ],
+  "x-snapshot": {
+    "path": "/api/snapshot",
+    "schema": {
+      "type": "object",
+      "required": [
+        "profiles",
+        "position",
+        "page",
+        "size",
+        "total"
+      ],
+      "properties": {
+        "profiles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/PublishedProfile"
+          },
+          "description": "This page of published profiles, deleted people included as tombstones."
+        },
+        "position": {
+          "type": "integer",
+          "description": "The outbox position this page describes."
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "This page (from `?page=`, default 1)."
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Profiles per page (from `?size=`)."
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Profiles in all pages; a consumer requests pages until page × size ≥ total."
+        }
+      }
+    }
+  },
   "channels": {
     "personRegistered": {
       "address": "people.person.registered",

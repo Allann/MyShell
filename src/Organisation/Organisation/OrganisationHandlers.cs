@@ -181,7 +181,15 @@ internal static partial class OrganisationApi
 
     private static async Task<IResult> ListPeople(IOrganisationStore store, CancellationToken ct) =>
         Json((await store.ReadAsync(ct)).ToDocument().People
-            .OrderBy(p => p.Name.Value, StringComparer.CurrentCultureIgnoreCase).Select(p => new { p.Id, p.Name, p.Start, p.End }));
+            .OrderBy(p => p.Name.Value, StringComparer.CurrentCultureIgnoreCase).Select(p => new { p.Id, Name = Shown(p.Name, p.Standing), p.Start, p.End, p.Standing }));
+
+    /// <summary>A person's name as Organisation shows it: marked when People deleted them or no longer knows them (S2-4, S2-5).</summary>
+    private static string Shown(Name name, PersonStanding standing) => standing switch
+    {
+        PersonStanding.Deleted => name.Value + " (deleted)",
+        PersonStanding.UnknownToPeople => name.Value + " (unknown to People)",
+        _ => name.Value,
+    };
 
     private static async Task<IResult> ListCalendars(IOrganisationStore store, CancellationToken ct) =>
         Json((await store.ReadAsync(ct)).ToDocument().Calendars
@@ -198,11 +206,11 @@ internal static partial class OrganisationApi
         var line = s.ManagerOf(person, date);
         return Json(new
         {
-            Person = new { Id = person, known.Name },
+            Person = new { Id = person, Name = Shown(known.Name, known.Standing) },
             AsAt = date,
             Position = Describe(line?.Position),
             ManagingPosition = Describe(line?.ManagingPosition),
-            Managers = (line?.Managers ?? []).Select(m => new { Id = m, s.Person(m)?.Name }),
+            Managers = (line?.Managers ?? []).Select(m => new { Id = m, Name = s.Person(m) is { } manager ? Shown(manager.Name, manager.Standing) : null }),
             Steps = (line?.Steps ?? []).Select(step => new { Position = Describe(step.Position), step.Reason, step.Vacant }),
         });
     }
@@ -216,8 +224,13 @@ internal static partial class OrganisationApi
             ? Problem(400, "validation_failed", "limit must be between 1 and 500.")
             : Json((await store.FactsAfterAsync(after ?? 0, limit ?? 100, ct)).Select(f => new { f.Position, f.Type, f.Effective, f.Recorded, Data = JsonNode.Parse(f.Data) }));
 
-    private static Task<IResult> LoadSample(IOrganisationStore store, TimeProvider clock, CancellationToken ct) =>
-        Apply(store, s => s.WithSampleOrganisation(Today(clock)), s => Json(new { Units = s.UnitsAsAt(Today(clock)).Count, People = s.ToDocument().People.Count }), null, ct);
+    /// <summary>Once fed by People, the sample places only people People knows; <c>skipped</c> counts the placements it left out (S2-6).</summary>
+    private static Task<IResult> LoadSample(IOrganisationStore store, TimeProvider clock, CancellationToken ct)
+    {
+        var skipped = 0;
+        return Apply(store, s => s.WithSampleOrganisation(Today(clock), out skipped),
+            s => Json(new { Units = s.UnitsAsAt(Today(clock)).Count, People = s.ToDocument().People.Count, Skipped = skipped }), null, ct);
+    }
 
     // ---- Mapping -------------------------------------------------------------------------
 

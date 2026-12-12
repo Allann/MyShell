@@ -105,7 +105,8 @@ a browser.
 Calendar owns its SQLite database, selected by `CALENDARS_DATA_PATH`; the image
 uses `/data/calendars.db` in an anonymous container volume. Stopping/starting the
 same container preserves saved data (verified). This does not promise data
-reattachment after uninstall/reinstall. Page drafts are transient.
+reattachment after uninstall/reinstall. Page drafts are transient. To read the
+database, see [[Widget Data Inspection]].
 
 To remove Calendar normally, remove only its approved release directory. Keep the
 shell running until developer tools report cleanup, then stop debugging:

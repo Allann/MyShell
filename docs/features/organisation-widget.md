@@ -1,6 +1,6 @@
 # Organisation widget
 
-Status: Agreed, 2026-12-07; amended 2026-12-09 (slice 1 scope, AC-3a, AC-12; Calendar replica and sample for event delivery). Slice 1 developed; shell check pending. Event-delivery slice agreed.
+Status: Agreed, 2026-12-07; amended 2026-12-09 (slice 1 scope, AC-3a, AC-12; Calendar replica and sample for event delivery). Slice 1 developed; shell check pending. Event-delivery slice agreed. People feed (People slice 2) developed 2026-12-12; AC-11 verified end to end.
 The owner confirmed shared understanding ("yes, confirmed") of this document on 2026-12-07, and of the 2026-12-09 amendments ("yes, confirmed").
 
 Dependencies to resolve before implementation:
@@ -212,6 +212,10 @@ A cross-widget test proves the People-stopped behaviour.
 - 2026-12-09: the owner agreed the sample organisation and its rerun behaviour, matching Calendar's sample command (AC-12, "as recommended").
 - 2026-12-09: the owner decided that fields changed from a date carry forward through later recorded versions ("as recommended"; open question 9).
 - 2026-12-09: the owner decided a unit cannot close while it has open location links ("as recommended"; open question 10).
+- 2026-12-12: the owner decided, for [People slice 2](people-widget.md#delivery-slices), that the snapshot gains derived `reportingLines` and `designations` sections (every person's dated timeline, from the code that publishes `reportingLine.changed` and `designation.changed`); existing snapshot fields are unchanged ("yes, as recommended").
+- 2026-12-12: the owner decided how People's facts apply ([People slice 2](people-widget.md#delivery-slices)): registered, profile and employment changes update the person replica; `person.departed` keeps AC-8; a re-hire updates start and end without restoring ended placements; `person.deleted` hides the person from the picker and blocks new placements, while existing placements stay, marked "(deleted)", with nothing ended or published automatically ("yes, as recommended").
+- 2026-12-12: the owner decided People's snapshot is authoritative ([People slice 2](people-widget.md#delivery-slices)): after bootstrap the person replica is exactly People's published profiles; a missing person still referenced by a placement is kept by name, marked "(unknown to People)" and hidden from the picker; an unreferenced one is dropped ("yes, as recommended").
+- 2026-12-12: the owner decided the sample never writes to a replica its source feeds ([People slice 2](people-widget.md#delivery-slices)): once bootstrapped from People, it adds no people and fills sample positions only with people People knows who are active on its baseline, skipping and counting the rest; before that it seeds people as in slice 1 ("yes, as recommended").
 
 ## Open questions
 
@@ -244,7 +248,9 @@ Event delivery, increment 5 (2026-12-09):
 
 Not yet verified:
 - install and use inside the shell in Chrome (manual check pending; no browser suite yet);
-- AC-10 and AC-11.
+- AC-10 ~~and AC-11~~.
+
+People slice 2 (2026-12-12): Organisation follows People's `person.*` events and paged snapshot. AC-8 (departure ends placements) and AC-11 (People stopped) are verified end to end, with the [People widget verification](people-widget.md#verification) listing the tests.
 
 ## Usage guide
 

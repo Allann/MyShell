@@ -143,3 +143,18 @@ public sealed partial class Structure
         return periods.SelectMany(p => p.To < DateOnly.MaxValue ? [p.From, p.To.AddDays(1)] : new[] { p.From }).Distinct();
     }
 }
+
+/// <summary>
+/// Every person's dated reporting line and designations, as the facts a consumer that knows nothing needs: the
+/// snapshot's derived sections (People slice 2), computed exactly as the published facts are.
+/// </summary>
+public sealed record Timelines(IReadOnlyList<ReportingLineFact> ReportingLines, IReadOnlyList<DesignationFact> Designations);
+
+public sealed partial class Structure
+{
+    public Timelines Timelines()
+    {
+        var facts = DerivedFacts(Empty);
+        return new([.. facts.OfType<ReportingLineFact>()], [.. facts.OfType<DesignationFact>()]);
+    }
+}

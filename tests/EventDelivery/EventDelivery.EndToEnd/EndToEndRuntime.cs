@@ -14,7 +14,7 @@ using Xunit;
 namespace EventDelivery.EndToEnd;
 
 /// <summary>
-/// The real runtime in-process, against real Podman, installing real Calendar and Organisation images built from this
+/// The real runtime in-process, against real Podman, installing real Calendar, Organisation and People images built from this
 /// workspace. Each test gets its own resource prefix, approved folder and cache, and removes everything it created.
 /// </summary>
 public sealed class EndToEndRuntime : IAsyncDisposable
@@ -66,7 +66,7 @@ public sealed class EndToEndRuntime : IAsyncDisposable
         lock (BuildGate) return built ??= BuildAsync();
     }
 
-    /// <summary>Publishes both widgets, builds their images from the workspace and saves each archive once per test run.</summary>
+    /// <summary>Publishes every widget, builds their images from the workspace and saves each archive once per test run.</summary>
     private static async Task<IReadOnlyDictionary<string, Release>> BuildAsync()
     {
         // One folder, replaced on each run, so archives from earlier runs never accumulate.
@@ -77,7 +77,9 @@ public sealed class EndToEndRuntime : IAsyncDisposable
             MyShell.Calendars.CalendarDefinition.Manifest, MyShell.Calendars.CalendarDefinition.Hosting);
         var organisation = await BuildAsync(folder, "organisation", "src/Organisation/Organisation/Organisation.csproj", "artifacts/organisation", "src/Organisation/Organisation/Containerfile",
             MyShell.Organisation.OrganisationDefinition.Manifest, MyShell.Organisation.OrganisationDefinition.Hosting);
-        return new Dictionary<string, Release> { ["calendars"] = calendars, ["organisation"] = organisation };
+        var people = await BuildAsync(folder, "people", "src/People/People/People.csproj", "artifacts/people", "src/People/People/Containerfile",
+            MyShell.People.PeopleDefinition.Manifest, MyShell.People.PeopleDefinition.Hosting);
+        return new Dictionary<string, Release> { ["calendars"] = calendars, ["organisation"] = organisation, ["people"] = people };
     }
 
     private static async Task<Release> BuildAsync(string folder, string id, string project, string artifacts, string containerfile, WidgetManifest manifest, WidgetHosting hosting)

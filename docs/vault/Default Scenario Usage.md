@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_date: 2026-12-11
+status_date: 2026-12-12
 ---
 # Default Scenario Usage
 
@@ -49,8 +49,14 @@ installation.
 
 Each sample is loaded from its widget's developer tools:
 - **Calendar:** Australian holidays (see [[Calendar Usage]]).
+- **People:** the sample people (see [[People Usage]]). Load this before
+  Organisation's.
 - **Organisation:** the sample organisation (see [[Organisation Usage]]).
-- **People:** the sample people (see [[People Usage]]).
+
+People and Organisation follow each other over the broker (see [[Events Usage]]).
+With People's sample loaded first, Organisation's sample places People's own people
+and adds none, so both show one sample company. A sample never writes to a copy
+that the other widget already feeds.
 
 ## Other scenarios
 

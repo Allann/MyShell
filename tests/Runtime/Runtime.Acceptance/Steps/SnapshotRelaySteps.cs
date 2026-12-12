@@ -41,7 +41,13 @@ public sealed class SnapshotRelaySteps(RuntimeWorld world)
     public void GivenTheSnapshotFails(string id) => _backend!.FailSnapshot = true;
 
     [When("a consumer asks for the snapshot of {string}")]
-    public async Task WhenAConsumerAsks(string id) => _reply = await world.Endpoints!.ReadSnapshot(id, CancellationToken.None);
+    public async Task WhenAConsumerAsks(string id) => _reply = await world.Endpoints!.ReadSnapshot(id, 1, CancellationToken.None);
+
+    [When("a consumer asks for page {int} of the snapshot of {string}")]
+    public async Task WhenAConsumerAsksForAPage(int page, string id) => _reply = await world.Endpoints!.ReadSnapshot(id, page, CancellationToken.None);
+
+    [Then("{string} was asked for page {int} of its snapshot")]
+    public void ThenTheSourceWasAskedForThePage(string id, int page) => Assert.Equal(page.ToString(System.Globalization.CultureInfo.InvariantCulture), _backend!.SnapshotPage);
 
     [Then("the reply is the snapshot {string} serves")]
     public void ThenTheReplyIsTheSnapshot(string id) => Assert.Equal(WidgetBackend.Snapshot, Encoding.UTF8.GetString(_reply!));

@@ -11,6 +11,13 @@ Feature: Relay a consumer's snapshot request to the route its source declared
     Then the reply is the snapshot "calendars" serves
     And the snapshot relay for "calendars" is diagnosable
 
+  @EV-AC2 @paged
+  Scenario: A request for a later page of a snapshot is relayed with that page
+    Given "calendars" publishing calendar events with a snapshot is ready
+    When a consumer asks for page 2 of the snapshot of "calendars"
+    Then the reply is the snapshot "calendars" serves
+    And "calendars" was asked for page 2 of its snapshot
+
   @EV-AC2
   Scenario: A snapshot request waits while the source is not installed
     Given the runtime is running with no widgets

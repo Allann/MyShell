@@ -8,12 +8,12 @@ public static class PeopleDefinition
     private static IReadOnlyList<T> ReadOnly<T>(params T[] items) => Array.AsReadOnly(items);
 
     /// <summary>
-    /// The facts People publishes (see the People agreement's "Publishes"). Slice 1 consumes nothing: the Organisation replica is
-    /// seeded by the sample and test fakes until slice 2 subscribes to Organisation's reporting lines and designations.
+    /// The facts People publishes (see the People agreement's "Publishes"), and what it consumes: Organisation's reporting lines
+    /// and designations, which feed the Organisation replica behind HR rights and manager visibility.
     /// </summary>
     public static WidgetEvents Events { get; } = new(
         ReadOnly("person.registered", "person.profileChanged", "person.employmentChanged", "person.departed", "person.deleted"),
-        ReadOnly<EventSubscription>(),
+        ReadOnly(new EventSubscription("organisation", ReadOnly("reportingLine.changed", "designation.changed"))),
         "/api/snapshot");
 
     public static WidgetManifest Manifest { get; } = new(2, "people", "People", "1.0.0", ReadOnly(

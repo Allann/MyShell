@@ -73,10 +73,17 @@ public sealed partial class Structure
     ];
 
     /// <summary>Loads the sample organisation, dated around <paramref name="today"/>, adding only records whose codes are new.</summary>
-    public Result<Structure> WithSampleOrganisation(DateOnly today)
+    public Result<Structure> WithSampleOrganisation(DateOnly today) => WithSampleOrganisation(today, out _);
+
+    /// <summary>
+    /// Loads the sample organisation. Once People feeds the person replica (People slice 2, S2-6) the sample adds no people:
+    /// it places only sample people People knows and who are active on its baseline, and <paramref name="skipped"/> counts the rest.
+    /// </summary>
+    public Result<Structure> WithSampleOrganisation(DateOnly today, out int skipped)
     {
         var loader = new SampleLoader(this, new DateOnly(today.Year - 1, 1, 1));
         loader.Load(today);
+        skipped = loader.Skipped;
         return loader.Result;
     }
 
@@ -88,11 +95,21 @@ public sealed partial class Structure
         private readonly Dictionary<string, PlacementId> substantive = [];
 
         public Result<Structure> Result => failure is { } reason ? Rejected(reason) : Accepted(s);
+        public int Skipped { get; private set; }
+
+        /// <summary>Whether a sample placement for <paramref name="person"/> from <paramref name="from"/> can be made; counts it when not.</summary>
+        private bool CanPlace(string person, DateOnly from)
+        {
+            if (!s.FedByPeople || s.Placeable(PersonOf(person), from)) return true;
+            Skipped++;
+            return false;
+        }
 
         public void Load(DateOnly today)
         {
-            foreach (var person in SamplePositions.SelectMany(p => p.Holders).Select(h => h.Person).Distinct())
-                s = s.KnowPerson(PersonOf(person), 1, Name.Parse(person + " (sample)")!.Value, baseline, null);
+            if (!s.FedByPeople)
+                foreach (var person in SamplePositions.SelectMany(p => p.Holders).Select(h => h.Person).Distinct())
+                    s = s.KnowPerson(PersonOf(person), 1, Name.Parse(person + " (sample)")!.Value, baseline, null);
 
             foreach (var u in SampleUnits)
                 Create(u.Code, UnitByCode(u.Code), id => s.CreateUnit(new UnitId(id), new(C(u.Code), N(u.Name), u.Type, u.Parent is { } p ? UnitByCode(p) : null, u.Designation is { } d ? Designation.Parse(d) : null), baseline));
@@ -104,7 +121,7 @@ public sealed partial class Structure
                 Create(p.Code, PositionByCode(p.Code), id => s.CreatePosition(new PositionId(id), new(C(p.Code), N(p.Title), Fte.Parse(1m)!.Value, UnitByCode(p.Unit)!.Value, p.Head, p.ReportsTo is { } r ? PositionByCode(r) : null), baseline));
             foreach (var p in SamplePositions.Where(p => created.Contains(p.Code)))
             {
-                foreach (var (person, location, fte) in p.Holders)
+                foreach (var (person, location, fte) in p.Holders.Where(h => CanPlace(h.Person, baseline)))
                 {
                     var id = PlacementId.New();
                     Apply(s.StartPlacement(id, new(PersonOf(person), PositionByCode(p.Code)!.Value, LocationByCode(location)!.Value, Fte.Parse(fte)!.Value, PlacementType.Substantive, null, IsPrimary: true), baseline, null));
@@ -113,7 +130,7 @@ public sealed partial class Structure
             }
 
             // Follow-ups apply only to records this run created, so a rerun on any later day changes nothing.
-            if (substantive.TryGetValue("Noah Taylor", out var onLeave) && created.Contains("OPS-ANALYST"))
+            if (substantive.TryGetValue("Noah Taylor", out var onLeave) && created.Contains("OPS-ANALYST") && CanPlace("Tom Fischer", today.AddDays(-14)))
                 Apply(s.StartPlacement(PlacementId.New(), new(PersonOf("Tom Fischer"), PositionByCode("DEL-MGR")!.Value, LocationByCode("BNE-L11")!.Value, Fte.Parse(1m)!.Value, PlacementType.Acting, onLeave, IsPrimary: false), today.AddDays(-14), today.AddDays(60)));
             if (created.Contains("PLAT") && UnitByCode("PLAT") is { } platform && s.units[platform].Versions[0].Details is var details)
                 Apply(s.ChangeUnit(platform, s.units[platform].Revision, details with { Parent = UnitByCode("TECH") }, new DateOnly(today.Year, today.Month, 1).AddMonths(1)));

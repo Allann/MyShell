@@ -16,7 +16,8 @@ public sealed record DirectoryDocument(
     IReadOnlyList<NumberDocument> Numbers,
     EmployeeNumbering Numbering,
     IReadOnlyList<ReportingLineDocument> ReportingLines,
-    IReadOnlyList<DesignationDocument> Designations);
+    IReadOnlyList<DesignationDocument> Designations,
+    bool FedByOrganisation = false);
 
 public sealed partial class PeopleDirectory
 {
@@ -27,7 +28,8 @@ public sealed partial class PeopleDirectory
         [.. state.Numbers.OrderBy(n => n.Key, StringComparer.Ordinal).Select(n => new NumberDocument(n.Key, n.Value))],
         state.Numbering,
         [.. state.Organisation.ReportingLines.SelectMany(l => l.Value.Select(d => new ReportingLineDocument(l.Key, d.Effective, d.Value)))],
-        [.. state.Organisation.Designations.SelectMany(h => h.Value.Select(d => new DesignationDocument(h.Key.Person, h.Key.Designation, d.Effective, d.Value)))]);
+        [.. state.Organisation.Designations.SelectMany(h => h.Value.Select(d => new DesignationDocument(h.Key.Person, h.Key.Designation, d.Effective, d.Value)))],
+        state.Organisation.Fed);
 
     /// <summary>Restores a directory saved with <see cref="ToDocument"/>. Throws <see cref="InvalidDataException"/> when the document is malformed.</summary>
     public static PeopleDirectory FromDocument(DirectoryDocument document)
@@ -42,7 +44,7 @@ public sealed partial class PeopleDirectory
             document.LastSequence,
             document.Numbers.ToImmutableDictionary(n => n.Number, n => n.Person),
             document.Numbering,
-            OrganisationReplica.Empty));
+            OrganisationReplica.Empty with { Fed = document.FedByOrganisation }));
         foreach (var line in document.ReportingLines) restored = restored.KnowReportingLine(line.Person, line.Effective, line.Managers);
         foreach (var held in document.Designations) restored = restored.KnowDesignation(held.Person, held.Designation, held.Effective, held.Held);
         return restored;

@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Data.Sqlite;
 using MyShell.EventDelivery;
@@ -52,5 +53,20 @@ public class AsyncApiTests
         Assert.True(sent.Select(e => e.Type).Distinct().Count() >= 8, string.Join(", ", sent.Select(e => e.Type).Distinct()));
         foreach (var fact in sent.Where(f => JsonNode.Parse(f.Data)!["details"] is not null || !f.Data.Contains("\"details\"", StringComparison.Ordinal)).DistinctBy(f => f.Type))
             Assert.Equal(Names(document, messages[fact.Type]).Order(), Names(JsonNode.Parse(fact.Data)!.AsObject()).Order());
+    }
+
+    [Fact]
+    public async Task The_document_declares_the_events_Organisation_consumes_and_the_snapshot_it_serves()
+    {
+        var document = Document();
+        var consumes = document["x-consumes"]!.AsArray().Select(c => (c!["from"]!.GetValue<string>(), string.Join(",", c["types"]!.AsArray().Select(t => t!.GetValue<string>()))));
+        Assert.Equal(OrganisationDefinition.Manifest.Events!.Consumes.Select(c => (c.From, string.Join(",", c.Types))), consumes);
+
+        var snapshot = document["x-snapshot"]!.AsObject();
+        Assert.Equal(OrganisationDefinition.Manifest.Events!.Snapshot, snapshot["path"]!.GetValue<string>());
+        using var host = new OrganisationHost();
+        using var client = host.CreateClient();
+        var served = (await client.GetFromJsonAsync<JsonObject>(OrganisationDefinition.Manifest.Events!.Snapshot))!;
+        Assert.Equal(served.Select(p => p.Key).Order(), Resolve(document, snapshot["schema"]!)["properties"]!.AsObject().Select(p => p.Key).Order());
     }
 }

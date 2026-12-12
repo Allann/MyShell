@@ -12,11 +12,11 @@ public class SnapshotRelayTests
     private sealed class RecordingBroker : IEventBroker
     {
         public string Network => "test-events";
-        public readonly TaskCompletionSource<Func<string, CancellationToken, Task<byte[]?>>> Serving = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public readonly TaskCompletionSource<Func<string, int, CancellationToken, Task<byte[]?>>> Serving = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public readonly TaskCompletionSource Stopped = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public Task Apply(BrokerPlan plan, CancellationToken token) => Task.CompletedTask;
 
-        public async Task ServeSnapshots(Func<string, CancellationToken, Task<byte[]?>> read, CancellationToken token)
+        public async Task ServeSnapshots(Func<string, int, CancellationToken, Task<byte[]?>> read, CancellationToken token)
         {
             Serving.SetResult(read);
             try { await Task.Delay(Timeout.Infinite, token); }
@@ -61,7 +61,7 @@ public class SnapshotRelayTests
         await relay.StartAsync(CancellationToken.None);
         // ExecuteAsync runs on the thread pool, so serving begins shortly after start.
         var read = await broker.Serving.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        Assert.Null(await read("calendars", CancellationToken.None));
+        Assert.Null(await read("calendars", 1, CancellationToken.None));
 
         await relay.StopAsync(CancellationToken.None);
         await broker.Stopped.Task.WaitAsync(TimeSpan.FromSeconds(5));

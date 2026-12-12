@@ -25,4 +25,15 @@ public static class EventNaming
     /// <summary>A reply header the runtime sets, with <see cref="SnapshotWaiting"/>, while the source cannot be asked yet.</summary>
     public const string SnapshotStatusHeader = "MyShell-Snapshot";
     public const string SnapshotWaiting = "waiting";
+
+    /// <summary>The body of a snapshot request: the page wanted, counted from 1.</summary>
+    public static byte[] SnapshotRequest(int page)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(page, 1);
+        return System.Text.Encoding.ASCII.GetBytes(page.ToString(System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>The page a snapshot request asks for; an empty or unreadable request asks for the first page.</summary>
+    public static int SnapshotPage(ReadOnlySpan<byte> request) =>
+        System.Buffers.Text.Utf8Parser.TryParse(request, out int page, out var read) && read == request.Length && page >= 1 ? page : 1;
 }

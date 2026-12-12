@@ -308,3 +308,17 @@ test("choosing a person in the reporting-line picker loads their line", async ()
   assert.deepEqual(service.calls.at(-1), ["reportingLine", "eve", "2026-12-09"]);
   assert.equal(vm.state.personId, "eve");
 });
+
+test("the sample notice says how many placements it skipped for people People does not know", async () => {
+  const service = fakeService({ async loadSample() { return { units: 11, people: 3, skipped: 4 }; } });
+  const vm = new OrganisationViewModel(service, { today: "2026-12-09" });
+  await vm.initialize();
+
+  await vm.execute("load-sample-organisation");
+  assert.match(vm.state.notice, /skipped 4 placements for people People does not know/);
+
+  const plain = new OrganisationViewModel(fakeService(), { today: "2026-12-09" });
+  await plain.initialize();
+  await plain.execute("load-sample-organisation");
+  assert.doesNotMatch(plain.state.notice, /skipped/);
+});

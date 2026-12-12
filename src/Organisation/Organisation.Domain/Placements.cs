@@ -10,7 +10,7 @@ public sealed record PlacementDetails(PersonId Person, PositionId Position, Loca
 public sealed record PlacementView(PlacementId Id, Revision Revision, PlacementDetails Details, Period Span);
 
 /// <summary>A person as Organisation knows them from People's published facts.</summary>
-public sealed record PersonView(PersonId Id, Name Name, DateOnly? Start, DateOnly? End);
+public sealed record PersonView(PersonId Id, Name Name, DateOnly? Start, DateOnly? End, PersonStanding Standing = PersonStanding.Known);
 
 /// <summary>Placements (AC-4), and the People replica they reference (AC-8).</summary>
 public sealed partial class Structure
@@ -69,6 +69,10 @@ public sealed partial class Structure
         {
             var details = version.Details;
             if (!state.People.TryGetValue(details.Person, out var person)) return Rejected(Rejection.UnknownPerson);
+            // A person deleted in People, or missing from its snapshot, can no longer be placed; placements that already
+            // name them stay correctable (People slice 2, S2-4 and S2-5).
+            if (person.Standing != PersonStanding.Known && !(placements.GetValueOrDefault(placement.Id)?.Versions.Any(v => v.Details.Person == details.Person) ?? false))
+                return Rejected(Rejection.UnknownPerson);
             if (!person.ActiveOn(version.Period.From)) return Rejected(Rejection.PersonNotActive);
             if (!(positions.GetValueOrDefault(details.Position)?.OpenThroughout(version.Period) ?? false)) return Rejected(Rejection.UnknownPosition);
             if (CoverProblem(placement.Id, details, version.Period) is { } problem) return Rejected(problem);
@@ -125,9 +129,9 @@ public sealed partial class Structure
 
     /// <summary>Applies a published person fact. Duplicate or older versions change nothing.</summary>
     public Structure KnowPerson(PersonId id, long version, Name name, DateOnly? start, DateOnly? end) =>
-        state.People.TryGetValue(id, out var known) && known.Version >= version
+        state.People.TryGetValue(id, out var known) && known.Version >= version && known.Standing != PersonStanding.UnknownToPeople
             ? this
-            : new(state with { People = state.People.SetItem(id, new PersonReplica(id, version, name, start, end)) });
+            : new(state with { People = state.People.SetItem(id, new PersonReplica(id, version, name, start, end, known?.Standing == PersonStanding.Deleted ? PersonStanding.Deleted : PersonStanding.Known)) });
 
     /// <summary>
     /// Applies <c>person.departed</c> (AC-8): open placements end on <paramref name="lastDay"/>, leaving their
@@ -135,8 +139,13 @@ public sealed partial class Structure
     /// </summary>
     public Structure PersonDeparted(PersonId id, long version, DateOnly lastDay)
     {
-        if (state.People.TryGetValue(id, out var known) && known.Version >= version) return this;
-        var person = (known ?? new PersonReplica(id, version, Name.Parse("Unknown person")!.Value, null, null)) with { Version = version, End = lastDay };
+        if (state.People.TryGetValue(id, out var known) && known.Version >= version && known.Standing != PersonStanding.UnknownToPeople) return this;
+        var person = (known ?? new PersonReplica(id, version, Name.Parse("Unknown person")!.Value, null, null)) with
+        {
+            Version = version,
+            End = lastDay,
+            Standing = known?.Standing == PersonStanding.Deleted ? PersonStanding.Deleted : PersonStanding.Known,
+        };
         var updated = placements;
         foreach (var placement in placements.Values.Where(p => p.Overlaps(Period.After(lastDay), d => d.Person == id)))
         {
@@ -147,5 +156,5 @@ public sealed partial class Structure
     }
 
     public PersonView? Person(PersonId id) =>
-        state.People.TryGetValue(id, out var p) ? new PersonView(p.Id, p.Name, p.Start, p.End) : null;
+        state.People.TryGetValue(id, out var p) ? new PersonView(p.Id, p.Name, p.Start, p.End, p.Standing) : null;
 }

@@ -1,6 +1,6 @@
 # People widget
 
-Status: Agreed, 2026-12-07; amended 2026-12-11 (delivery slices and slice 1 details). Slice 1 developed 2026-12-11: automated checks pass and it runs packaged in the Default scenario; the check inside the shell in Chrome is pending.
+Status: Agreed, 2026-12-07; amended 2026-12-11 (delivery slices and slice 1 details). Slice 1 developed 2026-12-11: automated checks pass and it runs packaged in the Default scenario; the check inside the shell in Chrome is pending. Slice 2 agreed 2026-12-12; ~~implementation in progress~~ developed 2026-12-12: automated and end-to-end checks pass; the Default scenario check in Chrome is pending.
 The owner confirmed shared understanding ("yes, confirmed") of this document on 2026-12-07, and of the 2026-12-11 slice 1 amendments ("yes, confirmed") after eight questions, each answered "yes, as recommended".
 
 Dependencies to resolve before implementation:
@@ -18,6 +18,28 @@ Decided 2026-12-11 ("yes, as recommended"):
   The forwarded-identity feature will have the ingress set this header and strip any client copy; until then anyone reaching the widget can claim any subject, so authorization must exist before a shared backend holds real HR data.
   `WhoAmI` (AC-7) is therefore verified over HTTP in slice 1; only its check through the ingress waits.
 - **Slice 2, People ↔ Organisation over the broker**: People consumes `reportingLine.changed` and `designation.changed`; Organisation's People replica is fed by `person.*` events, closing Organisation's AC-11.
+  Slice 2 decisions (agreed 2026-12-12, "yes, confirmed"):
+  - 2026-12-12 ("yes, as recommended"): Organisation's snapshot gains derived `reportingLines` and `designations` sections, every person's dated timeline, computed by the same Organisation code that publishes `reportingLine.changed` and `designation.changed`. Existing snapshot fields are unchanged. People treats those sections as authoritative, replacing its replica with them, then applies later events; it ignores the raw structure.
+  - 2026-12-12 ("yes, as recommended"): paged snapshots in the [event-delivery](event-delivery.md) platform. The consumer asks for page 1, 2, … until it has them all; the runtime relays each request with `?page=n`; a snapshot reports `page`, `size` and `total`. The consumer applies every page in one transaction and records the earliest page's position, so later events are replayed and applied by version. Organisation and Calendar keep answering with a single page. Reason: one broker message holds at most 1 MB (about 2,500 profiles), and the relay fetched only People's first page of 100.
+  - 2026-12-12 ("yes, as recommended"): how Organisation applies People's facts. `person.registered`, `person.profileChanged` and `person.employmentChanged` update its person replica (display name, current period's start and end); `person.departed` ends open placements as AC-8 already does; a re-hire updates start and end, and placements ended at departure stay ended. `person.deleted` hides the person from the people picker and rejects new placements for them; existing placements are kept, show the name marked "(deleted)" for correction, and nothing is ended or published automatically.
+  - 2026-12-12 ("yes, as recommended"): People's snapshot is authoritative for Organisation, as Calendar's is. After bootstrap Organisation's person replica is exactly People's published profiles; a person missing from it but referenced by a placement is kept by name, marked "(unknown to People)", hidden from the picker like a deleted person, with placements left for correction; an unreferenced missing person is dropped.
+  - 2026-12-12 ("yes, as recommended"): a sample never writes to a replica its source feeds. Before a widget has bootstrapped from the other, its sample seeds its replica as in slice 1, so each still works alone. Once Organisation has bootstrapped from People, its sample adds no people and fills sample positions only with people People knows who are active on the sample's baseline, skipping others without failing and reporting how many it skipped. Once People has bootstrapped from Organisation, its sample seeds no reporting lines or designations. In the Default scenario, load People's sample first, then Organisation's.
+  Slice 2 acceptance criteria (agreed 2026-12-12):
+  - **S2-1 People follows Organisation.** People consumes `organisation.reportingLine.changed` and `organisation.designation.changed`. From each effective date, a person's managers see them at manager level (AC-4a), and people holding `HR` get HR rights, which ends bootstrap mode (AC-3d). Placing someone in, or removing them from, the HR-designated unit in Organisation changes their rights in People.
+  - **S2-2 People bootstraps from Organisation.** Organisation's snapshot carries `reportingLines` and `designations` (every person's dated timeline); its existing fields are unchanged. People installed after Organisation replaces its replica with them, then applies later events, and agrees with Organisation as at any date.
+  - **S2-3 Paged snapshots.** A consumer requests snapshot pages until it has them all; the runtime relays `?page=n`; all pages are applied in one transaction and the earliest page's position is recorded. Organisation installed after People holds more than one page of people agrees with People. Calendar → Organisation bootstrapping still works unchanged.
+  - **S2-4 Organisation follows People.** Organisation consumes `person.*`: registered, profile and employment changes update its replica (picker names and active dates); `person.departed` ends open placements (its AC-8) end to end; a re-hire updates the dates without restoring ended placements; `person.deleted` hides the person from the picker, rejects new placements, and marks existing placements "(deleted)", ending and publishing nothing.
+  - **S2-5 People's snapshot is authoritative.** After bootstrap Organisation's replica is exactly People's published profiles; a missing person still referenced by a placement is kept by name, marked "(unknown to People)" and hidden from the picker; an unreferenced one is dropped.
+  - **S2-6 Samples.** Each sample seeds its replica only before bootstrapping from the other widget. After it, Organisation's sample adds no people and skips, counting, sample people People doesn't know or who aren't active on its baseline; People's sample seeds no reporting lines or designations. Loading People's sample, then Organisation's, in the Default scenario gives one consistent sample company in both.
+  - **S2-7 Organisation AC-11.** With People stopped, Organisation's org chart, people picker and placement editing for known people still work.
+  - **S2-8 Declarations.** Both manifests declare what they consume, and the AsyncAPI documents (`organisation`, `people`) describe the snapshot sections, paging and consumed events.
+
+  Slice 2 test boundaries (agreed 2026-12-12):
+  - Domain (`People.Domain.Tests`, `Organisation.Domain.Tests`): applying each consumed fact, stale and repeated facts, bootstrap replacement and the "(unknown to People)" rule, `person.deleted`, the derived snapshot timelines matching the published facts, and the sample rules.
+  - Platform (`Widget.Events.Tests`, `Runtime.Tests`): paged bootstrap in one transaction with the earliest position; the relay passing `?page=n`; single-page sources unchanged.
+  - HTTP (`People.Tests`, `Organisation.Tests`): the snapshot sections and paging; consuming through the in-process hosts as Calendar → Organisation is tested today; AsyncAPI documents matching the payloads.
+  - End to end (`EventDelivery.EndToEnd`, real broker and runtime): People ↔ Organisation in both install orders, departure ending a placement, an HR placement granting HR rights, and AC-11 with People stopped.
+  - Manual: the Default scenario in Chrome, both samples in the agreed order, recorded under Verification.
 - **Later platform features**: forwarded login identity (AC-7, and AC-4a and AC-3d end to end), shell context and intents (AC-8), and profile contribution panels (AC-9).
   People is not complete before then.
 
@@ -198,12 +220,21 @@ Slice 1 developed 2026-12-11; `scripts/Test-PeopleQa.ps1` reran all four suites 
 
 - **AC-1, 2026-12-11:** the first packaging run failed because `.containerignore` left `artifacts/people/` out of the image build context. Fixed, with a regression test in `Runtime.Tests` (see the [Default scenario](default-scenario.md) verification). `Prepare-PeopleScenario.ps1 -SkipShell` then built and exported the image, and the runtime installed it and reported it ready. Its sample loaded through the shell's ingress (30 people, 30 facts; 29 listed), and its data survived a runtime restart.
 
+Slice 2 (developed 2026-12-12; all suites run and passing):
+- **S2-1, S2-2:** `People.Domain.Tests` `OrganisationFeedTests` (5) and `People.Tests` `OrganisationEventTests` (4): the snapshot's timelines replace the sample replica and later events apply; gaining HR in Organisation ends bootstrap mode; an unknown type is recorded and ignored. End to end: Daniel Kim's HR rights come from Organisation, the administrator leaves bootstrap mode, Liam O'Brien sees Mei Chen at manager level, and placing Liam in the HR unit gives him HR rights, in `tests/EventDelivery/EventDelivery.EndToEnd/PeopleOrganisationTests.cs` (real runtime, broker and containers, both install orders).
+- **S2-3:** `Widget.Events.Tests` (paged bootstrap, a missing page restarts), `Widget.Contracts.Tests` (page requests), `Runtime.Tests` and the `EventSnapshots.feature` acceptance scenario (the runtime relays `?page=n`). End to end: Organisation installed after People, holding the sample plus 101 more people (two pages at the default size of 100), agrees with People. Calendar → Organisation end to end still passes (5 of 5 in the project).
+- **S2-4, S2-5:** `Organisation.Domain.Tests` `PeopleFeedTests` (8) and `Organisation.Tests` `PeopleEventTests` (5): name and date changes, departure ending placements, deletion, the authoritative paged snapshot with "(unknown to People)". End to end: Mei Chen's departure ends her placement on her last day.
+- **S2-6:** both samples' fed rules (`PeopleFeedTests`, `SampleTests`), the skipped count in the API and the notice (`organisation-view-model.test.mjs`); end to end in both orders, Organisation's copy ends equal to People's profiles with no "(sample)" names left.
+- **S2-7:** end to end, with People's container stopped, Organisation lists units and places a known person.
+- **S2-8:** both manifests' consumes (`EventTests`, `OrganisationEventTests`); `AsyncApiTests` in both widgets check `x-consumes` against the manifest and `x-snapshot` against the snapshot each serves.
+- The placement editor lists only people People knows, keeping the person a changed placement names (`organisation-renderer.test.mjs`).
+
 Not yet verified:
 - ~~**AC-1:** packaging and the container image; `scripts/Prepare-PeopleScenario.ps1` has not been run.~~ Run 2026-12-11, see above. Still to do: opening it in Chrome inside the shell.
 - Use inside the shell in Chrome.
 - AC-7 and AC-4a through the ingress (forwarded identity).
 - AC-8 and AC-9.
-- Slice 2.
+- ~~Slice 2.~~ Verified 2026-12-12 (above), except the Default scenario check in Chrome.
 
 ## Usage guide
 

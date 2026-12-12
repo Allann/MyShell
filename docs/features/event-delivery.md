@@ -181,6 +181,7 @@ These details were chosen while building. They are not separate decisions by the
   - Broker provisioning is reported runtime-wide (`none`, `provisioned`, `pending`), because the runtime applies one plan for all widgets. The shell shows it beside each widget that declares events.
   - `RuntimeSnapshot` gains the required `broker` and `events` fields, and the generated SDK types follow.
 - **Unknown types:** a `calendar.*` type Organisation does not know is recorded as seen and otherwise ignored.
+- 2026-12-12: paged snapshots, for [People slice 2](people-widget.md#delivery-slices): the consumer requests pages until it has them all, the runtime relays `?page=n`, a snapshot reports `page`, `size` and `total`, all pages are applied in one transaction and the earliest page's position is recorded; single-page sources are unchanged ("yes, as recommended").
 
 ## Verification
 
@@ -293,6 +294,8 @@ Developed (2026-12-09).
     - `scripts/Test-EventsQa.ps1 -Package` passed on 2026-12-09 (`TestResults/2026-12-09/events-qa/run-af77c787…`). Results: Widget.Contracts 113, Widget.Events 21, Runtime.Domain 65, Runtime.Infrastructure 19, Runtime acceptance event scenarios 8, Calendar domain 113 and HTTP 54, Organisation domain 102, infrastructure 9 and HTTP 11, end to end 3, Organisation UI 26 and shell unit 84. The scenario was also prepared.
     - The first QA run failed in `PodmanEventBrokerTests`: the NATS client reported "no responders" by throwing while serving was still subscribing, and the test only handled the other form. The test now treats both as "not yet", as the library already does.
 - Not yet verified: the developer-tools Playwright spec and a manual check inside the shell in Chrome. The Chrome channel isn't installed on this machine.
+
+- Paged snapshots (People slice 2, 2026-12-12): the consumer requests pages until it has them all and applies them in one transaction from the earliest position; the runtime relays `?page=n`. Tests in `Widget.Events.Tests`, `Widget.Contracts.Tests`, `Runtime.Tests`, `Runtime.Infrastructure.Tests` and `EventSnapshots.feature`; end to end in `PeopleOrganisationTests` (see the [People widget verification](people-widget.md#verification)).
 
 ## Usage guide
 
