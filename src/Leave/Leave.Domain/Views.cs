@@ -11,12 +11,23 @@ public sealed record AwayEntry(PersonId Person, string DisplayName, LeaveRequest
 
 public sealed record UnitView(UnitId Id, string Name);
 
+public sealed record PersonSummary(PersonId Id, string DisplayName);
+
 public sealed partial class LeaveBook
 {
     /// <summary>Applies an Organisation unit fact: the unit's name, for the "Who's away" picker.</summary>
     public LeaveBook KnowUnit(UnitId unit, string name) => new(state with { Units = state.Units.SetItem(unit, name) });
 
     public IReadOnlyList<UnitView> Units => state.Units.Select(u => new UnitView(u.Key, u.Value)).OrderBy(u => u.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+
+    /// <summary>A person's name as People publishes it, or null when People has not told Leave about them.</summary>
+    public string? DisplayNameOf(PersonId person) => state.People.TryGetValue(person, out var known) ? known.DisplayName : null;
+
+    /// <summary>For HR administrators: everyone Leave knows, by name, to pick whose leave to administer.</summary>
+    public Result<IReadOnlyList<PersonSummary>> People(Access access) =>
+        access.IsHrAdministrator
+            ? new Result<IReadOnlyList<PersonSummary>>.Accepted(state.People.Values.Select(p => new PersonSummary(p.Id, p.DisplayName)).OrderBy(p => p.DisplayName, StringComparer.CurrentCultureIgnoreCase).ToList())
+            : new Result<IReadOnlyList<PersonSummary>>.Rejected(Rejection.Forbidden);
 
     /// <summary>The viewer's own leave (AC-9). A login with no linked person is rejected as <see cref="Rejection.NotLinked"/>.</summary>
     public Result<PersonLeave> MyLeave(Access access) =>

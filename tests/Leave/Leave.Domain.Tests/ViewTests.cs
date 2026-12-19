@@ -71,6 +71,24 @@ public class ViewTests
     }
 
     [Fact]
+    public void Hr_administrators_list_known_people_by_name_and_others_cannot()
+    {
+        var book = Team();
+
+        Assert.Equal(["ann", "bob", "mia"], Assert.IsType<Result<IReadOnlyList<PersonSummary>>.Accepted>(book.People(AdminOf(book))).Value.Select(p => p.DisplayName));
+        Assert.Equal(Rejection.Forbidden, Reject(book.People(As(book, "ann"))));
+    }
+
+    [Fact]
+    public void A_persons_display_name_comes_from_the_people_replica()
+    {
+        var book = Team();
+
+        Assert.Equal("ann", book.DisplayNameOf(Ann));
+        Assert.Null(book.DisplayNameOf(PersonId.New()));
+    }
+
+    [Fact]
     public void Units_are_listed_by_name_for_the_whos_away_picker()
     {
         Assert.Equal(["Payroll", "Sales"], Team().Units.Select(u => u.Name));

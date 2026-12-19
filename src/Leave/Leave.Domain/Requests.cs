@@ -81,6 +81,10 @@ public sealed partial class LeaveBook
     public LeaveBook KnowWorkCalendar(PersonId person, DateOnly effective, CalendarId? calendar) =>
         new(state with { WorkCalendars = state.WorkCalendars.SetItem(person, Timeline.Set(state.WorkCalendars.GetValueOrDefault(person), effective, calendar)) });
 
+    /// <summary>Why <paramref name="date"/> is not a working day on the person's calendar: the holiday's name, "not a working day", or null.</summary>
+    public string? NotWorkedBecause(PersonId person, DateOnly date) =>
+        Timeline.At(state.WorkCalendars.GetValueOrDefault(person), date) is { } calendar ? state.Calendars.NotWorkedBecause(calendar, date) : null;
+
     // ---- Work arrangements --------------------------------------------------------------------
 
     /// <summary>An HR administrator sets a person's hours per working day from a date.</summary>

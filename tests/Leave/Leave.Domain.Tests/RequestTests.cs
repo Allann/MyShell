@@ -92,6 +92,16 @@ public class RequestTests
     }
 
     [Fact]
+    public void The_reason_a_persons_date_is_not_worked_names_the_holiday_on_their_calendar()
+    {
+        var book = AnnWithForty();
+
+        Assert.Equal("Christmas Day (additional)", book.NotWorkedBecause(Ann, new(2027, 12, 27)));
+        Assert.Equal("not a working day", book.NotWorkedBecause(Ann, new(2027, 4, 10)));
+        Assert.Null(book.NotWorkedBecause(Ann, new(2027, 4, 7)));
+    }
+
+    [Fact]
     public void A_full_day_request_with_no_working_days_is_rejected()
     {
         var result = AnnWithForty().Request("ann", new(2027, 4, 10), new(2027, 4, 11));
