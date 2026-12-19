@@ -3,7 +3,7 @@ param(
     [string]$ResourcePrefix = 'myshell-default',
     [string]$Connection = 'myshell-spike'
 )
-# Prepares the Default scenario: one shell with every product widget (Calculator, Calendar, Organisation, People)
+# Prepares the Default scenario: one shell with every product widget (Calculator, Calendar, Organisation, People, Leave)
 # approved, so the runtime installs them all when it starts. See docs/features/default-scenario.md.
 # A widget whose build inputs are unchanged keeps its installation and data; a changed widget is reinstalled and starts empty.
 $ErrorActionPreference = 'Stop'
@@ -43,6 +43,7 @@ $scenario = @{ ScenarioRoot = $ScenarioRoot; ResourcePrefix = $ResourcePrefix; C
 & (Join-Path $PSScriptRoot 'Prepare-CalendarScenario.ps1') @scenario -SkipShell
 & (Join-Path $PSScriptRoot 'Prepare-OrganisationScenario.ps1') @scenario -SkipShell
 & (Join-Path $PSScriptRoot 'Prepare-PeopleScenario.ps1') @scenario -SkipShell
+& (Join-Path $PSScriptRoot 'Prepare-LeaveScenario.ps1') @scenario -SkipShell
 
 # Each release records the id of the inputs its image was built from; the approved folder is named after it.
 $inputs = [ordered]@{
@@ -50,6 +51,7 @@ $inputs = [ordered]@{
     calendars = @('artifacts/calendars', 'src/Calendar/Calendars/Containerfile')
     organisation = @('artifacts/organisation', 'src/Organisation/Organisation/Containerfile')
     people = @('artifacts/people', 'src/People/People/Containerfile')
+    leave = @('artifacts/leave', 'src/Leave/Leave/Containerfile')
 }
 $releases = Join-Path $ScenarioRoot 'releases'
 foreach ($release in $inputs.Keys) {
@@ -59,4 +61,4 @@ foreach ($release in $inputs.Keys) {
 }
 & (Join-Path $PSScriptRoot 'Sync-ApprovedReleases.ps1') -Releases $releases -Approved (Join-Path $ScenarioRoot 'approved')
 Write-Host "Prepared the Default scenario: $ScenarioRoot"
-Write-Host 'F5 starts the shell with Calculator, Calendar, Organisation and People installed.'
+Write-Host 'F5 starts the shell with Calculator, Calendar, Organisation, People and Leave installed.'

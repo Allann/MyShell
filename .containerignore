@@ -17,3 +17,5 @@ artifacts/*
 !artifacts/organisation/**
 !artifacts/people/
 !artifacts/people/**
+!artifacts/leave/
+!artifacts/leave/**

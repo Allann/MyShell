@@ -17,6 +17,7 @@ internal static partial class LeaveApi
 
     private static RouteGroupBuilder AddMyLeave(this RouteGroupBuilder api)
     {
+        api.MapGet("/me", WhoAmI).WithTags("My leave").WithName("WhoAmI").WithSummary("The viewer's login, their person when linked, and whether they are an HR administrator.").Produces(StatusCodes.Status200OK);
         api.MapGet("/my-leave", GetMyLeave).WithTags("My leave").WithName("GetMyLeave").WithSummary("The viewer's balances, projected balances, ledger and requests, or a message when their login is not linked.").Produces(StatusCodes.Status200OK);
         return api;
     }

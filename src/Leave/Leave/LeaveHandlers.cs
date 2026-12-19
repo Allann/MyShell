@@ -46,6 +46,14 @@ internal static partial class LeaveApi
 
     // ---- My leave and requests -----------------------------------------------------------
 
+    private static async Task<IResult> WhoAmI(HttpContext http, SqliteLeaveStore store, LeaveSettings settings, TimeProvider clock, CancellationToken ct)
+    {
+        var book = await store.ReadAsync(ct);
+        var access = settings.AccessFor(book, http, Today(clock));
+        var person = access.Self is { } self ? new { Id = self, DisplayName = book.DisplayNameOf(self) ?? "(unknown to People)" } : null;
+        return Json(new { access.Subject, Person = person, access.IsHrAdministrator });
+    }
+
     private static async Task<IResult> GetMyLeave(HttpContext http, SqliteLeaveStore store, LeaveSettings settings, TimeProvider clock, CancellationToken ct)
     {
         var book = await store.ReadAsync(ct);

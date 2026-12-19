@@ -91,6 +91,21 @@ public class HttpTests
     }
 
     [Fact]
+    public async Task Who_am_i_names_the_viewer_and_whether_they_are_an_hr_administrator()
+    {
+        using var host = await new LeaveHost().WithSample();
+
+        var grace = await Ok(await host.As("grace.okafor").GetAsync("/api/me"));
+        var stranger = await Ok(await host.As("stranger").GetAsync("/api/me"));
+
+        Assert.Equal("Grace Okafor", grace["person"]!["displayName"]!.GetValue<string>());
+        Assert.True(grace["isHrAdministrator"]!.GetValue<bool>());
+        Assert.Null(stranger["person"]);
+        Assert.False(stranger["isHrAdministrator"]!.GetValue<bool>());
+        Assert.Equal("stranger", stranger["subject"]!.GetValue<string>());
+    }
+
+    [Fact]
     public async Task A_person_previews_requests_and_sees_their_leave()
     {
         using var host = await new LeaveHost().WithSample();
