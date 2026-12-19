@@ -10,7 +10,7 @@ use the widgets together, as the [[Project Goal]] intends.
 
 Automated checks pass, and the flow below has been run against the real runtime
 and Podman through the shell's ingress. It hasn't yet been looked at in Chrome.
-Leave joined on 2026-12-19 and the scenario has been prepared with it, but not yet started.
+Leave joined on 2026-12-19; the runtime installed all five widgets and every sample loaded through the ingress.
 
 ## Start it
 

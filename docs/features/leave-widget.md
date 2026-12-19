@@ -1,6 +1,6 @@
 # Leave widget
 
-Status: Agreed, 2026-12-19; slice 1 developed 2026-12-19, its automated checks pass; packaging run and check in the shell pending.
+Status: Agreed, 2026-12-19; slice 1 developed 2026-12-19, its automated checks pass; runs in the Default scenario; check in Chrome inside the shell pending.
 ~~Agreed, 2026-12-19; slice 1 in progress.~~
 ~~Draft proposal, 2026-12-07; not agreed.~~
 The owner confirmed shared understanding of slice 1 ("yes, confirmed") on 2026-12-19, after ten questions, each answered "yes, as recommended".
@@ -197,7 +197,9 @@ Slice 1, 2026-12-19, Windows 11, .NET 10, Node 24.18.0.
 Criteria, slice 1:
 - AC-1 (headless, fake inputs): the domain and HTTP suites run against builders and the sample, with no other widget.
   ~~Packaging is scripted (`Prepare-LeaveScenario.ps1`, and Leave joins the Default scenario) but not yet run.~~
-  Packaged 2026-12-19: `Prepare-DefaultScenario.ps1` built and exported the image `localhost/myshell-leave-dev:1.0.0` (283 MB) and approved `leave-641052a5c992`, whose manifest declares the four views, port 8093, `/health` and `/widget.json`. The runtime has not started it yet.
+  Packaged 2026-12-19: `Prepare-DefaultScenario.ps1` built and exported the image `localhost/myshell-leave-dev:1.0.0` (283 MB) and approved `leave-641052a5c992`, whose manifest declares the four views, port 8093, `/health` and `/widget.json`.
+  The runtime, started from `debug.env` as the launch entry does, installed it and reported it ready alongside the other four widgets (2026-12-19).
+  Through the shell's ingress: the page loaded; the sample loaded (stream position 61); Liam O'Brien saw his balances; Hannah Scott's queue held Jack Wilson's LR-000001; HR's held Olivia Hart's request with no manager; the administrator, unlinked once HR is held, saw "Your login isn't linked to a person".
 - AC-2: `LeaveTypeTests` (revisions, HR only, invalid values), `RequestTests.An_inactive_leave_type_cannot_be_requested`, and the HTTP test `Only_hr_administrators_configure_types_and_balances`.
 - AC-3: `AccrualTests` (FTE, part-time, mid-month changes, leap year, contractor periods, acting placements) and `LedgerTests` (monthly posting once, corrections, the balance equals the ledger sum); `StoreTests` checks the ledger survives storage.
 - AC-4: `WorkingDayTests` and `RequestTests.A_full_day_request_deducts_its_working_days_that_are_not_holidays_times_hours_per_day`, on Calendar's own 2027 holidays: 24–31 December 2027 is 4 working days, 30.4 hours.
@@ -214,7 +216,7 @@ How it was built:
 - Smoke check, 2026-12-19: the host ran locally with the sample loaded; the page, scripts, styles and bundled SDK were served, and My leave, approvals, units, leave types, people and the request preview returned what the UI reads.
 
 Pending:
-- The runtime installing the packaged image in the Default scenario, and the manual check in Chrome inside the shell.
+- ~~The runtime installing the packaged image in the Default scenario, and~~ the manual check in Chrome inside the shell.
 - `WhosAway` names a person missing from the People copy "(unknown to People)"; no test covers it.
 
 ## Usage guide
