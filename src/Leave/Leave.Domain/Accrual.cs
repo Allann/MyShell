@@ -7,7 +7,7 @@ public sealed record EmploymentPeriod(EmploymentType Type, DateOnly Start, DateO
 }
 
 /// <summary>A person filling a position, from Organisation's placement facts. Only substantive placements count towards FTE.</summary>
-public sealed record Placement(PlacementId Id, PersonId Person, decimal FteShare, bool IsSubstantive, DateOnly Start, DateOnly? End = null)
+public sealed record Placement(PlacementId Id, PersonId Person, decimal FteShare, bool IsSubstantive, DateOnly Start, DateOnly? End = null, UnitId? Unit = null)
 {
     public bool Covers(DateOnly date) => date >= Start && (End is not { } last || date <= last);
 }

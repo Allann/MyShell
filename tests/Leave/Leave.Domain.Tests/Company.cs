@@ -25,9 +25,9 @@ internal static class Company
         .KnowCalendarYear(Aussie, new(2028, MondayToFriday, new Dictionary<DateOnly, string> { [new(2028, 1, 3)] = "New Year's Day (additional)" }));
 
     /// <summary>Adds a person linked to <paramref name="login"/>, employed from <paramref name="start"/> on the company calendar.</summary>
-    public static LeaveBook WithEmployee(this LeaveBook book, PersonId person, string login, DateOnly start, decimal fte = 1.0m, EmploymentType type = EmploymentType.Employee) =>
+    public static LeaveBook WithEmployee(this LeaveBook book, PersonId person, string login, DateOnly start, decimal fte = 1.0m, EmploymentType type = EmploymentType.Employee, UnitId? unit = null) =>
         book.KnowPerson(person, login, [new EmploymentPeriod(type, start, null)])
-            .KnowPlacement(new Placement(PlacementId.New(), person, fte, IsSubstantive: true, start))
+            .KnowPlacement(new Placement(PlacementId.New(), person, fte, IsSubstantive: true, start, Unit: unit))
             .KnowWorkCalendar(person, start, Aussie)
             .KnowLogin(Subject(login), person);
 

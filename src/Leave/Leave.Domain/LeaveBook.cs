@@ -21,9 +21,10 @@ internal sealed record State(
     ImmutableDictionary<PersonId, ImmutableList<Dated<decimal>>> HoursPerDay,
     ImmutableDictionary<RequestId, LeaveRequest> Requests,
     long LastRequestNumber,
-    ImmutableDictionary<PersonId, ImmutableList<Dated<ImmutableList<PersonId>>>> ReportingLines)
+    ImmutableDictionary<PersonId, ImmutableList<Dated<ImmutableList<PersonId>>>> ReportingLines,
+    ImmutableDictionary<UnitId, string> Units)
 {
-    public static State Empty { get; } = new(LeaveTypes: LeaveType.Nes.ToImmutableDictionary(t => t.Code), [], [], [], [], [], CalendarReplica.Empty, [], [], [], 0, []);
+    public static State Empty { get; } = new(LeaveTypes: LeaveType.Nes.ToImmutableDictionary(t => t.Code), [], [], [], [], [], CalendarReplica.Empty, [], [], [], 0, [], []);
 }
 
 /// <summary>People's published profile as Leave needs it: the name and the employment periods.</summary>
