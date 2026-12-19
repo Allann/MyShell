@@ -4,7 +4,7 @@ status_date: 2026-12-09
 ---
 # Usage Index
 
-- [[Default Scenario Usage]] — one F5 runs the shell with Calculator, Calendar, Organisation, People and (from 2026-12-19, not yet run) Leave installed; unchanged widgets keep their data (2026-12-11); check in Chrome pending.
+- [[Default Scenario Usage]] — one F5 runs the shell with Calculator, Calendar, Organisation, People and Leave installed (Leave prepared 2026-12-19, not yet started); unchanged widgets keep their data (2026-12-11); check in Chrome pending.
 - [[Shell Usage]] — first real shell scenario; install → calculate → bridge Clear → uninstall verified end to end.
 - [[Spatial Workspace Usage]] — the spatial layout for ultrawide and multi-monitor setups, with saved places per display setup (2026-12-10); automated checks pass, manual checks on the owner's setups pending.
 - [[Widget SDK]] — what the shared bridge package owns and how widgets bundle it.

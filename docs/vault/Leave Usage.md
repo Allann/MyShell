@@ -9,7 +9,8 @@ It refers to people, units and calendars by id and keeps its own copies of what 
 
 This guide covers slice 1, Leave standalone.
 The domain, storage, API and views pass their automated tests (2026-12-19).
-Not yet checked: the packaged image in the [[Default Scenario Usage|Default scenario]], and use inside the shell in Chrome.
+The image is built and approved in the [[Default Scenario Usage|Default scenario]] (2026-12-19).
+Not yet checked: the runtime installing it, and use inside the shell in Chrome.
 
 ## Run it
 
