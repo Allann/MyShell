@@ -1,6 +1,7 @@
 # Leave widget
 
-Status: Agreed, 2026-12-19; slice 1 in progress.
+Status: Agreed, 2026-12-19; slice 1 developed 2026-12-19, its automated checks pass; packaging run and check in the shell pending.
+~~Agreed, 2026-12-19; slice 1 in progress.~~
 ~~Draft proposal, 2026-12-07; not agreed.~~
 The owner confirmed shared understanding of slice 1 ("yes, confirmed") on 2026-12-19, after ten questions, each answered "yes, as recommended".
 The proposed acceptance criteria, edge cases and dependency table below are agreed as drafted, with the dated decisions recorded alongside them.
@@ -181,11 +182,40 @@ View-model tests for my-leave, the approval queue and team views.
 
 ## Verification
 
-Slice 1 in progress (2026-12-19).
-No criterion is fully verified yet; domain increments so far, all passing in `tests/Leave/Leave.Domain.Tests` (15 tests):
-- `WorkingDayTests` (AC-4 calculation): the calendar replica counts working weekdays that are not holidays; 24–31 December 2027 gives 4 working days (24, 29, 30 and 31, with additional holidays on 27 and 28); ranges across years need both years copied; unknown years, reversed ranges and retired calendars are rejected; a non-worked date names its holiday or "not a working day".
-- `AccrualTests` (AC-3 calculation): daily accrual of FTE × yearly rate ÷ days in the year, summed per month; part-time, mid-month FTE change, start date, leap year, contractor periods, acting placements and the last day worked; hours stored to 4 places and shown to 2.
+Slice 1, 2026-12-19, Windows 11, .NET 10, Node 24.18.0.
+`scripts/Test-LeaveQa.ps1` passed from clean builds (evidence under `TestResults/2026-12-19/leave-qa/`):
+
+| Suite | Result |
+| --- | --- |
+| `Leave.Domain.Tests` | 102 of 102 |
+| `Leave.Infrastructure.Tests` | 6 of 6 |
+| `Leave.Tests` (HTTP and AsyncAPI) | 13 of 13 |
+| `Leave.Ui.Tests` (service, view model, renderer) | 27 of 27 |
+
+`Runtime.Tests`' `EveryContainerfileCanCopyItsPublishedArtifacts` failed for Leave's Containerfile until `.containerignore` let `artifacts/leave/` in, then passed.
+
+Criteria, slice 1:
+- AC-1 (headless, fake inputs): the domain and HTTP suites run against builders and the sample, with no other widget.
+  Packaging is scripted (`Prepare-LeaveScenario.ps1`, and Leave joins the Default scenario) but not yet run.
+- AC-2: `LeaveTypeTests` (revisions, HR only, invalid values), `RequestTests.An_inactive_leave_type_cannot_be_requested`, and the HTTP test `Only_hr_administrators_configure_types_and_balances`.
+- AC-3: `AccrualTests` (FTE, part-time, mid-month changes, leap year, contractor periods, acting placements) and `LedgerTests` (monthly posting once, corrections, the balance equals the ledger sum); `StoreTests` checks the ledger survives storage.
+- AC-4: `WorkingDayTests` and `RequestTests.A_full_day_request_deducts_its_working_days_that_are_not_holidays_times_hours_per_day`, on Calendar's own 2027 holidays: 24–31 December 2027 is 4 working days, 30.4 hours.
+- AC-5: `RequestTests` (part days, limits with pending requests counted, raising the limit) and `ApprovalTests.The_limit_is_checked_again_at_approval`.
+- AC-6: `ApprovalTests` (manager, job share, no manager goes to HR, no self-approval, manager changes while pending).
+- AC-7: `ApprovalTests` (transitions, decided requests, stale revisions), `FactTests`, and `StoreTests.An_accepted_change_records_its_facts_once_and_in_order`; the AsyncAPI tests check the payloads.
+- AC-8: each edge case has a domain test: retired calendar, overlap, holiday after approval, manager change, departure (`EdgeCaseTests`, `RequestTests`, `ApprovalTests`); crossing an accrual date (`The_projected_balance_includes_accrual_to_the_start_whether_or_not_months_are_posted`).
+- AC-9: `AccessTests`, `ViewTests.A_login_with_no_linked_person_gets_a_clear_rejection_not_an_error`, the HTTP test `A_login_with_no_linked_person_sees_a_clear_message_not_an_error`, and the renderer test for the unlinked message.
+- AC-10 and AC-11: later slices.
+
+How it was built:
+- Domain, infrastructure and UI tests were each seen failing for the behaviour before the code was written.
+- Exception: the HTTP tests went from not compiling straight to passing, because the host was written in the same step; none was seen failing on behaviour. `/api/me`, added later, was.
+- Smoke check, 2026-12-19: the host ran locally with the sample loaded; the page, scripts, styles and bundled SDK were served, and My leave, approvals, units, leave types, people and the request preview returned what the UI reads.
+
+Pending:
+- Running the packaged image in the Default scenario, and the manual check in Chrome inside the shell.
+- `WhosAway` names a person missing from the People copy "(unknown to People)"; no test covers it.
 
 ## Usage guide
 
-None yet.
+[Leave Usage](../vault/Leave%20Usage.md).

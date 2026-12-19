@@ -1,0 +1,142 @@
+---
+status: in-progress
+status_date: 2026-12-19
+---
+# Leave Usage
+
+The [Leave widget](../features/leave-widget.md) owns leave: leave types, balances kept as ledgers, accrual, requests and approvals.
+It refers to people, units and calendars by id and keeps its own copies of what it needs, so it keeps working when People, Organisation or Calendar is stopped (see [[HR Shared Data]] and the [[Project Goal]]).
+
+This guide covers slice 1, Leave standalone.
+The domain, storage, API and views pass their automated tests (2026-12-19).
+Not yet checked: the packaged image in the [[Default Scenario Usage|Default scenario]], and use inside the shell in Chrome.
+
+## Run it
+
+On its own, from the repository root:
+
+```powershell
+$env:LEAVE_DATA_PATH = "$PWD/artifacts/leave-dev.db"
+$env:LEAVE_ADMINISTRATOR_SUBJECT = "administrator"
+dotnet run --project src/Leave/Leave
+```
+
+Then open `/views/my-leave`.
+The shell commands, including the developer-only sample command, aren't available there: load the sample with `POST /api/sample`.
+
+In the shell: choose **Default scenario** in VS Code and press F5 (see [[Default Scenario Usage]]).
+`scripts/Prepare-LeaveScenario.ps1` also prepares the first shell scenario plus `releases/leave` on its own.
+The container listens on 8093, keeps its data in `/data/leave.db`, and sets `LEAVE_ADMINISTRATOR_SUBJECT=administrator`.
+
+Settings:
+- `LEAVE_DATA_PATH`: the SQLite database. To read it, see [[Widget Data Inspection]].
+- `LEAVE_ADMINISTRATOR_SUBJECT`: the installing administrator's login subject.
+
+## Who you are
+
+As in [[People Usage]], the shell does not forward a login identity yet:
+- Leave reads the viewer's login subject from the `X-MyShell-Subject` request header.
+- Without the header, the viewer is the installing administrator.
+- **Anyone who can reach the widget can claim any subject.** Don't use it with real HR data on a shared backend.
+
+`GET /api/me` shows your subject, your linked person (or `null`) and whether you are an HR administrator.
+HR administrators are the people holding the `HR` designation.
+While nobody holds it, the installing administrator is one (bootstrap mode).
+
+A login with no linked person sees "Your login isn't linked to a person" on My leave, not an error.
+
+In the browser you are always the administrator, because a browser sends no header.
+After the sample loads someone holds HR, so the administrator has no leave and no HR rights.
+To see what someone else sees, call the API with their subject, for example:
+
+```powershell
+curl.exe -H "X-MyShell-Subject: liam.obrien" http://localhost:5000/api/my-leave
+```
+
+## Load the sample leave (developer tools)
+
+Use **Load sample leave** in My leave's developer tools in the shell, or send `POST /api/sample`.
+Loading again adds and changes nothing.
+
+Until slice 2 connects Leave to the broker, the sample also seeds Leave's copies of People, Organisation and Calendar:
+- **Organisation's 25 sample people**, with the same ids and logins such as `liam.obrien` and `grace.okafor`, their units and reporting lines.
+- **HR:** Grace Okafor, Daniel Kim and Sofia Rossi.
+- **Job share:** Hannah Scott and Ravi Patel, 0.5 FTE each, both manage Jack Wilson and Zara Ahmed.
+- **Acting cover:** Tom Fischer acts as Delivery Manager from two weeks ago to 60 days ahead, while Noah Taylor is away, so the Support officers' requests go to him.
+- **No calendar:** the Paris staff (Claire Dubois, Julien Moreau, Amelie Laurent) can't request leave until Organisation gives them a work calendar.
+- **Contractor, then employee:** Kai Nguyen earns nothing for the contractor period.
+- **Calendar:** Australian holidays for 2026 to 2028, as Calendar calculates them.
+- **Balances:** opening balances on 1 January of the current year, then accrual for every ended month.
+- **Requests:**
+  - Jack Wilson: pending, for Hannah or Ravi.
+  - Zara Ahmed: approved by Hannah.
+  - Mei Chen: declined by Liam O'Brien, with a reason.
+  - Oliver Green: cancelled.
+  - Olivia Hart: pending; she has no manager, so it goes to HR.
+  - Mia Robinson: a part day of 3.5 hours.
+
+## Rules worth knowing
+
+- **Leave types:** annual leave (152 hours a year at 1.0 FTE) and personal/carer's leave (76 hours).
+  Only people employed as employees can request them.
+- **Accrual:** daily, by FTE (the sum of a person's substantive placements; acting placements don't count), posted as one ledger entry per ended month.
+  Leave posts when it starts and every hour after; `POST /api/accrual` posts now.
+  A change reaching into a posted month adds a correcting entry; entries are never edited.
+- **Balance:** always the sum of the ledger, stored to 4 decimal places and shown to 2.
+  The projected balance adds accrual up to the day before a request starts and takes off pending requests.
+- **Requests:** full days deduct the working days that are not holidays on the person's calendar, at their hours per working day (7.6 unless HR sets otherwise).
+  A part day is one working day, in 0.25-hour steps, less than a full day.
+  Overlapping requests, and requests that would take the balance below the type's limit (0 by default), are rejected.
+- **Approval:** by the person's manager, or any one of several; nobody approves their own request.
+  With no manager it goes to HR.
+  The limit is checked again on approval, which posts the deduction dated the start.
+- **Cancelling:** the requester cancels pending leave, or approved leave that hasn't started, which reverses the deduction.
+  HR can cancel any open request.
+- **Changes after the fact:** a holiday added after approval recalculates the deduction and adjusts the ledger; a departure cancels leave from the end date.
+
+## Views
+
+- **My leave:** balances, projected balances, the ledger for each type, and your requests.
+  **New request** previews the deduction and the remaining balance as you type.
+- **Approvals:** the requests you may approve, with the requester's projected balance.
+  **Decline** needs a reason.
+- **Who's away:** approved and pending leave for people placed in a unit, including acting placements, in a date range.
+- **Administration** (HR only): edit leave types, choose a person to see their leave, record an opening balance, adjust a balance with a reason, set hours per working day, and cancel requests.
+
+## API and events
+
+The main routes:
+- `GET /api/me`, `GET /api/my-leave`
+- `POST /api/requests/preview`, `POST /api/requests`, and for one request `/approve`, `/decline` and `/cancel`
+- `GET /api/approvals`, `GET /api/units`, `GET /api/whos-away?unit=&from=&to=`
+- `GET /api/leave-types`, `PUT /api/leave-types/{code}`
+- `GET /api/people`, and for one person `GET /leave`, `POST /opening-balances`, `POST /adjustments` and `PUT /hours-per-day`
+
+Rejections are ProblemDetails with a `code`:
+- `forbidden` (403)
+- `not_found` (404)
+- `stale_revision`, `request_not_open` and `opening_balance_exists` (409)
+- `not_working_day`, `no_working_days`, `overlap`, `exceeds_limit`, `not_eligible` and similar (400)
+
+Leave publishes `leave.requested`, `leave.approved`, `leave.declined`, `leave.cancelled` and `leave.balanceChanged` through its outbox, as described in `docs/events/leave.asyncapi.json`.
+- `GET /api/facts?after=` lists the published facts.
+- `GET /api/snapshot` is the bootstrap: every request and balance with the stream position.
+- Slice 1 consumes nothing.
+
+## Test it
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/Test-LeaveQa.ps1
+```
+
+This runs the domain, infrastructure, HTTP and UI suites from clean builds.
+Add `-Package` to also publish, containerise and export the release.
+
+## Limitations
+
+- No forwarded identity (see "Who you are").
+- People, Organisation and Calendar data come from the sample and tests, not events (slice 2).
+- No Balances or Who's away panels in People and Organisation, and no shell context or intents (later).
+- No long service leave, casual employees or per-occasion leave types.
+
+[[Usage Index]] · [[HR Widget Catalogue]] · [[People Usage]] · [[Organisation Usage]]

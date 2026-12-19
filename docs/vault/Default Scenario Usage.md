@@ -5,11 +5,12 @@ status_date: 2026-12-12
 # Default Scenario Usage
 
 The [Default scenario](../features/default-scenario.md) runs one shell with every
-product widget installed: Calculator, Calendar, Organisation and People. It lets you
+product widget installed: Calculator, Calendar, Organisation, People and Leave. It lets you
 use the widgets together, as the [[Project Goal]] intends.
 
 Automated checks pass, and the flow below has been run against the real runtime
 and Podman through the shell's ingress. It hasn't yet been looked at in Chrome.
+Leave joined on 2026-12-19; the scenario hasn't been prepared with it yet.
 
 ## Start it
 
@@ -52,6 +53,7 @@ Each sample is loaded from its widget's developer tools:
 - **People:** the sample people (see [[People Usage]]). Load this before
   Organisation's.
 - **Organisation:** the sample organisation (see [[Organisation Usage]]).
+- **Leave:** the sample leave (see [[Leave Usage]]). Until Leave's slice 2 it seeds its own copies of the people, units and holidays, so the order doesn't matter.
 
 People and Organisation follow each other over the broker (see [[Events Usage]]).
 With People's sample loaded first, Organisation's sample places People's own people
