@@ -126,7 +126,7 @@ public sealed partial class LeaveBook
     /// <paramref name="partDayHours"/> on one working day. The projected balance at the start, less this deduction, must stay
     /// within the type's negative limit.
     /// </summary>
-    public Result<LeaveBook> Submit(Access access, RequestId id, LeaveTypeCode type, DateOnly from, DateOnly to, Hours? partDayHours)
+    public Result<LeaveBook> Submit(Access access, RequestId id, LeaveTypeCode type, DateOnly from, DateOnly to, Hours? partDayHours = null)
     {
         if (access.Self is not { } person) return Rejected(Rejection.NotLinked);
         if (LeaveType(type) is not { } leaveType) return Rejected(Rejection.UnknownLeaveType);
