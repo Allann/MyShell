@@ -16,9 +16,16 @@ public sealed partial class LeaveBook
 
     // ---- Replicas fed by People and Organisation (fakes and the sample in slice 1) -----------
 
-    /// <summary>Applies a People profile fact: the person's display name and employment periods.</summary>
-    public LeaveBook KnowPerson(PersonId person, string displayName, IReadOnlyList<EmploymentPeriod> periods) =>
-        new(state with { People = state.People.SetItem(person, new(person, displayName, [.. periods.OrderBy(p => p.Start)])) });
+    /// <summary>
+    /// Applies a People profile fact: the person's display name and employment periods. When the latest period has ended, open
+    /// requests after the last day worked are cancelled, and those spanning it are cut back to it (AC-8).
+    /// </summary>
+    public LeaveBook KnowPerson(PersonId person, string displayName, IReadOnlyList<EmploymentPeriod> periods)
+    {
+        var known = new KnownPerson(person, displayName, [.. periods.OrderBy(p => p.Start)]);
+        var book = new LeaveBook(state with { People = state.People.SetItem(person, known) });
+        return known.Periods.LastOrDefault()?.End is { } lastDay ? book.EndLeaveAfter(person, lastDay) : book;
+    }
 
     /// <summary>Applies an Organisation placement fact, replacing what was known about the same placement.</summary>
     public LeaveBook KnowPlacement(Placement placement) => new(state with { Placements = state.Placements.SetItem(placement.Id, placement) });

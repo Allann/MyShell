@@ -32,8 +32,47 @@ public sealed partial class LeaveBook
 
     // ---- Calendar and Organisation replicas ---------------------------------------------------
 
-    /// <summary>Applies Calendar's working days and holidays for one calendar and year.</summary>
-    public LeaveBook KnowCalendarYear(CalendarId calendar, CalendarYear year) => new(state with { Calendars = state.Calendars.Know(calendar, year) });
+    /// <summary>
+    /// Applies Calendar's working days and holidays for one calendar and year. Open requests on that calendar touching the year
+    /// are recalculated; a changed approved deduction is adjusted in the ledger (AC-8).
+    /// </summary>
+    public LeaveBook KnowCalendarYear(CalendarId calendar, CalendarYear year)
+    {
+        var book = new LeaveBook(state with { Calendars = state.Calendars.Know(calendar, year) });
+        var affected = state.Requests.Values.Where(r => r.IsOpen && r.From.Year <= year.Year && r.To.Year >= year.Year
+            && Timeline.At(state.WorkCalendars.GetValueOrDefault(r.Person), r.From) == calendar);
+        foreach (var request in affected) book = book.Recalculate(request, request.To, "holiday change");
+        return book;
+    }
+
+    /// <summary>Cancels a person's open requests after <paramref name="lastDay"/> and cuts back any spanning it.</summary>
+    private LeaveBook EndLeaveAfter(PersonId person, DateOnly lastDay)
+    {
+        var book = this;
+        foreach (var request in state.Requests.Values.Where(r => r.Person == person && r.IsOpen && r.To > lastDay))
+            book = request.From > lastDay ? new(Cancelled(book.state, request)) : book.Recalculate(request, lastDay, "employment ended");
+        return book;
+    }
+
+    /// <summary>
+    /// Works a request's deduction out again up to <paramref name="to"/>. Days no longer worked deduct nothing. When the calendar
+    /// can no longer be read (retired or missing), the deduction is kept. An approved request's change is posted as a deduction entry.
+    /// </summary>
+    private LeaveBook Recalculate(LeaveRequest request, DateOnly to, string because)
+    {
+        var deduction = Deduct(request.Person, request.From, to, request.PartDayHours) switch
+        {
+            Result<Hours>.Accepted(var hours) => hours,
+            Result<Hours>.Rejected(Rejection.NotWorkingDay or Rejection.NoWorkingDays) => Hours.Zero,
+            _ => request.Deduction,
+        };
+        if (deduction == request.Deduction && to == request.To) return this;
+        var changed = request with { To = to, Deduction = deduction, Revision = request.Revision.Next() };
+        var next = state with { Requests = state.Requests.SetItem(request.Id, changed) };
+        if (request.Status == RequestStatus.Approved && deduction != request.Deduction)
+            next = Append(next, request.Person, request.Type, new(LedgerEntryKind.Deduction, request.From, request.Deduction - deduction, $"{request.Number} recalculated: {because}"));
+        return new(next);
+    }
 
     /// <summary>Applies Calendar's <c>calendar.retired</c>: copied years are kept, but no new request may use the calendar.</summary>
     public LeaveBook RetireCalendar(CalendarId calendar) => new(state with { Calendars = state.Calendars.Retire(calendar) });
