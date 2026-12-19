@@ -13,6 +13,13 @@ public enum Rejection
     InvalidRange,
     CalendarYearUnknown,
     CalendarRetired,
+    Forbidden,
+    StaleRevision,
+    UnknownLeaveType,
+    InvalidLeaveType,
+    OpeningBalanceExists,
+    ReasonRequired,
+    UnknownPerson,
 }
 
 public abstract record Result<T>
@@ -49,3 +56,54 @@ public readonly record struct Hours
 }
 
 public enum EmploymentType { Employee, Contractor }
+
+/// <summary>Optimistic-concurrency revision of a record; every accepted change increments it.</summary>
+public readonly record struct Revision
+{
+    public long Value { get; }
+    private Revision(long value) => Value = value;
+    public static Revision Initial => new(1);
+    public Revision Next() => new(checked(Value + 1));
+    public static Revision? Parse(long value) => value < 1 ? null : new(value);
+    public override string ToString() => Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+}
+
+/// <summary>A name or other short free text: trimmed, not empty, at most 200 characters.</summary>
+public readonly record struct Name
+{
+    public string Value { get; }
+    private Name(string value) => Value = value;
+    public static Name? Parse(string? value) => string.IsNullOrWhiteSpace(value) || value.Trim().Length > 200 ? null : new(value.Trim());
+    public override string ToString() => Value;
+}
+
+/// <summary>The login identity the ingress forwards. Compared exactly.</summary>
+public readonly record struct LoginSubject
+{
+    public string Value { get; }
+    private LoginSubject(string value) => Value = value;
+    public static LoginSubject? Parse(string? value) => string.IsNullOrWhiteSpace(value) || value.Trim().Length > 200 ? null : new(value.Trim());
+    public override string ToString() => Value;
+}
+
+/// <summary>A named role Organisation publishes for the people filling positions in a unit, such as HR. Stored upper case.</summary>
+public readonly record struct Designation
+{
+    public string Value { get; }
+    private Designation(string value) => Value = value;
+    public static Designation? Parse(string? value) => string.IsNullOrWhiteSpace(value) || value.Trim().Length > 50 ? null : new(value.Trim().ToUpperInvariant());
+    public static Designation Hr { get; } = new("HR");
+    public override string ToString() => Value;
+}
+
+/// <summary>A leave type's business key, such as ANNUAL. Stored upper case.</summary>
+public readonly record struct LeaveTypeCode
+{
+    public string Value { get; }
+    private LeaveTypeCode(string value) => Value = value;
+    public static LeaveTypeCode? Parse(string? value) =>
+        string.IsNullOrWhiteSpace(value) || value.Trim().Length > 20 || value.Trim().Any(char.IsWhiteSpace) ? null : new(value.Trim().ToUpperInvariant());
+    public static LeaveTypeCode Annual { get; } = new("ANNUAL");
+    public static LeaveTypeCode Personal { get; } = new("PERSONAL");
+    public override string ToString() => Value;
+}
