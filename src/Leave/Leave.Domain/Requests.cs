@@ -18,7 +18,8 @@ public sealed record LeaveRequest(
     Hours? PartDayHours,
     Hours Deduction,
     RequestStatus Status,
-    Revision Revision)
+    Revision Revision,
+    string? DeclineReason = null)
 {
     public bool IsOpen => Status is RequestStatus.Requested or RequestStatus.Approved;
     public bool Overlaps(DateOnly from, DateOnly to) => From <= to && from <= To;
@@ -100,7 +101,8 @@ public sealed partial class LeaveBook
         if ((ProjectedBalance(person, type, from) - deduction).Value < -leaveType.Settings.NegativeLimit.Value) return Rejected(Rejection.ExceedsLimit);
         var number = state.LastRequestNumber + 1;
         var request = new LeaveRequest(id, $"LR-{number:000000}", person, type, from, to, partDayHours, deduction, RequestStatus.Requested, Revision.Initial);
-        return Accepted(state with { Requests = state.Requests.SetItem(id, request), LastRequestNumber = number });
+        var submitted = state with { Requests = state.Requests.SetItem(id, request), LastRequestNumber = number };
+        return Accepted(leaveType.Settings.RequiresApproval ? submitted : Approved(submitted, request));
     }
 
     /// <summary>Paid leave is for employees: every day of the request must fall in an employee period.</summary>

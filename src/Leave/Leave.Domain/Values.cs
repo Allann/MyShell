@@ -30,6 +30,8 @@ public enum Rejection
     InvalidPartDay,
     Overlap,
     ExceedsLimit,
+    UnknownRequest,
+    RequestNotOpen,
 }
 
 public abstract record Result<T>
