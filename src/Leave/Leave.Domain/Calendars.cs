@@ -23,6 +23,11 @@ public sealed record CalendarReplica
 
     public bool IsRetired(CalendarId calendar) => retired.Contains(calendar);
 
+    /// <summary>Every copied year, for saving.</summary>
+    public IEnumerable<(CalendarId Calendar, CalendarYear Year)> Years => years.Select(y => (y.Key.Calendar, y.Value));
+
+    public IEnumerable<CalendarId> Retired => retired;
+
     /// <summary>The dates from <paramref name="from"/> to <paramref name="to"/> inclusive that are working weekdays and not holidays.</summary>
     public Result<IReadOnlyList<DateOnly>> WorkingDays(CalendarId calendar, DateOnly from, DateOnly to)
     {
