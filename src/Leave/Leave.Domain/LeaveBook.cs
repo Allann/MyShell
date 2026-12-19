@@ -15,9 +15,14 @@ internal sealed record State(
     ImmutableDictionary<(PersonId Person, Designation Designation), ImmutableList<Dated<bool>>> Designations,
     ImmutableDictionary<PersonId, KnownPerson> People,
     ImmutableDictionary<PlacementId, Placement> Placements,
-    ImmutableDictionary<(PersonId Person, LeaveTypeCode Type), ImmutableList<LedgerEntry>> Ledgers)
+    ImmutableDictionary<(PersonId Person, LeaveTypeCode Type), ImmutableList<LedgerEntry>> Ledgers,
+    CalendarReplica Calendars,
+    ImmutableDictionary<PersonId, ImmutableList<Dated<CalendarId?>>> WorkCalendars,
+    ImmutableDictionary<PersonId, ImmutableList<Dated<decimal>>> HoursPerDay,
+    ImmutableDictionary<RequestId, LeaveRequest> Requests,
+    long LastRequestNumber)
 {
-    public static State Empty { get; } = new(LeaveTypes: LeaveType.Nes.ToImmutableDictionary(t => t.Code), [], [], [], [], []);
+    public static State Empty { get; } = new(LeaveTypes: LeaveType.Nes.ToImmutableDictionary(t => t.Code), [], [], [], [], [], CalendarReplica.Empty, [], [], [], 0);
 }
 
 /// <summary>People's published profile as Leave needs it: the name and the employment periods.</summary>

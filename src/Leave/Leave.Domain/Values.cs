@@ -20,6 +20,16 @@ public enum Rejection
     OpeningBalanceExists,
     ReasonRequired,
     UnknownPerson,
+    InvalidHours,
+    NotLinked,
+    LeaveTypeInactive,
+    NotEligible,
+    NoWorkCalendar,
+    NotWorkingDay,
+    NoWorkingDays,
+    InvalidPartDay,
+    Overlap,
+    ExceedsLimit,
 }
 
 public abstract record Result<T>
@@ -106,4 +116,11 @@ public readonly record struct LeaveTypeCode
     public static LeaveTypeCode Annual { get; } = new("ANNUAL");
     public static LeaveTypeCode Personal { get; } = new("PERSONAL");
     public override string ToString() => Value;
+}
+
+/// <summary>Entity id of a leave request: a UUIDv7, never shown on screen. Its business key is the request number.</summary>
+public readonly record struct RequestId(Guid Value)
+{
+    public static RequestId New() => new(Guid.CreateVersion7());
+    public override string ToString() => Value.ToString();
 }
