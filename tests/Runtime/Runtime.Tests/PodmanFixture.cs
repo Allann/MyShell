@@ -91,9 +91,10 @@ internal static class PodmanFixture
     internal static Task BuildCalculator(string image) =>
         BuildImage(image, "src/Calculator/Calculator.Ui/Calculator.csproj", "artifacts/calculator", "src/Calculator/Calculator.Ui/Containerfile");
 
+    /// <summary>Never cached: Podman's build cache ignores the build argument, so an unhealthy widget could come out healthy.</summary>
     internal static Task BuildFault(string image, bool unhealthy) =>
         BuildImage(image, "tests/Fixtures/FaultWidget/FaultWidget.csproj", "artifacts/fault-widget",
-            "tests/Fixtures/FaultWidget/Containerfile", "--build-arg", "UNHEALTHY=" + unhealthy.ToString().ToLowerInvariant());
+            "tests/Fixtures/FaultWidget/Containerfile", "--no-cache", "--build-arg", "UNHEALTHY=" + unhealthy.ToString().ToLowerInvariant());
 
     /// <summary>Publishes a complete release: archive first, declaration last.</summary>
     internal static async Task Publish(string folder, string image, Declaration declaration)

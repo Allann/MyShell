@@ -42,7 +42,7 @@ public sealed class CalendarToOrganisationTests
 
     /// <summary>Calendar's calendars as it publishes them: id, name and active state.</summary>
     private static async Task<string[]> PublishedAsync(HttpClient calendar) =>
-        [.. (await calendar.GetFromJsonAsync<JsonObject>("/api/snapshot"))!["calendars"]!.AsArray()
+        [.. (await ReadSnapshotAsync(calendar, "/api/snapshot"))!["calendars"]!.AsArray()
             .Select(c => $"{c!["id"]} {c["name"]} active={c["isActive"]} retired={c["isRetired"]}").Order()];
 
     /// <summary>Organisation's copy of Calendar's calendars, in the same form.</summary>
@@ -61,12 +61,12 @@ public sealed class CalendarToOrganisationTests
     public async Task Organisation_installed_after_Calendar_bootstraps_from_its_snapshot_then_follows_its_events()
     {
         await using var runtime = await StartAsync();
-        using var calendar = await WidgetClientAsync(await runtime.InstallAsync("calendars"), CalendarPort);
+        using var calendar = await runtime.WidgetClientAsync(await runtime.InstallAsync("calendars"), CalendarPort);
         var jurisdiction = Id(await CreateJurisdictionAsync(calendar));
         var workshop = await CreateCalendarAsync(calendar, jurisdiction, "Workshop");
         await CreateCalendarAsync(calendar, jurisdiction, "Office", isActive: false);
 
-        using var organisation = await WidgetClientAsync(await runtime.InstallAsync("organisation"), OrganisationPort);
+        using var organisation = await runtime.WidgetClientAsync(await runtime.InstallAsync("organisation"), OrganisationPort);
         await AgreeAsync(calendar, organisation, "Organisation's copy to match Calendar's snapshot");
 
         workshop["name"] = "Workshop renamed";
@@ -87,11 +87,11 @@ public sealed class CalendarToOrganisationTests
     public async Task A_calendar_retired_while_Organisation_is_stopped_is_flagged_once_Organisation_starts_again()
     {
         await using var runtime = await StartAsync();
-        using var calendar = await WidgetClientAsync(await runtime.InstallAsync("calendars"), CalendarPort);
+        using var calendar = await runtime.WidgetClientAsync(await runtime.InstallAsync("calendars"), CalendarPort);
         var jurisdiction = Id(await CreateJurisdictionAsync(calendar));
         var aussie = await CreateCalendarAsync(calendar, jurisdiction, "Aussie");
         var installed = await runtime.InstallAsync("organisation");
-        using (var organisation = await WidgetClientAsync(installed, OrganisationPort))
+        using (var organisation = await runtime.WidgetClientAsync(installed, OrganisationPort))
         {
             await AgreeAsync(calendar, organisation, "Organisation to know Aussie");
             await Created(organisation, "/api/locations", new JsonObject
@@ -104,7 +104,7 @@ public sealed class CalendarToOrganisationTests
         (await calendar.PostAsJsonAsync($"/api/calendars/{Id(aussie)}/retire", new { version = aussie["version"]!.GetValue<long>() })).EnsureSuccessStatusCode();
         await Podman("start", ContainerOf(installed));
 
-        using var restarted = await WidgetClientAsync(installed, OrganisationPort);
+        using var restarted = await runtime.WidgetClientAsync(installed, OrganisationPort);
         await UntilAsync(async () =>
         {
             try
@@ -120,7 +120,7 @@ public sealed class CalendarToOrganisationTests
     public async Task Uninstalling_Organisation_removes_only_its_broker_access_and_Calendar_keeps_publishing()
     {
         await using var runtime = await StartAsync();
-        using var calendar = await WidgetClientAsync(await runtime.InstallAsync("calendars"), CalendarPort);
+        using var calendar = await runtime.WidgetClientAsync(await runtime.InstallAsync("calendars"), CalendarPort);
         var installed = await runtime.InstallAsync("organisation");
         var organisationPassword = runtime.BrokerPassword(runtime.InstallationOf(installed));
         await using (var admin = await runtime.BrokerAsync())

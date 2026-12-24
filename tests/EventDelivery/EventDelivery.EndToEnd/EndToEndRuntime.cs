@@ -127,11 +127,24 @@ public sealed class EndToEndRuntime : IAsyncDisposable
     /// <summary>The installation id, which names the container after the prefix and fixes the widget's broker password.</summary>
     public MyShell.Runtime.Domain.InstallationId InstallationOf(JsonObject widget) => new(ContainerOf(widget)[(prefix.Length + 1)..]);
 
-    /// <summary>A client for the widget's own HTTP API on its container's published loopback port.</summary>
-    public static async Task<HttpClient> WidgetClientAsync(JsonObject widget, int containerPort)
+    /// <summary>A client for the widget's own HTTP API on its container's published loopback port, identified as the runtime identifies the local owner.</summary>
+    public async Task<HttpClient> WidgetClientAsync(JsonObject widget, int containerPort)
     {
         var address = (await Podman("port", ContainerOf(widget), containerPort + "/tcp")).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)[0];
-        return new HttpClient { BaseAddress = new Uri("http://" + address), Timeout = TimeSpan.FromSeconds(10) };
+        var client = new HttpClient { BaseAddress = new Uri("http://" + address), Timeout = TimeSpan.FromSeconds(10) };
+        var secret = new FileIngressSecrets(Path.Combine(CacheFolder, "ingress.secret")).For(InstallationOf(widget));
+        foreach (var (name, value) in MyShell.Runtime.WidgetIdentity.Headers(MyShell.Runtime.Viewer.LocalOwner, secret)) client.DefaultRequestHeaders.Add(name, value);
+        return client;
+    }
+
+    /// <summary>Reads a widget's snapshot as the runtime does; signed-in people may not.</summary>
+    public static async Task<JsonObject?> ReadSnapshotAsync(HttpClient widget, string path)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        request.Headers.Add(IdentityHeaders.Caller, IdentityHeaders.RuntimeCaller);
+        using var response = await widget.SendAsync(request);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<JsonObject>();
     }
 
     /// <summary>A client for the broker as the runtime's admin, on its loopback port.</summary>

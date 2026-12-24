@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Http.Features;
 using System.Net;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Options;
@@ -35,6 +36,8 @@ public static class RuntimeHost
         // The broker secret lives beside the catalog: both are runtime-owned.
         services.AddSingleton(provider => new FileBrokerSecrets(Path.Combine(Options(provider).CacheFolder, "broker.secret")));
         services.AddSingleton<IBrokerSecrets>(provider => provider.GetRequiredService<FileBrokerSecrets>());
+        services.AddSingleton<IIngressSecrets>(provider => new FileIngressSecrets(Path.Combine(Options(provider).CacheFolder, "ingress.secret")));
+        services.AddSingleton<Sessions>();
         services.AddSingleton<IEventBroker>(provider => new PodmanEventBroker(new PodmanOptions(Options(provider).Podman, Options(provider).Connection!),
             Options(provider).ResourcePrefix, provider.GetRequiredService<FileBrokerSecrets>().Admin));
         services.AddSingleton<EventProvisioning>();
@@ -67,6 +70,12 @@ public static class RuntimeHost
             app.UseStaticFiles(new StaticFileOptions { FileProvider = new PhysicalFileProvider(assets) });
             app.MapGet("/", () => Results.File(Path.Combine(assets, "index.html"), "text/html"));
         }
+        // The ingress has already checked the launch token and the shell origin.
+        app.MapPost("/api/session", (HttpContext context, Sessions sessions) =>
+        {
+            sessions.Start(context, context.Features.GetRequiredFeature<Viewer>());
+            return Results.NoContent();
+        });
         app.MapGet("/api/widgets", (Registry registry) => registry.Read().ToContract().Widgets);
         app.MapGet("/api/logs", (Registry registry) => registry.Read().Logs);
         app.MapGet("/api/snapshot", (Registry registry) => registry.Read().ToContract());

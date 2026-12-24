@@ -1,3 +1,4 @@
+using MyShell.WidgetContracts;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
@@ -25,11 +26,14 @@ public sealed class PeopleOrganisationTests
         return (await response.Content.ReadFromJsonAsync<JsonObject>())!;
     }
 
-    /// <summary>A client acting as a People login; without a subject it is the installing administrator.</summary>
+    /// <summary>A client the runtime would identify as <paramref name="subject"/>.</summary>
     private static HttpClient As(HttpClient people, string subject)
     {
         var client = new HttpClient { BaseAddress = people.BaseAddress, Timeout = TimeSpan.FromSeconds(10) };
-        client.DefaultRequestHeaders.Add("X-MyShell-Subject", subject);
+        // Everything the runtime would send for the local owner, its secret included, but for another login.
+        foreach (var (name, values) in people.DefaultRequestHeaders) client.DefaultRequestHeaders.TryAddWithoutValidation(name, values);
+        client.DefaultRequestHeaders.Remove(IdentityHeaders.Subject);
+        client.DefaultRequestHeaders.Add(IdentityHeaders.Subject, subject);
         return client;
     }
 
@@ -55,7 +59,7 @@ public sealed class PeopleOrganisationTests
         var shown = new List<string>();
         for (var page = 1; ; page++)
         {
-            var snapshot = (await people.GetFromJsonAsync<JsonObject>($"/api/snapshot?page={page}"))!;
+            var snapshot = (await ReadSnapshotAsync(people, $"/api/snapshot?page={page}"))!;
             shown.AddRange(snapshot["profiles"]!.AsArray().Select(p =>
                 $"{p!["id"]} {p["displayName"]}{(p["deleted"]!.GetValue<bool>() ? " (deleted)" : "")} {p["start"]}..{p["end"]}"));
             if (page * snapshot["size"]!.GetValue<int>() >= snapshot["total"]!.GetValue<int>()) return [.. shown.Order()];
@@ -101,7 +105,7 @@ public sealed class PeopleOrganisationTests
     {
         await using var runtime = await StartAsync();
         var installedPeople = await runtime.InstallAsync("people");
-        using var people = await WidgetClientAsync(installedPeople, PeoplePort);
+        using var people = await runtime.WidgetClientAsync(installedPeople, PeoplePort);
         await Ok(await people.PostAsync("/api/sample", null));
         // More than one snapshot page (100 profiles a page by default). The unfed sample's HR holders have ended bootstrap mode.
         using var grace = As(people, "grace.okafor");
@@ -111,7 +115,7 @@ public sealed class PeopleOrganisationTests
                 legalGivenNames = "Extra", familyName = "Person " + (char)('A' + i / 26) + (char)('a' + i % 26), employmentType = "employee", start = "2025-01-01",
             }), HttpStatusCode.Created);
 
-        using var organisation = await WidgetClientAsync(await runtime.InstallAsync("organisation"), OrganisationPort);
+        using var organisation = await runtime.WidgetClientAsync(await runtime.InstallAsync("organisation"), OrganisationPort);
         await AgreeAsync(people, organisation, "Organisation's copy to match every page of People's snapshot");
 
         // Organisation's sample, once fed by People, places People's own people and adds none (S2-6).
@@ -150,11 +154,11 @@ public sealed class PeopleOrganisationTests
     public async Task People_installed_after_Organisation_bootstraps_its_replica_from_Organisations_snapshot_and_both_agree()
     {
         await using var runtime = await StartAsync();
-        using var organisation = await WidgetClientAsync(await runtime.InstallAsync("organisation"), OrganisationPort);
+        using var organisation = await runtime.WidgetClientAsync(await runtime.InstallAsync("organisation"), OrganisationPort);
         // Unfed, Organisation's sample seeds its own sample people.
         await Ok(await organisation.PostAsync("/api/sample", null));
 
-        using var people = await WidgetClientAsync(await runtime.InstallAsync("people"), PeoplePort);
+        using var people = await runtime.WidgetClientAsync(await runtime.InstallAsync("people"), PeoplePort);
         await UntilHrAsync(people, "administrator", false, "People to leave bootstrap mode once Organisation's designations arrive");
         // People's sample, once fed by Organisation, seeds no replica of its own (S2-6); the HR holders come from Organisation.
         await Ok(await people.PostAsync("/api/sample", null));

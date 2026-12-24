@@ -61,7 +61,7 @@ public class ContainerOrchestrationTests
         var registry = new Registry();
         var runtime = new FakeRuntime();
         var probe = new FakeProbe(served);
-        return (new Containers(configuration, registry, runtime, probe), registry, runtime, probe);
+        return (new Containers(configuration, registry, runtime, probe, new TestSecrets()), registry, runtime, probe);
     }
 
     [Fact]

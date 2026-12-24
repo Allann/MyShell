@@ -75,7 +75,7 @@ public class RuntimeLoopTests
         var source = new NotifyingSource();
         var time = new FakeTimeProvider();
         var configuration = new ConfigurationBuilder().Build();
-        var containers = new Containers(configuration, registry, runtime, new NoProbe());
+        var containers = new Containers(configuration, registry, runtime, new NoProbe(), new TestSecrets());
         var agent = new RuntimeAgent(source, new NoVerifier(), new NoCache(), new EmptyCatalog(), runtime, registry, containers,
             new AllocationSettings(new Uri("https://shell.dev.localhost:7443"), "test"), RuntimeLimits.Default, NullLogger<RuntimeAgent>.Instance);
         return (new RuntimeLoop(agent, source, time, RuntimeLoopOptions.Default), source, time, containers);

@@ -117,3 +117,9 @@ public interface IBrokerSecrets
 {
     string Password(InstallationId installation);
 }
+
+/// <summary>The secret by which a widget recognises requests that came through the runtime; different for every installation.</summary>
+public interface IIngressSecrets
+{
+    string For(InstallationId installation);
+}

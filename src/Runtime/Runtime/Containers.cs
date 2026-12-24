@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Http.Features;
 using System.Collections.Concurrent;
 using MyShell.Runtime.Domain;
 using MyShell.WidgetContracts;
@@ -5,7 +6,7 @@ using MyShell.WidgetContracts;
 namespace MyShell.Runtime;
 
 /// <summary>Activates, probes and removes widget containers through the container-runtime and probe ports, and relays capability calls.</summary>
-public sealed class Containers(IConfiguration configuration, Registry registry, IContainerRuntime runtime, IWidgetProbe probe, TimeProvider? time = null) : IDisposable
+public sealed class Containers(IConfiguration configuration, Registry registry, IContainerRuntime runtime, IWidgetProbe probe, IIngressSecrets secrets, TimeProvider? time = null) : IDisposable
 {
     /// <summary>How long an activation may take, from import to serving the approved manifest.</summary>
     public static readonly TimeSpan ActivationDeadline = TimeSpan.FromSeconds(50);
@@ -16,12 +17,15 @@ public sealed class Containers(IConfiguration configuration, Registry registry, 
     /// published port, and a restarted one may get a new one); <see cref="Verified"/> records that the container
     /// served the approved manifest.
     /// </summary>
-    private sealed record Endpoint(string Container, string? Address, WidgetHosting Hosting, WidgetManifest Declared, bool Verified);
+    private sealed record Endpoint(string Container, string? Address, WidgetHosting Hosting, WidgetManifest Declared, bool Verified, string Secret);
     private readonly ConcurrentDictionary<string, Endpoint> _endpoints = new();
     // Capability relay only; probes go through IWidgetProbe.
     private readonly HttpClient _http = new(new SocketsHttpHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(1) };
     // Snapshot relay: a whole source's state, answered within a consumer's broker request timeout.
     private readonly HttpClient _snapshots = new(new SocketsHttpHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(4) };
+    /// <summary>Where to send a request for a widget and the secret that proves it came from here; null while it cannot be reached.</summary>
+    public (string Address, string Secret)? Target(string id) =>
+        _endpoints.TryGetValue(id, out var endpoint) && endpoint.Address is { } address ? (address, endpoint.Secret) : null;
     public string? Address(string id) => _endpoints.GetValueOrDefault(id)?.Address;
     private string ShellOrigin => configuration["Shell:Origin"] ?? "https://shell.dev.localhost:7443";
 
@@ -44,9 +48,10 @@ public sealed class Containers(IConfiguration configuration, Registry registry, 
             await runtime.LoadImage(archive, ct);
             registry.Log(widget.Id, "Image imported");
             await runtime.TagImage(release.Image, ownedImage, ct);
-            // The widget accepts presentation commands only from this shell origin; a widget declaring events also
+            // The widget accepts presentation commands only from this shell origin, and believes identity headers only
+            // with its ingress secret; a widget declaring events also
             // receives its broker address and credentials and joins the broker's network.
-            var environment = new Dictionary<string, string> { ["MYSHELL_SHELL_ORIGIN"] = ShellOrigin };
+            var environment = new Dictionary<string, string> { ["MYSHELL_SHELL_ORIGIN"] = ShellOrigin, [IdentityHeaders.SecretVariable] = secrets.For(installation.Id) };
             foreach (var variable in events?.Environment ?? new Dictionary<string, string>()) environment[variable.Key] = variable.Value;
             await runtime.StartContainer(new ContainerSpec(container, ownedImage, hosting.ContainerPort,
                 environment, OwnershipLabels.For(owner, installation.Id), events?.Network), ct);
@@ -60,7 +65,7 @@ public sealed class Containers(IConfiguration configuration, Registry registry, 
             if (!WidgetContractJson.SameManifest(declared, served))
                 throw new InvalidDataException("Served manifest does not match approved release.");
             ct.ThrowIfCancellationRequested();
-            _endpoints[widget.Id] = new(container, address, hosting, declared, Verified: true);
+            _endpoints[widget.Id] = new(container, address, hosting, declared, Verified: true, secrets.For(installation.Id));
             registry.Put(widget with { Lifecycle = new WidgetLifecycle.Ready(deployment, new Serving(installation.Origin, declared)) });
             registry.Log(widget.Id, "Widget ready");
         }
@@ -99,7 +104,7 @@ public sealed class Containers(IConfiguration configuration, Registry registry, 
     {
         var deployment = new Deployment(installation.Container, installation.OwnedImage);
         var adopted = widget with { Lifecycle = new WidgetLifecycle.Unavailable(deployment, new Serving(installation.Origin, installation.Release.Manifest)) };
-        _endpoints[widget.Id] = new(installation.Container, null, installation.Release.Hosting, installation.Release.Manifest, Verified: false);
+        _endpoints[widget.Id] = new(installation.Container, null, installation.Release.Hosting, installation.Release.Manifest, Verified: false, secrets.For(installation.Id));
         registry.Put(adopted);
         registry.Log(widget.Id, "Existing owned container adopted; probing");
         await Refresh(adopted, token);
@@ -116,7 +121,7 @@ public sealed class Containers(IConfiguration configuration, Registry registry, 
         registry.Log(widget.Id, "Widget removed; image-tag cleanup complete");
     }
 
-    /// <summary>Invokes a declared backend capability once. Never queues or retries.</summary>
+    /// <summary>Invokes a declared backend capability once, as the signed-in person. Never queues or retries.</summary>
     public async Task<IResult> InvokeCapability(string id, string capabilityId, HttpRequest request, CancellationToken token)
     {
         var widget = registry.Read().Widgets.SingleOrDefault(w => w.Id == id);
@@ -133,6 +138,7 @@ public sealed class Containers(IConfiguration configuration, Registry registry, 
             using var message = new HttpRequestMessage(new HttpMethod(capability.Method), endpoint.Address + capability.Path)
                 { Content = new ByteArrayContent(body.ToArray()) };
             if (request.ContentType is not null) message.Content.Headers.TryAddWithoutValidation("Content-Type", request.ContentType);
+            foreach (var (name, value) in WidgetIdentity.Headers(request.HttpContext.Features.GetRequiredFeature<Viewer>(), endpoint.Secret)) message.Headers.Add(name, value);
             using var response = await _http.SendAsync(message, token);
             var content = await response.Content.ReadAsByteArrayAsync(token);
             registry.Log(id, $"Capability completed: {capabilityId} ({(int)response.StatusCode})");
@@ -164,7 +170,9 @@ public sealed class Containers(IConfiguration configuration, Registry registry, 
         try
         {
             // Every source is asked with the page wanted; one that does not page ignores it and answers with everything.
-            using var response = await _snapshots.GetAsync(endpoint.Address + route + (route.Contains('?') ? "&" : "?") + "page=" + page.ToString(System.Globalization.CultureInfo.InvariantCulture), token);
+            using var request = new HttpRequestMessage(HttpMethod.Get, endpoint.Address + route + (route.Contains('?') ? "&" : "?") + "page=" + page.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            foreach (var (name, value) in WidgetIdentity.Headers(viewer: null, endpoint.Secret)) request.Headers.Add(name, value);
+            using var response = await _snapshots.SendAsync(request, token);
             if (!response.IsSuccessStatusCode)
             {
                 registry.Log(source, $"Snapshot unavailable ({(int)response.StatusCode}); the consumer will ask again");
