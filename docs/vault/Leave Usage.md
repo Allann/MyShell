@@ -44,11 +44,11 @@ Run on its own with `MYSHELL_STANDALONE=true`, Leave believes the `X-MyShell-Sub
 `GET /api/me` shows your subject, your linked person (or `null`) and whether you are an HR administrator.
 HR administrators are the people holding the `HR` designation.
 While nobody holds it, the installing administrator is one (bootstrap mode).
+On a personal PC the local owner always is, because nobody else can sign in.
 
 A login with no linked person sees "Your login isn't linked to a person" on My leave, not an error.
 
-In the browser you are always the administrator.
-After the sample loads someone holds HR, so the administrator has no leave and no HR rights.
+In the shell on a personal PC you can therefore administer leave, but you have no leave of your own.
 To see what someone else sees, run Leave on its own and call the API with their subject, for example:
 
 ```powershell
