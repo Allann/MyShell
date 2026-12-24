@@ -5,6 +5,7 @@ status_date: 2026-12-05
 # Local and Shared Hosting
 
 - Support personal local use and shared server use.
+- Developed 2026-12-24: the runtime has a local mode (one PC, loopback only) and a shared mode (network address, own certificate, Keycloak sign-in). See [[Authentication Usage]].
 - Local PCs can connect to shared widgets.
 - Backends can run on a local PC or an on-premises server.
 - Backends must be completely testable without a UI.

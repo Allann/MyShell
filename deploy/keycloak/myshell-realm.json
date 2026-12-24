@@ -1,0 +1,77 @@
+{
+  "realm": "myshell",
+  "displayName": "MyShell",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "resetPasswordAllowed": false,
+  "rememberMe": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "editUsernameAllowed": false,
+  "revokeRefreshToken": false,
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 3600,
+  "ssoSessionMaxLifespan": 39600,
+  "actionTokenGeneratedByAdminLifespan": 43200,
+  "smtpServer": {
+    "host": "${MYSHELL_SMTP_HOST}",
+    "port": "${MYSHELL_SMTP_PORT}",
+    "from": "${MYSHELL_SMTP_FROM}",
+    "fromDisplayName": "MyShell",
+    "starttls": "${MYSHELL_SMTP_STARTTLS}",
+    "auth": "${MYSHELL_SMTP_AUTH}",
+    "user": "${MYSHELL_SMTP_USER}",
+    "password": "${MYSHELL_SMTP_PASSWORD}"
+  },
+  "webAuthnPolicyPasswordlessRpEntityName": "MyShell",
+  "webAuthnPolicyPasswordlessSignatureAlgorithms": ["ES256", "RS256"],
+  "webAuthnPolicyPasswordlessRpId": "",
+  "webAuthnPolicyPasswordlessAttestationConveyancePreference": "none",
+  "webAuthnPolicyPasswordlessAuthenticatorAttachment": "not specified",
+  "webAuthnPolicyPasswordlessResidentKey": "required",
+  "webAuthnPolicyPasswordlessUserVerificationRequirement": "required",
+  "webAuthnPolicyPasswordlessCreateTimeout": 0,
+  "webAuthnPolicyPasswordlessAvoidSameAuthenticatorRegister": true,
+  "roles": {
+    "realm": [
+      { "name": "platform-administrator", "description": "Sees MyShell's developer tools and runtime log. Gives no HR rights." }
+    ]
+  },
+  "authenticationFlows": [
+    {
+      "alias": "passkey",
+      "description": "Signs in with a passkey and nothing else",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        { "authenticator": "webauthn-authenticator-passwordless", "authenticatorFlow": false, "requirement": "REQUIRED", "priority": 10, "userSetupAllowed": false }
+      ]
+    }
+  ],
+  "browserFlow": "passkey",
+  "requiredActions": [
+    { "alias": "webauthn-register-passwordless", "name": "Register a passkey", "providerId": "webauthn-register-passwordless", "enabled": true, "defaultAction": false, "priority": 10, "config": {} },
+    { "alias": "VERIFY_EMAIL", "name": "Verify Email", "providerId": "VERIFY_EMAIL", "enabled": true, "defaultAction": false, "priority": 20, "config": {} },
+    { "alias": "UPDATE_PASSWORD", "name": "Update Password", "providerId": "UPDATE_PASSWORD", "enabled": false, "defaultAction": false, "priority": 30, "config": {} }
+  ],
+  "clients": [
+    {
+      "clientId": "myshell",
+      "name": "MyShell",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "${MYSHELL_CLIENT_SECRET}",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "baseUrl": "${MYSHELL_ORIGIN}/",
+      "redirectUris": ["${MYSHELL_ORIGIN}/sign-in/callback", "${MYSHELL_ORIGIN}/"],
+      "webOrigins": [],
+      "attributes": { "pkce.code.challenge.method": "S256" }
+    }
+  ]
+}
