@@ -103,6 +103,7 @@ Follows [HR Shared Data](../vault/HR%20Shared%20Data.md) and [Data Sharing](../v
 - **Snapshot:** a paged export of published profiles as of a stream position, used to bootstrap new consumers.
 - **Bootstrap mode** (decided 2026-12-07): while nobody holds the `HR` designation, the installing administrator can create people directly and approve requests.
   It ends automatically when anyone holds `HR`, and returns if the HR unit ever empties, so the organisation cannot lock itself out.
+  The local owner of a personal PC keeps HR rights throughout (decided 2026-12-24; see [Authentication](authentication.md)).
   The administrator is identified by their login subject in installation configuration, which holds no personal data.
 - **Consumes:** Organisation's `reportingLine` facts, to know who manages whom, and `designation.changed` facts, to know who is HR.
   ~~Nothing; People is a root widget with no dependencies.~~ Changed 2026-12-07 by the visibility concept.
@@ -132,7 +133,7 @@ Follows [HR Shared Data](../vault/HR%20Shared%20Data.md) and [Data Sharing](../v
   Approval creates the person and publishes `person.registered`; a decline records a reason and creates no person.
 - AC-3c: When approving, HR is warned about likely existing people (same name and date of birth, or same email) and can re-hire them instead.
 - AC-3d: With nobody holding `HR`, the configured installing administrator can create and approve people; other users cannot.
-  Once anyone holds `HR`, the administrator has no HR rights; if the HR unit empties, bootstrap mode returns.
+  Once anyone holds `HR`, the administrator has no HR rights, except the local owner of a personal PC; if the HR unit empties, bootstrap mode returns.
 - AC-4: Search and filter by name, employee number and status, with paging.
 - AC-4a: Each viewer sees only what the visibility table allows: themselves in full, their direct reports' subset, HR everything, everyone else name and employee number.
   Acting managers and job-sharers count as managers for their dates.

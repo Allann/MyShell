@@ -26,6 +26,7 @@ type Props = {
   snapshot: Snapshot;
   widgets: Widget[];
   connectionError: string;
+  username: string;
   tools: ReturnType<typeof useDevTools>;
   info: ScreenInfo;
   setting: LayoutSetting;
@@ -40,7 +41,7 @@ type Stored = SavedSetup & { setup: string };
 
 const visible = (window: WindowState | undefined) => !!window && !window.closed && window.minimised === null;
 
-export function SpatialWorkspace({ snapshot, widgets, connectionError, tools, info, setting, onSetting, selected, onSelect }: Props) {
+export function SpatialWorkspace({ snapshot, widgets, connectionError, username, tools, info, setting, onSetting, selected, onSelect }: Props) {
   const entries = useMemo(() => navigation(widgets), [widgets]);
   const keyList = entries.map(entry => entry.key).join('\n');
   const segments = useMemo(() => coveredMonitors(info), [info]);
@@ -222,6 +223,7 @@ export function SpatialWorkspace({ snapshot, widgets, connectionError, tools, in
       </> : <span className="sw-muted">Open a widget from the dock</span>}
       <span className="sw-spacer" />
       <span className="sw-muted">{segments.length > 1 ? `${segments.length} monitors${info.monitors ? '' : ' (estimated)'}` : 'One display'}</span>
+      {username && <span className="sw-muted">Signed in as {username}</span>}
       <LayoutSelect setting={setting} onChange={onSetting} />
       <button aria-pressed={tools.open} onClick={tools.toggle}>Developer tools</button>
     </div>

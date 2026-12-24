@@ -49,6 +49,26 @@ public class IdentityTests
     }
 
     [Fact]
+    public async Task StartingASessionTellsTheShellWhoIsSignedIn()
+    {
+        await using var world = await IngressWorld.Start();
+
+        using var response = await world.Send("POST", IngressWorld.ShellOrigin, "/api/session", bearer: IngressWorld.Token, from: IngressWorld.ShellOrigin);
+
+        Assert.Equal("""{"username":"administrator"}""", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public void SomeoneWhoIsNotTheLocalOwnerIsNeverMarkedAsOne()
+    {
+        var administrator = new MyShell.Runtime.Viewer("an-account-id", "sam", null, PlatformAdministrator: true);
+
+        var headers = MyShell.Runtime.WidgetIdentity.Headers(administrator, "secret");
+
+        Assert.DoesNotContain(headers, header => header.Key == "X-MyShell-Local-Owner");
+    }
+
+    [Fact]
     public async Task TheLocalOwnerReachesAWidgetAsTheAdministrator()
     {
         await using var world = await IngressWorld.Start();
@@ -61,6 +81,7 @@ public class IdentityTests
         Assert.Equal("/page", received.Path);
         Assert.Equal("administrator", received.Header("X-MyShell-Subject"));
         Assert.Equal("platform-administrator", received.Header("X-MyShell-Role"));
+        Assert.Equal("true", received.Header("X-MyShell-Local-Owner"));
         Assert.Equal("user", received.Header("X-MyShell-Caller"));
     }
 

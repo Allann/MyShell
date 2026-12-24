@@ -8,8 +8,9 @@ public abstract record Caller
 {
     private Caller() { }
 
-    /// <summary>A signed-in person. <see cref="Username"/> and <see cref="Email"/> are for display; only <see cref="Subject"/> identifies them.</summary>
-    public sealed record User(string Subject, string? Username, string? Email, bool IsPlatformAdministrator) : Caller;
+    /// <summary>A signed-in person. <see cref="Username"/> and <see cref="Email"/> are for display; only <see cref="Subject"/> identifies them.
+    /// <see cref="IsLocalOwner"/> is true only on a personal PC, where nobody else can sign in.</summary>
+    public sealed record User(string Subject, string? Username, string? Email, bool IsPlatformAdministrator, bool IsLocalOwner) : Caller;
 
     /// <summary>The runtime acting for itself, such as reading a snapshot for another widget.</summary>
     public sealed record Runtime : Caller;
@@ -22,7 +23,8 @@ public abstract record Caller
     {
         IdentityHeaders.RuntimeCaller => new Runtime(),
         IdentityHeaders.UserCaller when headers[IdentityHeaders.Subject].ToString() is var subject && !string.IsNullOrWhiteSpace(subject) =>
-            new User(subject, Text(headers, IdentityHeaders.Username), Text(headers, IdentityHeaders.Email), headers[IdentityHeaders.Role] == IdentityHeaders.AdministratorRole),
+            new User(subject, Text(headers, IdentityHeaders.Username), Text(headers, IdentityHeaders.Email), headers[IdentityHeaders.Role] == IdentityHeaders.AdministratorRole,
+                headers[IdentityHeaders.LocalOwner] == "true"),
         _ => null,
     };
 

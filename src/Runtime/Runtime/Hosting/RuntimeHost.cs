@@ -73,8 +73,9 @@ public static class RuntimeHost
         // The ingress has already checked the launch token and the shell origin.
         app.MapPost("/api/session", (HttpContext context, Sessions sessions) =>
         {
-            sessions.Start(context, context.Features.GetRequiredFeature<Viewer>());
-            return Results.NoContent();
+            var viewer = context.Features.GetRequiredFeature<Viewer>();
+            sessions.Start(context, viewer);
+            return Results.Ok(new { viewer.Username });
         });
         app.MapGet("/api/widgets", (Registry registry) => registry.Read().ToContract().Widgets);
         app.MapGet("/api/logs", (Registry registry) => registry.Read().Logs);

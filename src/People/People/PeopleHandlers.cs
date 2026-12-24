@@ -30,7 +30,8 @@ public sealed record PeopleSettings(LoginSubject? Administrator, EmployeeNumberi
         _ => null,
     };
 
-    public Access AccessFor(PeopleDirectory directory, HttpContext http, DateOnly today) => directory.AccessFor(Viewer(http), Administrator, today);
+    public Access AccessFor(PeopleDirectory directory, HttpContext http, DateOnly today) =>
+        directory.AccessFor(Viewer(http), Administrator, today) with { IsLocalOwner = http.GetCaller() is Caller.User { IsLocalOwner: true } };
 }
 
 /// <summary>Route handlers: thin mappings from requests to the domain, and from results to JSON or ProblemDetails.</summary>
@@ -102,7 +103,7 @@ internal static partial class PeopleApi
     {
         var directory = await store.ReadAsync(ct);
         var access = settings.AccessFor(directory, http, Today(clock));
-        return Json(new { access.Subject, Person = directory.WhoAmI(access), HrRights = access.HasHrRights, access.IsHr, Bootstrap = access.IsBootstrapAdministrator });
+        return Json(new { access.Subject, Person = directory.WhoAmI(access), HrRights = access.HasHrRights, access.IsHr, Bootstrap = access.IsBootstrapAdministrator, LocalOwner = access.IsLocalOwner });
     }
 
     // ---- Requests ------------------------------------------------------------------------

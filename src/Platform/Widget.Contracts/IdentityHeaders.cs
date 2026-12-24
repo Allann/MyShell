@@ -20,6 +20,8 @@ public static class IdentityHeaders
     public const string Email = Prefix + "Email";
     /// <summary>The platform role: <see cref="UserRole"/> or <see cref="AdministratorRole"/>. It says nothing about HR rights.</summary>
     public const string Role = Prefix + "Role";
+    /// <summary><c>true</c> when the person is the owner of a personal PC, where nobody else can sign in. Absent on a shared installation.</summary>
+    public const string LocalOwner = Prefix + "Local-Owner";
 
     public const string UserCaller = "user";
     public const string RuntimeCaller = "runtime";

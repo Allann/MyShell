@@ -54,8 +54,10 @@ whether you have HR rights, and whether you are in bootstrap mode.
 HR rights, so a fresh installation is usable at once. As soon as anyone holds `HR`,
 the administrator loses them. They return if the HR unit empties.
 
-In the browser you are always the administrator.
-So after the sample loads, the views show everyone by name and employee number only.
+**On a personal PC** you are the local owner and keep HR rights throughout, because nobody else can sign in.
+The view shows "Local owner with HR rights".
+
+In the shell on a personal PC you therefore see everything HR sees.
 To see what someone else sees, run People on its own and call the API with their subject, for example:
 
 ```powershell

@@ -75,6 +75,9 @@ Found by reading the code on 2026-12-24:
   This is enforced by the runtime, not only hidden in the shell.
 - Roles are assigned in Keycloak and grant no HR rights.
 - The installing administrator keeps HR rights only until someone holds the `HR` designation, as now.
+  In People, the local owner of a personal PC always keeps them, because nobody else can sign in there (decided 2026-12-24).
+  The runtime says so with its own header, `X-MyShell-Local-Owner`, never through the platform role.
+- The shell shows who is signed in, in both layouts (decided 2026-12-24).
 
 ### Linking logins to people
 
@@ -165,6 +168,7 @@ All 2026-12-24:
 - A working-day session (option 1).
 - Everyone reads Organisation and Calendar; HR changes Organisation, platform administrators change Calendar.
 - The spike is skipped.
+- In People, the local owner always keeps HR rights, and the shell shows who is signed in ("yes, keep HR rights and add the menu bar name").
 
 ## Verification
 
@@ -179,11 +183,13 @@ Slice 1, 2026-12-24, Windows 11, real Podman and Chrome.
 | AC-7 | `WidgetIdentityContract`, `IdentityTests`, and all 5 `EventDelivery.EndToEnd` tests |
 
 - **Default scenario, 2026-12-24:** this slice changes every widget with data, so the next F5 reinstalled them empty, as [Default Scenario Usage](../vault/Default%20Scenario%20Usage.md) describes. "Existing data still belongs to `administrator`" (AC-2) therefore holds only where a widget keeps its data.
-- **Open, found the same day:** the reinstalled People had no people, but Organisation's retained events said three people hold `HR`. That ends bootstrap mode, so the administrator has no HR rights and nobody can sign in as HR. Needs a decision.
-- **Open:** the shell shows nothing about who is signed in; only People and Leave do. Needs a decision.
+- **Open, found the same day:** the reinstalled People had no people, but Organisation's retained events said three people hold `HR`. That ends bootstrap mode, so the administrator had no HR rights and nobody could sign in as HR. ~~Needs a decision.~~ Decided and developed the same day: the local owner keeps HR rights. `People.Tests` `IdentityTests` and the end-to-end test that installs People after Organisation cover it.
+- ~~**Open:** the shell shows nothing about who is signed in; only People and Leave do. Needs a decision.~~ Developed 2026-12-24: `session.spec.ts` (both layouts).
+- **Open:** Leave has the same rule. Once anyone holds `HR`, the local owner is no longer its HR administrator. Needs a decision.
+- After the local owner change, 2026-12-24: `Runtime.Tests` 88 of 88, `EventDelivery.EndToEnd` 5 of 5, and the name seen in Chrome against a real runtime with no widgets installed. `Calendars.Acceptance` was not rerun.
 - `Runtime.Tests` 86 of 86; `EventDelivery.EndToEnd` 5 of 5; `Runtime.Acceptance` 69 passed, 15 skipped.
 - Domain, infrastructure, architecture, contract, event, HTTP and JavaScript unit suites pass.
-- Not run: the shell's `spatial.spec.ts` and `integrated.spec.ts`.
+- `spatial.spec.ts` 36 of 36. Not run: `integrated.spec.ts`.
 - `platform.spec.ts` leaves its broker container running; remove `myshell-calendar-<id>-broker` by hand until its cleanup is fixed.
 - No C# method changed here scores above CRAP 30.
 - `Calendars.Acceptance` 139 of 139, real-shell Chrome test included. An earlier run failed 2, starting with a timeout in "Presentation commands accept only the shell parent"; the cause was not found, so it may be intermittent.
