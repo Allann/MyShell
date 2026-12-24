@@ -1,4 +1,5 @@
 using System.Text.Json;
+using MyShell.Identity;
 using MyShell.CalendarsDomain;
 namespace MyShell.Calendars;
 
@@ -6,7 +7,7 @@ public sealed record PreviewRequest(string? Name, JsonElement Rule, int[]? Years
 public sealed record GenerateRequest(Guid JurisdictionId, int Year, Guid? DefinitionId);
 public static class CalculationEndpoints
 {
-    public static void MapCalculations(this WebApplication app)
+    public static void MapCalculations(this IEndpointRouteBuilder app)
     {
         app.MapPost("/api/holiday-definitions/preview", (PreviewRequest request) =>
         {
@@ -14,14 +15,14 @@ public static class CalculationEndpoints
             if (rule is null) return CalendarEndpoints.Problem(new("invalid_rule", "Invalid holiday rule or date; supply supported calculation parameters"));
             if (!Enum.TryParse<Substitution>(request.SubstituteRule ?? "noSubstitute", true, out var substitution) || !Enum.IsDefined(substitution)) return CalendarEndpoints.Problem(new("invalid_substitution", "Unknown substitution rule"));
             return Map(HolidayKnowledge.Preview(rule, request.Years ?? [], substitution));
-        });
+        }).ChangesNothing();
         app.MapPost("/api/holiday-definitions/generate", async (GenerateRequest request, ICalendarCatalog catalog, CancellationToken cancellationToken) =>
         {
             var id = CatalogId.Parse(request.JurisdictionId); var definition = request.DefinitionId is { } raw ? CatalogId.Parse(raw) : null;
             if (id is null || request.DefinitionId is not null && definition is null) return CalendarEndpoints.Problem(new("validation_failed", "Invalid identity"));
             var snapshot = await catalog.ReadAsync(cancellationToken);
             return Map(HolidayKnowledge.Generate(snapshot, id.Value, request.Year, definition));
-        });
+        }).ChangesNothing();
         // Developer sample data (AC-22); declared to the shell as a developer-only command.
         app.MapPost("/api/samples/australian-holidays", async (ICalendarCatalog catalog, CancellationToken cancellationToken) =>
             await catalog.ChangeAsync(AustralianHolidays.Load, cancellationToken) switch

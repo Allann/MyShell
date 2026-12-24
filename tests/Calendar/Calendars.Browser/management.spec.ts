@@ -26,6 +26,7 @@ export async function mockService(
     const parts = url.pathname.split("/").filter(Boolean);
     const resource = parts[1];
     const id = parts[2];
+    if (resource === "me") return route.fulfill({ json: { canChange: true } });
     if (id === "preview")
       return route.fulfill({
         json: {

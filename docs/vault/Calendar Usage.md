@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_date: 2026-12-09
+status_date: 2026-12-24
 ---
 # Calendar Usage
 
@@ -53,6 +53,13 @@ round: in 2027 Monday 26 April shows "Anzac Day — ACT" and Sunday 25 April sho
 match the Fair Work Ombudsman's published 2026–27 lists, except for holidays that
 are part-day, regional, set each year (Victoria's AFL Grand Final Friday) or for
 Tasmania's public service only (Easter Tuesday), which aren't loaded.
+
+## Who may change Calendar
+
+Developed 2026-12-24. Everyone signed in can read Calendar, preview rules and generate holidays.
+Only platform administrators can change it, and on a personal PC you are one (see [[Authentication Usage]]).
+Everyone else sees no New, Edit, Retire or Delete buttons, and the API answers 403 `forbidden`.
+`GET /api/me` says whether you may (`canChange`).
 
 ## Manage and calculate
 

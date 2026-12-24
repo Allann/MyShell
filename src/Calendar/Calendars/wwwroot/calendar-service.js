@@ -79,6 +79,7 @@ export function httpCalendarService(fetcher = fetch) {
       request(`/api/calendars/${encodeURIComponent(id)}/dates?${query(range)}`),
     loadAustralianHolidays: () =>
       request("/api/samples/australian-holidays", "POST"),
+    me: () => request("/api/me"),
     bootstrap: () => request("/presentation/bootstrap"),
   };
 }
