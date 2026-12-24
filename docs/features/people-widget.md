@@ -98,11 +98,12 @@ Follows [HR Shared Data](../vault/HR%20Shared%20Data.md) and [Data Sharing](../v
   The business key is the employee number, which can change and is published with the profile; a re-hired person keeps theirs.
   New-person requests have their own ids and are not people until approved.
 - **Publishes:** `person.registered`, `person.profileChanged`, `person.employmentChanged`, `person.departed` and `person.deleted` (a tombstone; see [Data Sharing](../vault/Data%20Sharing.md) rule 3).
+  Since 2026-12-24 also `login.linked` and `login.unlinked`: which login HR confirmed belongs to whom, by id only (see [Authentication](authentication.md)).
   Each carries the *published profile*: id, display and preferred names, work email and phone, employee number, employment type, status, current period's start and end dates, and an entity version.
   Personal contacts, date of birth and emergency contacts are never published.
-- **Snapshot:** a paged export of published profiles as of a stream position, used to bootstrap new consumers.
-- **Bootstrap mode** (decided 2026-12-07): while nobody holds the `HR` designation, the installing administrator can create people directly and approve requests.
-  It ends automatically when anyone holds `HR`, and returns if the HR unit ever empties, so the organisation cannot lock itself out.
+- **Snapshot:** a paged export of published profiles, with their login links, as of a stream position, used to bootstrap new consumers.
+- **Bootstrap mode** (decided 2026-12-07; ending changed 2026-12-24): ~~while nobody holds the `HR` designation,~~ until someone who holds the `HR` designation has a linked login, the installing administrator can create people directly and approve requests.
+  It ends automatically ~~when anyone holds `HR`~~ then, and returns if the last such link or designation ends, so the organisation cannot lock itself out.
   The local owner of a personal PC keeps HR rights throughout (decided 2026-12-24; see [Authentication](authentication.md)).
   The administrator is identified by their login subject in installation configuration, which holds no personal data.
 - **Consumes:** Organisation's `reportingLine` facts, to know who manages whom, and `designation.changed` facts, to know who is HR.
@@ -132,8 +133,8 @@ Follows [HR Shared Data](../vault/HR%20Shared%20Data.md) and [Data Sharing](../v
   Only HR can approve or decline it.
   Approval creates the person and publishes `person.registered`; a decline records a reason and creates no person.
 - AC-3c: When approving, HR is warned about likely existing people (same name and date of birth, or same email) and can re-hire them instead.
-- AC-3d: With nobody holding `HR`, the configured installing administrator can create and approve people; other users cannot.
-  Once anyone holds `HR`, the administrator has no HR rights, except the local owner of a personal PC; if the HR unit empties, bootstrap mode returns.
+- AC-3d (changed 2026-12-24 by [Authentication](authentication.md)): ~~With nobody holding `HR`,~~ Until someone holding `HR` has a linked login, the configured installing administrator can create and approve people; other users cannot.
+  ~~Once anyone holds `HR`,~~ After that the administrator has no HR rights, except the local owner of a personal PC; if no such person is left, bootstrap mode returns.
 - AC-4: Search and filter by name, employee number and status, with paging.
 - AC-4a: Each viewer sees only what the visibility table allows: themselves in full, their direct reports' subset, HR everything, everyone else name and employee number.
   Acting managers and job-sharers count as managers for their dates.

@@ -26,6 +26,7 @@ public static class OrganisationJson
         options.Converters.Add(new StringValue<Name>(Name.Parse, v => v.Value));
         options.Converters.Add(new StringValue<Zone>(Zone.Parse, v => v.Value));
         options.Converters.Add(new StringValue<Designation>(Designation.Parse, v => v.Value));
+        options.Converters.Add(new StringValue<LoginSubject>(LoginSubject.Parse, v => v.Value));
         options.Converters.Add(new FteValue());
         options.Converters.Add(new RevisionValue());
         options.MakeReadOnly();

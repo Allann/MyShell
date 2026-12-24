@@ -8,8 +8,8 @@ using MyShell.OrganisationInfrastructure;
 namespace MyShell.Organisation;
 
 /// <summary>
-/// What Organisation consumes: Calendar's calendar events, which keep its calendar copy in step, and People's person events,
-/// which keep its person copy in step (People slice 2); each copy is bootstrapped once from its source's snapshot. Each event
+/// What Organisation consumes: Calendar's calendar events, which keep its calendar copy in step, and People's person and
+/// login events, which keep its person copy and login links in step (People slice 2); each copy is bootstrapped once from its source's snapshot. Each event
 /// is applied in the consumer's transaction, with the facts it causes.
 /// </summary>
 public sealed class OrganisationEvents
@@ -52,28 +52,42 @@ public sealed class OrganisationEvents
 
     /// <summary>
     /// A person's profile and employment dates update the copy; a departure ends their placements (AC-8); a deletion hides
-    /// them from new placements and keeps the rest (S2-4).
+    /// them from new placements and keeps the rest (S2-4). A login link says who is acting, so whether they are HR
+    /// (authentication AC-20).
     /// </summary>
     private async Task ApplyPersonAsync(SqliteConnection connection, SqliteTransaction transaction, CloudEvent received, CancellationToken ct)
     {
-        Func<Structure, Structure>? change = received.Type switch
-        {
-            "person.registered" or "person.profileChanged" or "person.employmentChanged" => s => Know(s, Person(received.Data)),
-            "person.departed" => s => s.PersonDeparted(Person(received.Data).Id, Person(received.Data).Version, Date(received.Data.GetProperty("lastDay"))!.Value),
-            "person.deleted" => s => s.PersonDeleted(Person(received.Data).Id, Person(received.Data).Version),
-            // A type People adds later is recorded as seen and otherwise ignored.
-            _ => null,
-        };
-        if (change is null) return;
+        if ((PersonChange(received) ?? LoginChange(received)) is not { } change) return;
         await store.ChangeWithinAsync(connection, transaction, change, ct).ConfigureAwait(false);
     }
 
-    /// <summary>People's snapshot is authoritative for the person copy (S2-5).</summary>
+    /// <summary>What a <c>person.*</c> event changes; null for any other type, including one People adds later, which is recorded as seen and otherwise ignored.</summary>
+    private static Func<Structure, Structure>? PersonChange(CloudEvent received) => received.Type switch
+    {
+        "person.registered" or "person.profileChanged" or "person.employmentChanged" => s => Know(s, Person(received.Data)),
+        "person.departed" => s => s.PersonDeparted(Person(received.Data).Id, Person(received.Data).Version, Date(received.Data.GetProperty("lastDay"))!.Value),
+        "person.deleted" => s => s.PersonDeleted(Person(received.Data).Id, Person(received.Data).Version),
+        _ => null,
+    };
+
+    private static Func<Structure, Structure>? LoginChange(CloudEvent received) => received.Type switch
+    {
+        "login.linked" => s => s.KnowLogin(Link(received.Data).Subject, Link(received.Data).Person),
+        "login.unlinked" => s => s.ForgetLogin(Link(received.Data).Subject, Link(received.Data).Person),
+        _ => null,
+    };
+
+    /// <summary>People's snapshot is authoritative for the person copy (S2-5) and the login links.</summary>
     private async Task BootstrapPeopleAsync(SqliteConnection connection, SqliteTransaction transaction, IReadOnlyList<JsonElement> pages, CancellationToken ct)
     {
         var copies = pages.SelectMany(page => page.GetProperty("profiles").EnumerateArray()).Select(Person).ToList();
-        await store.ChangeWithinAsync(connection, transaction, s => s.BootstrapPeople(copies), ct).ConfigureAwait(false);
+        var links = pages.SelectMany(page => page.TryGetProperty("logins", out var logins) ? logins.EnumerateArray().Select(Link) : []).ToList();
+        await store.ChangeWithinAsync(connection, transaction, s => s.BootstrapPeople(copies).BootstrapLogins(links), ct).ConfigureAwait(false);
     }
+
+    private static LoginLink Link(JsonElement data) => new(
+        LoginSubject.Parse(data.GetProperty("subject").GetString()) ?? throw new FormatException("A login's subject is not valid."),
+        new PersonId(data.GetProperty("person").GetGuid()));
 
     private static Structure Know(Structure s, PersonCopy person) => s.KnowPerson(person.Id, person.Version, person.Name, person.Start, person.End);
 

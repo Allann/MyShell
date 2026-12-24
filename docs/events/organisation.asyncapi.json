@@ -17,9 +17,10 @@
     {
       "from": "people",
       "types": [
-        "person.*"
+        "person.*",
+        "login.*"
       ],
-      "description": "Keeps the person copy: names and active dates for placements; departure ends placements; deletion hides the person from new placements."
+      "description": "Keeps the login links that say who is HR, and so who may change Organisation, and the person copy: names and active dates for placements; departure ends placements; deletion hides the person from new placements."
     }
   ],
   "x-snapshot": {

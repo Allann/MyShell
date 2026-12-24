@@ -4,10 +4,13 @@ namespace MyShell.Organisation;
 /// <summary>
 /// The HTTP capabilities, declared fluently: <see cref="MapApi"/> chains one <c>Add…</c> extension per
 /// resource, and each adds that resource's route group. Handlers are in <c>OrganisationHandlers.cs</c>.
+/// Everyone signed in may read; every other request needs the right to change Organisation.
 /// </summary>
 internal static partial class OrganisationApi
 {
     public static void MapApi(WebApplication app) => app.MapGroup("/api")
+        .ChangesNeed(http => http.RequestServices.GetRequiredService<OrganisationSettings>().MayChangeAsync(http), "Only HR can change Organisation. Ask HR to make this change.")
+        .AddMe()
         .AddUnits()
         .AddPositions()
         .AddLocations()
@@ -17,6 +20,12 @@ internal static partial class OrganisationApi
         .AddCalendars()
         .AddPublishing()
         .AddSample();
+
+    private static RouteGroupBuilder AddMe(this RouteGroupBuilder api)
+    {
+        api.MapGet("/me", WhoAmI).WithTags("Organisation").WithName("WhoAmI").WithSummary("Whether the viewer may change Organisation.").Produces(StatusCodes.Status200OK);
+        return api;
+    }
 
     private static RouteGroupBuilder AddUnits(this RouteGroupBuilder api)
     {
@@ -103,9 +112,10 @@ internal static partial class OrganisationApi
         return api;
     }
 
-    /// <summary>A change can be invalid (400), refer to an unknown record (404) or conflict with the current state (409).</summary>
+    /// <summary>A change can be invalid (400), forbidden (403), refer to an unknown record (404) or conflict with the current state (409).</summary>
     private static RouteHandlerBuilder Rejections(this RouteHandlerBuilder route) => route
         .ProducesProblem(StatusCodes.Status400BadRequest)
+        .ProducesProblem(StatusCodes.Status403Forbidden)
         .ProducesProblem(StatusCodes.Status404NotFound)
         .ProducesProblem(StatusCodes.Status409Conflict);
 

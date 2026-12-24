@@ -42,9 +42,6 @@ internal sealed record OrganisationReplica(
     public bool Holds(PersonId person, Designation designation, DateOnly date) =>
         Designations.TryGetValue((person, designation), out var timeline) && At(timeline, date);
 
-    public bool AnyoneHolds(Designation designation, DateOnly date) =>
-        Designations.Any(d => d.Key.Designation == designation && At(d.Value, date));
-
     /// <summary>Records a value from a date, replacing any value recorded from the same date.</summary>
     private static ImmutableList<Dated<T>> Set<T>(ImmutableList<Dated<T>>? timeline, DateOnly effective, T value) =>
         (timeline ?? []).RemoveAll(d => d.Effective == effective).Add(new(effective, value)).Sort((a, b) => a.Effective.CompareTo(b.Effective));

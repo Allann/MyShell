@@ -33,6 +33,8 @@ export class CalendarViewModel {
       error: null,
       editor: null,
     };
+    // Whether the viewer may change Calendar: null until the service says, and no changes are offered before that.
+    this.state.canChange = null;
     this.listeners = new Set();
     this.listRequest = 0;
     this.editorKey = 0;
@@ -431,7 +433,14 @@ export class CalendarViewModel {
     return this.loading;
   }
   async initialize() {
-    await Promise.all([this.refresh(), this.loadLookups()]);
+    await Promise.all([this.refresh(), this.loadLookups(), this.loadRights()]);
+  }
+  async loadRights() {
+    try {
+      this.set({ canChange: (await this.service.me()).canChange });
+    } catch (error) {
+      this.set({ error: problem(error) });
+    }
   }
   async loadLookups() {
     const all = async (resource) => {
@@ -489,6 +498,11 @@ export class CalendarViewModel {
     }
   }
   execute(command) {
+    const changes = command.startsWith("new-") || command === "load-australian-holidays";
+    if (changes && this.state.canChange === false) {
+      this.set({ error: { code: "forbidden", message: "Only a platform administrator can change Calendar." } });
+      return true;
+    }
     const create = {
       "new-calendar": "calendars",
       "new-jurisdiction": "jurisdictions",

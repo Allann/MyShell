@@ -97,7 +97,8 @@ public sealed class SqliteOrganisationStore(string databasePath, TimeProvider cl
         var structure = await ReadAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
         var position = await SqliteOutbox.PositionAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
         var timelines = structure.Timelines();
-        return new(structure.ToDocument(), timelines.ReportingLines, timelines.Designations, position);
+        // Login links are People's to publish, so Organisation does not pass them on.
+        return new(structure.ToDocument() with { Logins = null }, timelines.ReportingLines, timelines.Designations, position);
     }
 
     private async Task<SqliteConnection> OpenAsync(CancellationToken cancellationToken)

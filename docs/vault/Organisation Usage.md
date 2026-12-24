@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_date: 2026-12-12
+status_date: 2026-12-24
 ---
 # Organisation Usage
 
@@ -73,6 +73,15 @@ Otherwise Brisbane has no calendar. Paris never gets one. ~~Brisbane (calendar
 [event delivery](../features/event-delivery.md).
 
 Loading again adds only records whose codes are missing. It never changes your edits.
+
+## Who may change Organisation
+
+Developed 2026-12-24. Everyone signed in can read Organisation.
+Only HR can change it: whoever fills a position in the unit designated `HR` and has a linked login (see [[Authentication Usage]]).
+Until there is such a person, the installing administrator can. On a personal PC, you always can.
+Managers ask HR to change their team.
+Everyone else sees no buttons that change anything, and the API answers 403 `forbidden`.
+`GET /api/me` says whether you may (`canChange`).
 
 ## Views
 
@@ -167,7 +176,7 @@ prepares the release and checks the bundled SDK. Last run 2026-12-09: 95 domain,
 
 ## People from People (People slice 2)
 
-Organisation consumes People's `person.*` events and bootstraps from People's
+Organisation consumes People's `person.*` and, since 2026-12-24, `login.*` events and bootstraps from People's
 paged snapshot.
 - **Names and dates** follow People's registrations, profile and employment changes.
 - **Departure** ends the person's open placements on their last day, leaving the
@@ -193,8 +202,9 @@ paged snapshot.
   served at `/api/facts`, but nothing consumes them yet.~~ People now arrive from
   People, and People consumes Organisation's reporting lines and designations (see
   "People from People").
-- **No editing rights.** Any signed-in user can edit. Authorization must exist before
-  shared use with real HR data.
+- ~~**Typing in a text field comes out backwards** ("Payroll" becomes "lloryaP"), found 2026-12-24 and not fixed yet.~~ Fixed 2026-12-24.
+- ~~**No editing rights.** Any signed-in user can edit. Authorization must exist before
+  shared use with real HR data.~~ Only HR can edit since 2026-12-24 (above).
 - **Not yet checked in the shell.** Install, command and view use in Chrome inside the
   shell is a pending manual check, and there is no browser test suite.
 - **Performance.** Reporting-loop checks and fact derivation scan every position and

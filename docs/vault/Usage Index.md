@@ -5,7 +5,7 @@ status_date: 2026-12-09
 # Usage Index
 
 - [[Default Scenario Usage]] — one F5 runs the shell with Calculator, Calendar, Organisation, People and Leave installed (Leave from 2026-12-19); unchanged widgets keep their data (2026-12-11); check in Chrome pending.
-- [[Authentication Usage]] — who the runtime says is using a widget; the local owner on a personal PC (slice 1), and Keycloak sign-in with passkeys on a shared installation (slice 2), both 2026-12-24.
+- [[Authentication Usage]] — who the runtime says is using a widget; the local owner on a personal PC (slice 1), Keycloak sign-in with passkeys on a shared installation (slice 2), and linking logins to people and who may change what (slice 3), all 2026-12-24.
 - [[Shell Usage]] — first real shell scenario; install → calculate → bridge Clear → uninstall verified end to end.
 - [[Spatial Workspace Usage]] — the spatial layout for ultrawide and multi-monitor setups, with saved places per display setup (2026-12-10); automated checks pass, manual checks on the owner's setups pending.
 - [[Widget SDK]] — what the shared bridge package owns and how widgets bundle it.

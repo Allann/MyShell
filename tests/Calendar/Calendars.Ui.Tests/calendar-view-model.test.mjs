@@ -6,6 +6,8 @@ import {
   monthCells,
 } from "../../../src/Calendar/Calendars/wwwroot/calendar-view-model.js";
 
+import { renderCalendar } from "../../../src/Calendar/Calendars/wwwroot/calendar-renderer.js";
+
 function service(overrides = {}) {
   return {
     async list(resource, query) {
@@ -554,4 +556,27 @@ test("a holiday moved to Monday names its kept weekend date as the additional pu
   const anzac = { name: "Anzac Day", source: "subdivision", jurisdictions: ["ACT"], calculatedDate: "2027-04-25", observedDate: "2027-04-26", isSubstitute: true, isAdditional: true, additionalDate: "2027-04-25" };
   assert.equal(holidayLabel(anzac, "2027-04-25"), "Additional public holiday for Anzac Day — ACT");
   assert.equal(holidayLabel(anzac, "2027-04-26"), "Anzac Day — ACT");
+});
+
+test("someone who may not change Calendar sees no way to, and a shell command says why", async () => {
+  const records = { list: async () => ({ items: [{ id: "national", name: "National", version: 1, isActive: true }], total: 1 }) };
+  const vm = new CalendarViewModel(service({ ...records, me: async () => ({ canChange: false }) }));
+  await vm.initialize();
+  assert.doesNotMatch(renderCalendar(vm.state), /New calendar|data-action="edit"|data-action="ask-delete"/);
+  assert.match(renderCalendar(vm.state), /data-action="view"/);
+  for (const command of ["new-calendar", "new-jurisdiction", "new-definition", "new-holiday", "load-australian-holidays"]) {
+    vm.set({ error: null });
+    assert.equal(vm.execute(command), true);
+    assert.equal(vm.state.editor, null);
+    assert.equal(vm.state.error.message, "Only a platform administrator can change Calendar.");
+  }
+  assert.equal(vm.execute("generate-holidays"), true);
+  assert.equal(vm.state.generationOpen, true);
+});
+
+test("someone who may change Calendar is offered the changes", async () => {
+  const vm = new CalendarViewModel(service({ me: async () => ({ canChange: true }) }));
+  await vm.initialize();
+  assert.match(renderCalendar(vm.state), /New calendar/);
+  assert.match(renderCalendar(vm.state), /data-action="edit"/);
 });

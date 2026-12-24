@@ -60,7 +60,7 @@ export class LeaveViewModel {
 
   set(changes) {
     this.state = { ...this.state, ...changes };
-    for (const listener of this.#listeners) listener(this.state);
+    for (const listener of this.#listeners) listener(this.state, changes);
   }
 
   initialize() {
@@ -139,7 +139,8 @@ export class LeaveViewModel {
   async updateField(field, value) {
     const { editor } = this.state;
     if (editor) {
-      this.set({ editor: { ...editor, draft: { ...editor.draft, [field]: value } } });
+      // The box already shows what was typed: redrawing the form would only move the cursor.
+      this.state = { ...this.state, editor: { ...editor, draft: { ...editor.draft, [field]: value } } };
       if (editor.kind === "request") await this.#preview();
       return;
     }

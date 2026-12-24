@@ -26,18 +26,6 @@ public sealed class PeopleOrganisationTests
         return (await response.Content.ReadFromJsonAsync<JsonObject>())!;
     }
 
-    /// <summary>A client the runtime of a shared installation would identify as <paramref name="subject"/>, so never as a local owner.</summary>
-    private static HttpClient As(HttpClient people, string subject)
-    {
-        var client = new HttpClient { BaseAddress = people.BaseAddress, Timeout = TimeSpan.FromSeconds(10) };
-        // Everything the runtime would send for the local owner, its secret included, but for another login.
-        foreach (var (name, values) in people.DefaultRequestHeaders) client.DefaultRequestHeaders.TryAddWithoutValidation(name, values);
-        client.DefaultRequestHeaders.Remove(IdentityHeaders.Subject);
-        client.DefaultRequestHeaders.Add(IdentityHeaders.Subject, subject);
-        client.DefaultRequestHeaders.Remove(IdentityHeaders.LocalOwner);
-        return client;
-    }
-
     private static async Task<JsonObject> MeAsync(HttpClient people, string subject)
     {
         using var client = As(people, subject);
@@ -160,12 +148,15 @@ public sealed class PeopleOrganisationTests
         await Ok(await organisation.PostAsync("/api/sample", null));
 
         using var people = await runtime.WidgetClientAsync(await runtime.InstallAsync("people"), PeoplePort);
-        await UntilHrAsync(people, "administrator", false, "People to leave bootstrap mode once Organisation's designations arrive");
+        // Organisation's designations have arrived or are arriving, but nobody who holds HR can sign in yet: the installing administrator still may.
+        Assert.True((await MeAsync(people, "administrator"))["bootstrap"]!.GetValue<bool>());
         // On a personal PC nobody else can sign in as HR, so its owner keeps HR rights even while People is empty.
         Assert.True((await people.GetFromJsonAsync<JsonObject>("/api/me"))!["hrRights"]!.GetValue<bool>());
         // People's sample, once fed by Organisation, seeds no replica of its own (S2-6); the HR holders come from Organisation.
         await Ok(await people.PostAsync("/api/sample", null));
         await UntilHrAsync(people, "daniel.kim", true, "Daniel Kim's HR rights from Organisation's snapshot");
+        // Daniel holds HR and has a linked login, which ends bootstrap mode.
+        Assert.False((await MeAsync(people, "administrator"))["bootstrap"]!.GetValue<bool>());
         Assert.Equal("manager", await SeenAsync(people, "liam.obrien", "Mei Chen"));
 
         // Organisation's sample people become People's: names and dates from People, nobody left unknown.

@@ -52,6 +52,9 @@ internal sealed record Person(
     LoginSubject? Login,
     bool Deleted)
 {
+    /// <summary>The login that acts as this person: none once they are deleted.</summary>
+    public LoginSubject? ActiveLogin => Deleted ? null : Login;
+
     /// <summary>The latest period, by start date.</summary>
     public EmploymentPeriod Current => Periods.MaxBy(p => p.Start)!;
 

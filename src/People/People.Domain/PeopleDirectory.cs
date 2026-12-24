@@ -21,9 +21,10 @@ internal sealed record State(
     long LastSequence,
     ImmutableDictionary<string, PersonId> Numbers,
     EmployeeNumbering Numbering,
-    OrganisationReplica Organisation)
+    OrganisationReplica Organisation,
+    ImmutableDictionary<LoginSubject, SeenLogin> Logins)
 {
-    public static State Empty { get; } = new([], [], 0, [], EmployeeNumbering.Default, OrganisationReplica.Empty);
+    public static State Empty { get; } = new([], [], 0, [], EmployeeNumbering.Default, OrganisationReplica.Empty, []);
 }
 
 /// <summary>
@@ -47,15 +48,18 @@ public sealed partial class PeopleDirectory
 
     /// <summary>
     /// Resolves who <paramref name="subject"/> is on <paramref name="today"/>. HR is whoever holds the <c>HR</c> designation;
-    /// while nobody does, the installing <paramref name="administrator"/> has HR rights (bootstrap mode).
+    /// until one of them has a linked login, and so can sign in to use it, the installing <paramref name="administrator"/> has
+    /// HR rights (bootstrap mode).
     /// </summary>
     public Access AccessFor(LoginSubject? subject, LoginSubject? administrator, DateOnly today)
     {
-        var self = subject is { } s ? people.Values.FirstOrDefault(p => !p.Deleted && p.Login == s)?.Id : null;
+        var self = subject is { } s ? people.Values.FirstOrDefault(p => p.ActiveLogin == s)?.Id : null;
         var isHr = self is { } id && state.Organisation.Holds(id, Designation.Hr, today);
-        var bootstrap = subject is not null && subject == administrator && !state.Organisation.AnyoneHolds(Designation.Hr, today);
+        var bootstrap = subject is not null && subject == administrator && !HrCanSignIn(today);
         return new(subject, self, isHr, bootstrap, today);
     }
+
+    private bool HrCanSignIn(DateOnly today) => people.Values.Any(p => p.ActiveLogin is not null && state.Organisation.Holds(p.Id, Designation.Hr, today));
 
     // ---- People (AC-2, AC-3, AC-3a) ---------------------------------------------------------
 

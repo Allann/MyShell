@@ -3,7 +3,7 @@
   "info": {
     "title": "People events",
     "version": "1.0.0",
-    "description": "Facts the People widget (`people`) publishes. Every fact carries the person's whole published profile; personal contacts, date of birth, home address and emergency contacts are never published. A change to unpublished fields publishes nothing. `version` increases with every change to a person; consumers ignore a fact whose version they already hold. A consumer bootstraps from `GET /api/snapshot?page=&size=`: `{ \"profiles\": [<published profile>], \"position\": <outbox position>, \"page\", \"size\", \"total\" }`, deleted people included as tombstones; a consumer requests pages until it has them all (see `x-snapshot`), applies them together and follows facts after the earliest page's position. People consumes Organisation's `reportingLine.changed` and `designation.changed` (see `x-consumes`).\n\nEach message travels as a CloudEvents 1.0 envelope in structured JSON mode (content type application/cloudevents+json): `id` (UUIDv7, also the JetStream message id), `source` (the publishing widget id), `type` (the message name), `time`, `sequence` (the publisher's outbox position, increasing) and `data`, described here as the payload. Delivery is at least once and in order per publisher; consumers apply each id once."
+    "description": "Facts the People widget (`people`) publishes. Every fact carries the person's whole published profile; personal contacts, date of birth, home address and emergency contacts are never published. A change to unpublished fields publishes nothing. `login.linked` and `login.unlinked` say which login HR confirmed belongs to whom: the login's opaque id and the person, never its name or email. They carry no version; applied in order they always end at the current links. `version` increases with every change to a person; consumers ignore a fact whose version they already hold. A consumer bootstraps from `GET /api/snapshot?page=&size=`: `{ \"profiles\": [<published profile>], \"logins\": [<login link>], \"position\": <outbox position>, \"page\", \"size\", \"total\" }`, deleted people included as tombstones; a consumer requests pages until it has them all (see `x-snapshot`), applies them together and follows facts after the earliest page's position. People consumes Organisation's `reportingLine.changed` and `designation.changed` (see `x-consumes`).\n\nEach message travels as a CloudEvents 1.0 envelope in structured JSON mode (content type application/cloudevents+json): `id` (UUIDv7, also the JetStream message id), `source` (the publishing widget id), `type` (the message name), `time`, `sequence` (the publisher's outbox position, increasing) and `data`, described here as the payload. Delivery is at least once and in order per publisher; consumers apply each id once."
   },
   "defaultContentType": "application/json",
   "x-consumes": [
@@ -22,6 +22,7 @@
       "type": "object",
       "required": [
         "profiles",
+        "logins",
         "position",
         "page",
         "size",
@@ -34,6 +35,13 @@
             "$ref": "#/components/schemas/PublishedProfile"
           },
           "description": "This page of published profiles, deleted people included as tombstones."
+        },
+        "logins": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/LoginLink"
+          },
+          "description": "The login links of the people on this page."
         },
         "position": {
           "type": "integer",
@@ -77,6 +85,14 @@
     "personDeleted": {
       "address": "people.person.deleted",
       "messages": { "personDeleted": { "$ref": "#/components/messages/personDeleted" } }
+    },
+    "loginLinked": {
+      "address": "people.login.linked",
+      "messages": { "loginLinked": { "$ref": "#/components/messages/loginLinked" } }
+    },
+    "loginUnlinked": {
+      "address": "people.login.unlinked",
+      "messages": { "loginUnlinked": { "$ref": "#/components/messages/loginUnlinked" } }
     }
   },
   "operations": {
@@ -84,7 +100,9 @@
     "publishPersonProfileChanged": { "action": "send", "channel": { "$ref": "#/channels/personProfileChanged" } },
     "publishPersonEmploymentChanged": { "action": "send", "channel": { "$ref": "#/channels/personEmploymentChanged" } },
     "publishPersonDeparted": { "action": "send", "channel": { "$ref": "#/channels/personDeparted" } },
-    "publishPersonDeleted": { "action": "send", "channel": { "$ref": "#/channels/personDeleted" } }
+    "publishPersonDeleted": { "action": "send", "channel": { "$ref": "#/channels/personDeleted" } },
+    "publishLoginLinked": { "action": "send", "channel": { "$ref": "#/channels/loginLinked" } },
+    "publishLoginUnlinked": { "action": "send", "channel": { "$ref": "#/channels/loginUnlinked" } }
   },
   "components": {
     "messages": {
@@ -122,6 +140,20 @@
         "summary": "Tombstone: HR soft-deleted a person entered in error. References keep resolving to the name; nothing is erased.",
         "contentType": "application/json",
         "payload": { "$ref": "#/components/schemas/PublishedProfile" }
+      },
+      "loginLinked": {
+        "name": "login.linked",
+        "title": "login.linked",
+        "summary": "HR confirmed that a login belongs to a person: requests from it now act as them.",
+        "contentType": "application/json",
+        "payload": { "$ref": "#/components/schemas/LoginLink" }
+      },
+      "loginUnlinked": {
+        "name": "login.unlinked",
+        "title": "login.unlinked",
+        "summary": "A login no longer belongs to the person: HR removed or replaced the link, or deleted the person.",
+        "contentType": "application/json",
+        "payload": { "$ref": "#/components/schemas/LoginLink" }
       }
     },
     "schemas": {
@@ -142,6 +174,15 @@
           "start": { "type": "string", "format": "date", "description": "Start of the current period." },
           "end": { "oneOf": [{ "type": "string", "format": "date" }, { "type": "null" }], "description": "Last day worked in the current period; null when open-ended." },
           "deleted": { "type": "boolean", "description": "True once soft-deleted (see person.deleted)." }
+        }
+      },
+      "LoginLink": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["subject", "person"],
+        "properties": {
+          "subject": { "type": "string", "description": "The login's opaque, permanent id: Keycloak's subject. Compared exactly." },
+          "person": { "type": "string", "format": "uuid", "description": "The personId it belongs to. A login belongs to at most one person." }
         }
       },
       "PersonDeparted": {

@@ -27,7 +27,8 @@ public sealed record LeaveDocument(
     IReadOnlyList<LeaveRequest> Requests,
     long LastRequestNumber,
     IReadOnlyList<ReportingLineDocument> ReportingLines,
-    IReadOnlyList<UnitView> Units);
+    IReadOnlyList<UnitView> Units,
+    bool LoginsFedByPeople = false);
 
 /// <summary>A published fact as recorded in the outbox: its stream position, when it was recorded, and its JSON payload.</summary>
 public sealed record OutboxFact(long Position, string Type, DateTimeOffset Recorded, string Data);
@@ -54,7 +55,8 @@ public sealed partial class LeaveBook
         [.. state.Requests.Values.OrderBy(r => r.Number, StringComparer.Ordinal)],
         state.LastRequestNumber,
         [.. state.ReportingLines.OrderBy(l => l.Key.Value).SelectMany(l => l.Value.Select(v => new ReportingLineDocument(l.Key, v.Effective, v.Value)))],
-        Units);
+        Units,
+        state.LoginsFedByPeople);
 
     /// <summary>Restores a book saved with <see cref="ToDocument"/>. Throws <see cref="InvalidDataException"/> when the document is malformed.</summary>
     public static LeaveBook FromDocument(LeaveDocument document)
@@ -75,6 +77,7 @@ public sealed partial class LeaveBook
             Requests = document.Requests.ToImmutableDictionary(r => r.Id),
             LastRequestNumber = document.LastRequestNumber,
             Units = document.Units.ToImmutableDictionary(u => u.Id, u => u.Name),
+            LoginsFedByPeople = document.LoginsFedByPeople,
         };
         foreach (var d in document.Designations)
             state = state with { Designations = state.Designations.SetItem((d.Person, d.Designation), Timeline.Set(state.Designations.GetValueOrDefault((d.Person, d.Designation)), d.Effective, d.Held)) };

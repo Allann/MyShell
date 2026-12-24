@@ -26,29 +26,33 @@ public static class CalendarEndpoints
         app.MapGet("/widget.json", () => Results.Json(CalendarDefinition.Manifest));
         app.MapGet("/presentation/bootstrap", (IConfiguration configuration) => Results.Ok(new { shellOrigin = ValidOrigin(configuration["MYSHELL_SHELL_ORIGIN"]) }));
         app.MapGet("/health", (EventStatus events) => Results.Ok(new { events = events.State }));
-        app.MapCalculations();
-        app.MapGet("/api/snapshot", async (ICalendarCatalog catalog, CancellationToken cancellationToken) =>
+        // Everyone signed in may read Calendar; platform administrators change it. Run on its own, whoever reaches it may.
+        var api = app.MapGroup("").ChangesNeed(http => new(MayChange(http)), "Only a platform administrator can change Calendar.");
+        api.MapGet("/api/me", (HttpContext http) => Results.Ok(new { canChange = MayChange(http) }));
+        api.MapCalculations();
+        api.MapGet("/api/snapshot", async (ICalendarCatalog catalog, CancellationToken cancellationToken) =>
         {
             var (snapshot, position) = await catalog.ReadPublishedAsync(cancellationToken);
             return Results.Ok(new { position, calendars = snapshot.Entries.OfType<CalendarEntry>().Select(c => new { id = c.Id.Value, name = c.Name.Value, isActive = c.IsActive, isRetired = c.IsRetired, version = c.Version.Value }) });
         }).ForTheRuntimeOnly();
-        app.MapPost("/api/calendars/{id:guid}/retire", async (Guid id, RetireInput input, ICalendarCatalog catalog, CancellationToken cancellationToken) =>
+        api.MapPost("/api/calendars/{id:guid}/retire", async (Guid id, RetireInput input, ICalendarCatalog catalog, CancellationToken cancellationToken) =>
             CatalogId.Parse(id) is { } typed ? Map(await catalog.ChangeAsync(s => CatalogRules.Retire(s, typed, input.Version), cancellationToken)) : Problem(new("validation_failed", "Invalid identity")));
         foreach (var collection in Collections)
         {
             var captured = collection;
-            app.MapGet("/api/" + collection, async (HttpRequest request, ICalendarCatalog catalog, CancellationToken cancellationToken) => List(await catalog.ReadAsync(cancellationToken), captured, request));
-            app.MapGet("/api/" + collection + "/{id:guid}", async (Guid id, ICalendarCatalog catalog, CancellationToken cancellationToken) =>
+            api.MapGet("/api/" + collection, async (HttpRequest request, ICalendarCatalog catalog, CancellationToken cancellationToken) => List(await catalog.ReadAsync(cancellationToken), captured, request));
+            api.MapGet("/api/" + collection + "/{id:guid}", async (Guid id, ICalendarCatalog catalog, CancellationToken cancellationToken) =>
             {
                 var snapshot = await catalog.ReadAsync(cancellationToken); var entry = CatalogId.Parse(id) is { } typed ? snapshot.Find(captured, typed) : null;
                 return entry is null ? Problem(new("not_found", "Record not found")) : Results.Ok(CatalogJson.ToDocument(entry));
             });
-            app.MapPost("/api/" + collection, async (RecordData input, ICalendarCatalog catalog, CancellationToken cancellationToken) => Map(await catalog.ChangeAsync(s => CatalogRules.Save(s, captured, input), cancellationToken), true));
-            app.MapPut("/api/" + collection + "/{id:guid}", async (Guid id, RecordData input, ICalendarCatalog catalog, CancellationToken cancellationToken) => CatalogId.Parse(id) is { } typed ? Map(await catalog.ChangeAsync(s => CatalogRules.Save(s, captured, input, typed), cancellationToken)) : Problem(new("validation_failed", "Invalid identity")));
-            app.MapDelete("/api/" + collection + "/{id:guid}", async (Guid id, long version, ICalendarCatalog catalog, CancellationToken cancellationToken) => CatalogId.Parse(id) is { } typed ? Map(await catalog.ChangeAsync(s => CatalogRules.Delete(s, captured, typed, version), cancellationToken)) : Problem(new("validation_failed", "Invalid identity")));
+            api.MapPost("/api/" + collection, async (RecordData input, ICalendarCatalog catalog, CancellationToken cancellationToken) => Map(await catalog.ChangeAsync(s => CatalogRules.Save(s, captured, input), cancellationToken), true));
+            api.MapPut("/api/" + collection + "/{id:guid}", async (Guid id, RecordData input, ICalendarCatalog catalog, CancellationToken cancellationToken) => CatalogId.Parse(id) is { } typed ? Map(await catalog.ChangeAsync(s => CatalogRules.Save(s, captured, input, typed), cancellationToken)) : Problem(new("validation_failed", "Invalid identity")));
+            api.MapDelete("/api/" + collection + "/{id:guid}", async (Guid id, long version, ICalendarCatalog catalog, CancellationToken cancellationToken) => CatalogId.Parse(id) is { } typed ? Map(await catalog.ChangeAsync(s => CatalogRules.Delete(s, captured, typed, version), cancellationToken)) : Problem(new("validation_failed", "Invalid identity")));
         }
         return app;
     }
+    private static bool MayChange(HttpContext http) => http.GetCaller() is Caller.User { IsPlatformAdministrator: true } or Caller.Standalone;
     private static string? ValidOrigin(string? value) => MyShell.WidgetContracts.PresentationOrigin.Normalize(value);
     internal static IResult Problem(CalendarError error) => Results.Problem(statusCode: error.Code switch { "not_found" => 404, "stale_revision" or "record_in_use" or "calendar_retired" => 409, "retire_instead" => 405, _ => 400 }, title: error.Message, extensions: new Dictionary<string, object?> { ["code"] = error.Code, ["errors"] = new[] { error.Message } });
     private static IResult Map(CatalogResult result, bool created = false) => result switch

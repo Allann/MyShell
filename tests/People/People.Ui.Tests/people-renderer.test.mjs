@@ -5,7 +5,7 @@ import { renderPeople } from "../../../src/People/People/wwwroot/people-renderer
 const hr = { subject: "grace", hrRights: true, isHr: true, bootstrap: false, person: { id: "g", displayName: "Grace Okafor" } };
 const base = {
   view: "directory", busy: false, error: null, notice: null, editor: null, me: hr,
-  text: "", status: null, results: { items: [], total: 0, page: 1, size: 25 }, person: null, requests: [],
+  text: "", status: null, results: { items: [], total: 0, page: 1, size: 25 }, person: null, requests: [], requesters: {}, logins: [],
 };
 const full = {
   id: "ann", visibility: "full", displayName: "<Ann> Lee", employeeNumber: "E000001", revision: 3, login: "ann",
@@ -108,4 +108,43 @@ test("the approval editor lists likely duplicates as re-hire choices and shows e
   assert.match(html, /value="new"/);
   assert.match(html, /role="alert"[^>]*>Duplicate work email\./);
   assert.match(html, /id="editor-form"/);
+});
+
+const waiting = { subject: "account-1", username: "<ann>", email: "ann@work.example", firstSeen: "2026-12-10T08:00:00Z", suggestion: { id: "ann", displayName: "Ann Lee", employeeNumber: "E000001", revision: 3 } };
+
+test("HR sees logins waiting to be linked, with a suggestion to confirm or another person to choose", () => {
+  const html = renderPeople({ ...base, view: "requests", logins: [waiting, { ...waiting, subject: "account-2", suggestion: null }] });
+
+  assert.match(html, /&lt;ann&gt;/);
+  assert.match(html, /ann@work\.example/);
+  assert.match(html, /data-action="link-suggested" data-id="account-1"[^>]*>Link to Ann Lee/);
+  assert.doesNotMatch(html, /data-action="link-suggested" data-id="account-2"/);
+  assert.match(html, /data-action="choose-person" data-id="account-2"/);
+});
+
+test("without HR rights there is no list of logins", () => {
+  assert.doesNotMatch(renderPeople({ ...base, view: "requests", me: { subject: "x", hrRights: false, person: null } }), /Logins/);
+});
+
+test("someone unlinked is told what happens next, by their account's name; the linked and the local owner are not", () => {
+  const unlinked = renderPeople({ ...base, me: { subject: "account-1", username: "ann.lee", hrRights: false, person: null } });
+
+  assert.match(unlinked, /Your login isn&#39;t linked to a person|Your login isn't linked to a person/);
+  assert.match(unlinked, /Signed in as ann\.lee/);
+  assert.doesNotMatch(renderPeople(base), /isn't linked/);
+  assert.doesNotMatch(renderPeople({ ...base, me: { subject: "administrator", hrRights: true, localOwner: true, person: null } }), /isn't linked/);
+});
+
+test("choosing a person lists the matches HR can link", () => {
+  const html = renderPeople({ ...base, view: "requests", editor: { kind: "choose-person", id: "account-1", name: "ann.lee", matches: [full], draft: { personText: "ann", person: "ann" }, error: null, saving: false } });
+
+  assert.match(html, /data-field="personText"/);
+  assert.match(html, /<option value="ann" selected>/);
+});
+
+test("requests and profiles show names, not account ids", () => {
+  const request = { id: "r1", state: "pending", requester: "account-1", submitted: { details: { legalGivenNames: "Omar", familyName: "Odu" }, type: "employee", start: "2027-01-10" } };
+
+  assert.match(renderPeople({ ...base, view: "requests", requests: [request], requesters: { "account-1": "ann.lee" } }), /requested by ann\.lee/);
+  assert.match(renderPeople({ ...base, view: "profile", person: { ...full, login: "account-1", loginName: "ann.lee" } }), /ann\.lee \(account-1\)/);
 });

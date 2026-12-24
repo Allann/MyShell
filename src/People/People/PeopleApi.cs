@@ -11,6 +11,7 @@ internal static partial class PeopleApi
     public static void MapApi(WebApplication app) => app.MapGroup("/api")
         .AddPeople()
         .AddMe()
+        .AddLogins()
         .AddRequests()
         .AddPublishing()
         .AddSample();
@@ -34,6 +35,12 @@ internal static partial class PeopleApi
     private static RouteGroupBuilder AddMe(this RouteGroupBuilder api)
     {
         api.MapGet("/me", WhoAmI).WithTags("People").WithName("WhoAmI").WithSummary("The viewer's own person, or none when their login is not linked, and their HR rights.").Produces(StatusCodes.Status200OK);
+        return api;
+    }
+
+    private static RouteGroupBuilder AddLogins(this RouteGroupBuilder api)
+    {
+        api.MapGet("/logins", ListUnlinkedLogins).WithTags("People").WithName("ListUnlinkedLogins").WithSummary("For HR: who has signed in without being linked to a person, and who they may be.").Produces(StatusCodes.Status200OK).ProducesProblem(StatusCodes.Status403Forbidden);
         return api;
     }
 
