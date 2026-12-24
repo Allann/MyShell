@@ -202,7 +202,7 @@ paged snapshot.
   served at `/api/facts`, but nothing consumes them yet.~~ People now arrive from
   People, and People consumes Organisation's reporting lines and designations (see
   "People from People").
-- **Typing in a text field comes out backwards** ("Payroll" becomes "lloryaP"), found 2026-12-24 and not fixed yet.
+- ~~**Typing in a text field comes out backwards** ("Payroll" becomes "lloryaP"), found 2026-12-24 and not fixed yet.~~ Fixed 2026-12-24.
 - ~~**No editing rights.** Any signed-in user can edit. Authorization must exist before
   shared use with real HR data.~~ Only HR can edit since 2026-12-24 (above).
 - **Not yet checked in the shell.** Install, command and view use in Chrome inside the

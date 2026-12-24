@@ -285,7 +285,8 @@ export class OrganisationViewModel {
     if (key === "asAt") return this.setAsAt(value);
     if (key === "personId") return this.selectPerson(value);
     if (!this.state.editor) return;
-    this.set({ editor: { ...this.state.editor, draft: { ...this.state.editor.draft, [key]: value } } });
+    // The box already shows what was typed: redrawing the form would only move the cursor.
+    this.state = { ...this.state, editor: { ...this.state.editor, draft: { ...this.state.editor.draft, [key]: value } } };
   }
 
   closeEditor() {

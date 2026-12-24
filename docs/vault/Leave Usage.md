@@ -139,7 +139,7 @@ Add `-Package` to also publish, containerise and export the release.
 ## Limitations
 
 - ~~Only the local owner can sign in until Keycloak sign-in exists (see "Who you are").~~ People can sign in to a shared installation since 2026-12-24, but nobody's login is linked to a person yet (authentication slice 3).
-- **Typing in a text field comes out backwards** ("Payroll" becomes "lloryaP"), found 2026-12-24 and not fixed yet.
+- ~~**Typing in a text field comes out backwards** ("Payroll" becomes "lloryaP"), found 2026-12-24 and not fixed yet.~~ Fixed 2026-12-24.
 - People, Organisation and Calendar data come from the sample and tests, not events (slice 2). Only login links come live, from People (2026-12-24).
 - No Balances or Who's away panels in People and Organisation, and no shell context or intents (later).
 - No long service leave, casual employees or per-occasion leave types.
