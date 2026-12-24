@@ -99,7 +99,6 @@ public sealed partial class LeaveBook
         {
             var person = SamplePerson(name);
             book = book.KnowPerson(person, name, [new EmploymentPeriod(EmploymentType.Employee, baseline, null)])
-                .KnowLogin(LoginSubject.Parse(SampleLogin(name))!.Value, person)
                 .KnowReportingLine(person, baseline, managers.Select(SamplePerson));
             if (!SampleParis.Contains(name)) book = book.KnowWorkCalendar(person, baseline, SampleCalendar);
         }
@@ -116,10 +115,13 @@ public sealed partial class LeaveBook
         var kai = SamplePerson("Kai Nguyen");
         var switched = new DateOnly(today.Year, today.Month, 1).AddMonths(-6);
         book = book.KnowPerson(kai, "Kai Nguyen", [new EmploymentPeriod(EmploymentType.Contractor, baseline, switched.AddDays(-1)), new EmploymentPeriod(EmploymentType.Employee, switched, null)])
-            .KnowLogin(LoginSubject.Parse(SampleLogin("Kai Nguyen"))!.Value, kai)
             .KnowWorkCalendar(kai, baseline, SampleCalendar)
             .KnowReportingLine(kai, baseline, [SamplePerson("Chloe Martin")])
             .KnowPlacement(new Placement(new(SampleGuid("leave-sample:placement:Kai Nguyen")), kai, 1m, IsSubstantive: true, baseline, Unit: SampleUnit("PLAT")));
+
+        // Once People supplies the links, who a login belongs to comes only from it.
+        if (!LoginsFedByPeople)
+            foreach (var name in OrganisationSample.Select(p => p.Name).Append("Kai Nguyen")) book = book.KnowLogin(LoginSubject.Parse(SampleLogin(name))!.Value, SamplePerson(name));
 
         var hr = new Access(null, null, IsHrAdministrator: true, today);
         var opening = new DateOnly(today.Year, 1, 1);

@@ -43,10 +43,11 @@ public class AsyncApiTests
     }
 
     [Fact]
-    public async Task The_document_declares_that_slice_one_consumes_nothing_and_the_snapshot_it_serves()
+    public async Task The_document_declares_the_events_Leave_consumes_and_the_snapshot_it_serves()
     {
         var document = Document();
-        Assert.Empty(document["x-consumes"]!.AsArray());
+        var consumes = document["x-consumes"]!.AsArray().Select(c => (c!["from"]!.GetValue<string>(), string.Join(",", c["types"]!.AsArray().Select(t => t!.GetValue<string>()))));
+        Assert.Equal(LeaveDefinition.Manifest.Events!.Consumes.Select(c => (c.From, string.Join(",", c.Types))), consumes);
         var snapshot = document["x-snapshot"]!.AsObject();
         Assert.Equal(LeaveDefinition.Manifest.Events!.Snapshot, snapshot["path"]!.GetValue<string>());
 

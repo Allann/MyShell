@@ -15,7 +15,7 @@ public sealed class SqliteLeaveStore(string databasePath, TimeProvider clock)
 {
     private const string Schema = "CREATE TABLE IF NOT EXISTS book (id INTEGER PRIMARY KEY CHECK (id = 1), document TEXT NOT NULL)";
 
-    /// <summary>An unopened connection to the database, for event delivery's outbox relay.</summary>
+    /// <summary>An unopened connection to the database, for event delivery's outbox relay and consumer.</summary>
     public static SqliteConnection Connect(string databasePath)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(databasePath))!);
@@ -34,6 +34,18 @@ public sealed class SqliteLeaveStore(string databasePath, TimeProvider clock)
         await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
         // BEGIN IMMEDIATE serialises read-validate-write across requests and processes; disposal rolls back on failure.
         using var transaction = connection.BeginTransaction(deferred: false);
+        var result = await ChangeWithinAsync(connection, transaction, change, cancellationToken).ConfigureAwait(false);
+        if (result is not Result<LeaveBook>.Accepted) return result;
+        cancellationToken.ThrowIfCancellationRequested();
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return result;
+    }
+
+    /// <summary>Applies a change inside the caller's transaction, such as an event consumer's, saving the book and its facts.</summary>
+    public async Task<Result<LeaveBook>> ChangeWithinAsync(SqliteConnection connection, SqliteTransaction transaction,
+        Func<LeaveBook, Result<LeaveBook>> change, CancellationToken cancellationToken = default)
+    {
+        await EnsureSchemaAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
         var before = await ReadAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
         var result = change(before);
         if (result is not Result<LeaveBook>.Accepted { Value: var after }) return result;
@@ -43,8 +55,6 @@ public sealed class SqliteLeaveStore(string databasePath, TimeProvider clock)
         var recorded = clock.GetUtcNow();
         foreach (var fact in after.FactsSince(before))
             await SqliteOutbox.AppendAsync(connection, transaction, fact.Type, Payload(fact), recorded, cancellationToken).ConfigureAwait(false);
-        cancellationToken.ThrowIfCancellationRequested();
-        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         return result;
     }
 
@@ -83,10 +93,15 @@ public sealed class SqliteLeaveStore(string databasePath, TimeProvider clock)
         var connection = Connect(databasePath);
         await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
         using var transaction = connection.BeginTransaction(deferred: false);
-        await ExecuteAsync(connection, transaction, Schema, cancellationToken).ConfigureAwait(false);
-        await SqliteOutbox.EnsureAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
+        await EnsureSchemaAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         return connection;
+    }
+
+    private static async Task EnsureSchemaAsync(SqliteConnection connection, SqliteTransaction transaction, CancellationToken cancellationToken)
+    {
+        await ExecuteAsync(connection, transaction, Schema, cancellationToken).ConfigureAwait(false);
+        await SqliteOutbox.EnsureAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
     }
 
     private static async Task<LeaveBook> ReadAsync(SqliteConnection connection, SqliteTransaction? transaction, CancellationToken cancellationToken)

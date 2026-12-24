@@ -8,12 +8,12 @@ public static class LeaveDefinition
     private static IReadOnlyList<T> ReadOnly<T>(params T[] items) => Array.AsReadOnly(items);
 
     /// <summary>
-    /// The facts Leave publishes (see the Leave agreement's "Publishes"). In slice 1 Leave consumes nothing: its People,
-    /// Organisation and Calendar replicas are fed by the sample; slice 2 subscribes to them.
+    /// The facts Leave publishes (see the Leave agreement's "Publishes"). Leave consumes the login links HR
+    /// confirms in People; its other People, Organisation and Calendar replicas are fed by the sample until slice 2 subscribes to them.
     /// </summary>
     public static WidgetEvents Events { get; } = new(
         ReadOnly("leave.requested", "leave.approved", "leave.declined", "leave.cancelled", "leave.balanceChanged"),
-        ReadOnly<EventSubscription>(),
+        ReadOnly(new EventSubscription("people", ReadOnly("login.linked", "login.unlinked"))),
         "/api/snapshot");
 
     public static WidgetManifest Manifest { get; } = new(2, "leave", "Leave", "1.0.0", ReadOnly(

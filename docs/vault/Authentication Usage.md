@@ -5,8 +5,8 @@ status_date: 2026-12-24
 # Authentication Usage
 
 Who the runtime says is using a widget.
-This covers slices 1 and 2 of the [authentication specification](../features/authentication.md): one person on their own PC, and signing in to a shared installation through Keycloak.
-Don't put real HR data on a shared installation until slice 3 is complete.
+This covers the [authentication specification](../features/authentication.md): one person on their own PC, signing in to a shared installation through Keycloak, and who may see and change what there.
+~~Don't put real HR data on a shared installation until slice 3 is complete.~~ All three slices are developed (2026-12-24). Before holding real HR data, do the manual checks under Limitations.
 
 ## On your own PC
 
@@ -73,6 +73,42 @@ In Keycloak's administration console, in the `myshell` realm:
 - **Leaver**: disable the account. Open sessions end within 5 minutes.
 - If Keycloak can't be reached, sessions end at their next check.
 
+### Linking logins to people
+
+Keycloak knows accounts; People knows people. HR says which account is whose.
+
+1. The person signs in and opens People once. They see "Your login isn't linked to a person yet".
+2. In People's **Requests** view, HR sees them under **Logins to link**, with their username and email.
+3. If someone has the same work email, HR can choose **Link to** that person. Otherwise **Choose a person** searches by name or employee number.
+
+- Check who it is before linking: from then on, that login acts as that person. A matching email is a hint, not proof.
+- Renaming an account keeps its link. A new account with an old username is a different login.
+- To remove or replace a link, open the person's profile and choose **Link login**.
+- Leave and Organisation follow within moments.
+
+### The first HR person
+
+Until someone who holds `HR` has a linked login, the installing administrator has HR rights in People, Leave and Organisation. So, as that administrator:
+
+1. In People, create the person.
+2. In Organisation, create a unit with the designation `HR` and place them in a position in it.
+3. When they have signed in and opened People, link their login.
+
+From then on they have HR rights and you don't. Your rights return if no such person is left.
+Keep at least two people in HR: MyShell can't tell when a linked account is disabled in Keycloak.
+
+### Who may change what
+
+| Widget | Read | Change |
+| --- | --- | --- |
+| Organisation | Everyone signed in | HR |
+| Calendar | Everyone signed in | Platform administrators |
+| People, Leave | By their own rules: see [[People Usage]] and [[Leave Usage]] | By their own rules |
+
+- Without the right, the buttons are hidden, and a shell command says who to ask.
+- Managers ask HR to change their team in Organisation.
+- Test data can be loaded only by someone who may change the widget. The sample's HR people have linked logins, so **loading People's and Organisation's test data ends the installing administrator's HR rights**. Don't load it on an installation you intend to use.
+
 ## Running a widget on its own
 
 A widget now refuses every request that did not come through the runtime.
@@ -90,6 +126,8 @@ When the runtime starts a widget it gives it a secret, and the widget then ignor
 - Reference `src/Platform/Widget.Identity` and call `app.UseWidgetIdentity(hosting)` before anything that serves a response.
 - `HttpContext.GetCaller()` returns the signed-in user, the runtime itself, or a standalone caller.
 - `IsLocalOwner` is true only on a personal PC. Do not use the platform role for data rights.
+- For a widget everyone may read, put its API in a group with `.ChangesNeed(mayChange, refusal)`: every request that isn't a read is then refused unless `mayChange` says yes. Mark a calculation that only looks like a change with `.ChangesNothing()`.
+- To know which person a login is, follow People's `login.linked` and `login.unlinked` (see [[Events Usage]]).
 - Only `Subject` identifies a person. Username and email are for display.
 - Mark snapshots and facts with `.ForTheRuntimeOnly()`: they skip the widget's own visibility rules.
 - Unless a response has its own `Cache-Control`, the runtime adds `private, no-cache`, so a browser can't show a stored page after sign-out. Don't let browsers store personal data.
@@ -98,11 +136,13 @@ When the runtime starts a widget it gives it a secret, and the widget then ignor
 
 ## Limitations
 
-- ~~**Not for shared use yet.** There is no Keycloak sign-in, sign-out or session limit (slice 2).~~ Developed 2026-12-24. Real HR data still waits for slice 3.
+- ~~**Not for shared use yet.** There is no Keycloak sign-in, sign-out or session limit (slice 2).~~ Developed 2026-12-24. ~~Real HR data still waits for slice 3.~~
+- Not yet done by hand: signing in with a real passkey.
 - Setting up through the console as described here has not been walked through by hand; the tests use the same realm through Keycloak's administration API.
 - The runtime sends only its own certificate, not the certificates between it and its authority. Browsers must already know those, or be able to fetch them.
-- A widget's test-data button (`POST /api/sample`) is not restricted by role yet (slice 3).
-- Organisation and Calendar know who is asking but let everyone make changes (slice 3).
+- ~~A widget's test-data button (`POST /api/sample`) is not restricted by role yet (slice 3).~~ Restricted 2026-12-24.
+- ~~Organisation and Calendar know who is asking but let everyone make changes (slice 3).~~ Restricted 2026-12-24.
+- Leave learns who holds `HR` only from its test data until Leave slice 2, so on a shared installation without that data the installing administrator stays its HR administrator.
 - Browsers ignore ports in cookies, so another local site under `dev.localhost` would receive the session cookie. Don't run untrusted ones there.
 
 [[Usage Index]] · [[Security and Isolation]] · [[Shell Usage]] · [[Widget SDK]]

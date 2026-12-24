@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_date: 2026-12-19
+status_date: 2026-12-24
 ---
 # Leave Usage
 
@@ -43,10 +43,11 @@ Run on its own with `MYSHELL_STANDALONE=true`, Leave believes the `X-MyShell-Sub
 
 `GET /api/me` shows your subject, your linked person (or `null`) and whether you are an HR administrator.
 HR administrators are the people holding the `HR` designation.
-While nobody holds it, the installing administrator is one (bootstrap mode).
+~~While nobody holds it,~~ Until one of them has a linked login (changed 2026-12-24), the installing administrator is one (bootstrap mode).
 On a personal PC the local owner always is, because nobody else can sign in.
 
 A login with no linked person sees "Your login isn't linked to a person" on My leave, not an error.
+Open People once so that HR sees you have signed in; when HR links your login there, Leave follows (see [[Authentication Usage]]).
 
 In the shell on a personal PC you can therefore administer leave, but you have no leave of your own.
 To see what someone else sees, run Leave on its own and call the API with their subject, for example:
@@ -62,6 +63,7 @@ Loading again adds and changes nothing.
 
 Until slice 2 connects Leave to the broker, the sample also seeds Leave's copies of People, Organisation and Calendar:
 - **Organisation's 25 sample people**, with the same ids and logins such as `liam.obrien` and `grace.okafor`, their units and reporting lines.
+  Once Leave follows People, the logins come from People instead, so load People's sample too.
 - **HR:** Grace Okafor, Daniel Kim and Sofia Rossi.
 - **Job share:** Hannah Scott and Ravi Patel, 0.5 FTE each, both manage Jack Wilson and Zara Ahmed.
 - **Acting cover:** Tom Fischer acts as Delivery Manager from two weeks ago to 60 days ahead, while Noah Taylor is away, so the Support officers' requests go to him.
@@ -123,7 +125,7 @@ Rejections are ProblemDetails with a `code`:
 Leave publishes `leave.requested`, `leave.approved`, `leave.declined`, `leave.cancelled` and `leave.balanceChanged` through its outbox, as described in `docs/events/leave.asyncapi.json`.
 - `GET /api/facts?after=` lists the published facts.
 - `GET /api/snapshot` is the bootstrap: every request and balance with the stream position.
-- Slice 1 consumes nothing.
+- ~~Slice 1 consumes nothing.~~ Leave consumes People's `login.linked` and `login.unlinked` since 2026-12-24.
 
 ## Test it
 
@@ -137,7 +139,8 @@ Add `-Package` to also publish, containerise and export the release.
 ## Limitations
 
 - ~~Only the local owner can sign in until Keycloak sign-in exists (see "Who you are").~~ People can sign in to a shared installation since 2026-12-24, but nobody's login is linked to a person yet (authentication slice 3).
-- People, Organisation and Calendar data come from the sample and tests, not events (slice 2).
+- ~~**Typing in a text field comes out backwards** ("Payroll" becomes "lloryaP"), found 2026-12-24 and not fixed yet.~~ Fixed 2026-12-24.
+- People, Organisation and Calendar data come from the sample and tests, not events (slice 2). Only login links come live, from People (2026-12-24).
 - No Balances or Who's away panels in People and Organisation, and no shell context or intents (later).
 - No long service leave, casual employees or per-occasion leave types.
 
