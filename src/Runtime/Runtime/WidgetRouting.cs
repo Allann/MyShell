@@ -16,16 +16,19 @@ public static class WidgetRouting
         var widget = registry.Read().Widgets.FirstOrDefault(w => WidgetLifecycle.OriginOf(w.Lifecycle) is { } origin &&
             string.Equals(new Uri(origin).Authority, request.Host.Value, StringComparison.OrdinalIgnoreCase));
         if (widget is null) return false;
-        if (sessions.Find(request) is not { } viewer)
+        if (sessions.Find(request) is not { } session)
         { context.Response.StatusCode = StatusCodes.Status401Unauthorized; return true; }
         if (!HttpMethods.IsGet(request.Method) && !HttpMethods.IsHead(request.Method) && request.Headers.Origin != WidgetLifecycle.OriginOf(widget.Lifecycle))
         { context.Response.StatusCode = StatusCodes.Status403Forbidden; return true; }
         if (widget.Lifecycle is not WidgetLifecycle.Ready || containers.Target(widget.Id) is not { } target)
         { context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable; return true; }
+        sessions.Used(session);
         request.Headers.Remove("Authorization");
         Sessions.Hide(request);
-        WidgetIdentity.Stamp(request.Headers, viewer, target.Secret);
+        WidgetIdentity.Stamp(request.Headers, session.Viewer, target.Secret);
         context.Response.Headers.ContentSecurityPolicy = "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors " + shellOrigin + "; object-src 'none'; base-uri 'self'";
+        // Otherwise a browser may show a stored page after sign-out without asking.
+        context.Response.OnStarting(() => { if (context.Response.Headers.CacheControl.Count == 0) context.Response.Headers.CacheControl = "private, no-cache"; return Task.CompletedTask; });
         await forwarder.SendAsync(context, target.Address + "/", client,
             new ForwarderRequestConfig { ActivityTimeout = TimeSpan.FromSeconds(10) }, HttpTransformer.Default);
         return true;

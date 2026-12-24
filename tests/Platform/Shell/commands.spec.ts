@@ -1,10 +1,11 @@
 import { test, expect, type Page } from '../../../src/Platform/Shell/node_modules/@playwright/test';
-import { calculator, manifest, presentationPage } from './fixtures';
+import { calculator, manifest, presentationPage, localOwner } from './fixtures';
 
 async function openCalculator(page: Page, mode: 'acknowledge' | 'reject' | 'silent') {
   const runtimeCommands: string[] = [];
   page.on('request', request => { if (request.url().includes('/api/widgets/')) runtimeCommands.push(request.url()); });
   await page.route('**/api/changes', route => route.abort());
+  await page.route('**/api/session', route => route.fulfill({ json: localOwner }));
   await page.route('**/api/snapshot', route => route.fulfill({ json: { widgets: [calculator], logs: [], revision: 1, broker: 'none', events: [] } }));
   await page.route('https://calculator.dev.localhost:7443/', route => route.fulfill({ contentType: 'text/html', body: presentationPage(mode) }));
   await page.goto('/');
@@ -42,6 +43,7 @@ test('a developer-only command is offered and dispatched only while developer to
   const seed = { id: 'seed', title: 'Load sample data', developerOnly: true };
   const widget = { ...calculator, manifest: { ...manifest, views: [{ ...manifest.views[0], commands: [...manifest.views[0].commands, seed] }] } };
   await page.route('**/api/changes', route => route.abort());
+  await page.route('**/api/session', route => route.fulfill({ json: localOwner }));
   await page.route('**/api/snapshot', route => route.fulfill({ json: { widgets: [widget], logs: [], revision: 1, broker: 'none', events: [] } }));
   await page.route('https://calculator.dev.localhost:7443/', route => route.fulfill({ contentType: 'text/html', body: presentationPage('acknowledge') }));
   await page.goto('/');

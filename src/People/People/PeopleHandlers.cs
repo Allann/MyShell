@@ -1,4 +1,5 @@
 using MyShell.Identity;
+using MyShell.WidgetContracts;
 using System.Globalization;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -18,7 +19,7 @@ public sealed record PeopleSettings(LoginSubject? Administrator, EmployeeNumberi
         var prefix = configuration["PEOPLE_EMPLOYEE_NUMBER_PREFIX"];
         var digits = int.TryParse(configuration["PEOPLE_EMPLOYEE_NUMBER_DIGITS"], CultureInfo.InvariantCulture, out var d) && d is >= 1 and <= 12 ? d : (int?)null;
         var numbering = prefix is null && digits is null ? null : new EmployeeNumbering(prefix ?? EmployeeNumbering.Default.Prefix, digits ?? EmployeeNumbering.Default.Digits);
-        return new(LoginSubject.Parse(configuration["PEOPLE_ADMINISTRATOR_SUBJECT"]), numbering);
+        return new(LoginSubject.Parse(configuration[IdentityHeaders.AdministratorVariable] ?? configuration["PEOPLE_ADMINISTRATOR_SUBJECT"]), numbering);
     }
 
     /// <summary>The viewer: whoever the runtime says is signed in. Standalone, it is whoever the request claims, or the administrator.</summary>

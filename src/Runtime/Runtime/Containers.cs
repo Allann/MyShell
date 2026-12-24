@@ -52,6 +52,8 @@ public sealed class Containers(IConfiguration configuration, Registry registry, 
             // with its ingress secret; a widget declaring events also
             // receives its broker address and credentials and joins the broker's network.
             var environment = new Dictionary<string, string> { ["MYSHELL_SHELL_ORIGIN"] = ShellOrigin, [IdentityHeaders.SecretVariable] = secrets.For(installation.Id) };
+            // On a personal PC the widgets' own default already names the local owner.
+            if (configuration["Shell:Administrator"] is { Length: > 0 } administrator) environment[IdentityHeaders.AdministratorVariable] = administrator;
             foreach (var variable in events?.Environment ?? new Dictionary<string, string>()) environment[variable.Key] = variable.Value;
             await runtime.StartContainer(new ContainerSpec(container, ownedImage, hosting.ContainerPort,
                 environment, OwnershipLabels.For(owner, installation.Id), events?.Network), ct);

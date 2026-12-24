@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 
-export function useDevTools() {
-  const [open, setOpen] = useState(() => sessionStorage.getItem('shell-tools') === 'open');
+/** The developer tools' state. They stay closed for anyone not allowed to use them, whatever this browser remembers. */
+export function useDevTools(allowed: boolean) {
+  const [wanted, setOpen] = useState(() => sessionStorage.getItem('shell-tools') === 'open');
   const popupRef = useRef<Window | null>(null);
   const [container, setContainer] = useState<HTMLElement | null>(null);
-  useEffect(() => { sessionStorage.setItem('shell-tools', open ? 'open' : 'closed'); }, [open]);
+  const open = allowed && wanted;
+  useEffect(() => { sessionStorage.setItem('shell-tools', wanted ? 'open' : 'closed'); }, [wanted]);
+  useEffect(() => { if (!allowed) setContainer(null); }, [allowed]);
   useEffect(() => {
     const popup = popupRef.current;
     if (!popup || !container) return;
@@ -23,5 +26,5 @@ export function useDevTools() {
     setContainer(target.document.body);
   }
   function toggle() { if (open) setContainer(null); setOpen(value => !value); }
-  return { open, container, toggle, popOut, dock: () => setContainer(null) };
+  return { allowed, open, container, toggle, popOut, dock: () => setContainer(null) };
 }

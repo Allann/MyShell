@@ -16,11 +16,13 @@ public static class RuntimeHost
         var services = builder.Services;
         services.AddOptions<RuntimeOptions>().Bind(builder.Configuration.GetSection(RuntimeOptions.Section)).ValidateOnStart();
         services.AddSingleton<IValidateOptions<RuntimeOptions>, RuntimeOptionsValidation>();
-        builder.WebHost.ConfigureKestrel((context, kestrel) =>
+        builder.WebHost.ConfigureKestrel(kestrel =>
         {
-            var port = context.Configuration.GetValue<int?>(RuntimeOptions.Section + ":Port");
-            if (port is >= 1 and <= 65535)
-                kestrel.Listen(IPAddress.Loopback, port.Value, endpoint => endpoint.UseHttps(DevelopmentCertificate.Existing()));
+            // Validation has already refused settings that are missing or unsafe.
+            var options = kestrel.ApplicationServices.GetRequiredService<IOptions<RuntimeOptions>>().Value;
+            if (options.Port is { } port)
+                kestrel.Listen(options.ListenAddress is { } address ? IPAddress.Parse(address) : IPAddress.Loopback, port,
+                    endpoint => endpoint.UseHttps(options.IsShared ? SharedCertificate.Load(options) : DevelopmentCertificate.Existing()));
         });
 
         services.AddSingleton<Registry>();
@@ -37,7 +39,7 @@ public static class RuntimeHost
         services.AddSingleton(provider => new FileBrokerSecrets(Path.Combine(Options(provider).CacheFolder, "broker.secret")));
         services.AddSingleton<IBrokerSecrets>(provider => provider.GetRequiredService<FileBrokerSecrets>());
         services.AddSingleton<IIngressSecrets>(provider => new FileIngressSecrets(Path.Combine(Options(provider).CacheFolder, "ingress.secret")));
-        services.AddSingleton<Sessions>();
+        services.AddSessionsAndSignIn(builder.Configuration);
         services.AddSingleton<IEventBroker>(provider => new PodmanEventBroker(new PodmanOptions(Options(provider).Podman, Options(provider).Connection!),
             Options(provider).ResourcePrefix, provider.GetRequiredService<FileBrokerSecrets>().Admin));
         services.AddSingleton<EventProvisioning>();
@@ -70,20 +72,22 @@ public static class RuntimeHost
             app.UseStaticFiles(new StaticFileOptions { FileProvider = new PhysicalFileProvider(assets) });
             app.MapGet("/", () => Results.File(Path.Combine(assets, "index.html"), "text/html"));
         }
-        // The ingress has already checked the launch token and the shell origin.
+        if (options.IsShared) app.MapSharedSignIn();
+        // The ingress has already established who is asking and that the shell is.
         app.MapPost("/api/session", (HttpContext context, Sessions sessions) =>
         {
-            var viewer = context.Features.GetRequiredFeature<Viewer>();
-            sessions.Start(context, viewer);
-            return Results.Ok(new { viewer.Username });
+            var viewer = context.Viewer();
+            if (!options.IsShared) sessions.StartLocal(context, viewer);
+            return Results.Ok(new { viewer.Username, viewer.PlatformAdministrator, CanSignOut = options.IsShared });
         });
-        app.MapGet("/api/widgets", (Registry registry) => registry.Read().ToContract().Widgets);
-        app.MapGet("/api/logs", (Registry registry) => registry.Read().Logs);
-        app.MapGet("/api/snapshot", (Registry registry) => registry.Read().ToContract());
+        app.MapGet("/api/widgets", (Registry registry, HttpContext context) => registry.Read().ToContract(context.Viewer()).Widgets);
+        app.MapGet("/api/logs", (Registry registry, HttpContext context) => context.Viewer().PlatformAdministrator
+            ? Results.Ok(registry.Read().Logs) : Results.Problem("Only a platform administrator may read the runtime log.", statusCode: StatusCodes.Status403Forbidden));
+        app.MapGet("/api/snapshot", (Registry registry, HttpContext context) => registry.Read().ToContract(context.Viewer()));
         app.MapGet("/api/changes", ChangeStream.Send);
         app.MapPost("/api/widgets/{id}/capabilities/{capability}", (string id, string capability, HttpRequest request, Containers containers, CancellationToken token) =>
             containers.InvokeCapability(id, capability, request, token));
-        if (options.PrintLaunchUrl)
+        if (options.PrintLaunchUrl && !options.IsShared)
             app.Lifetime.ApplicationStarted.Register(() => Console.WriteLine(
                 "MyShell launch URL: " + options.Origin.TrimEnd('/') + "/#token=" + Uri.EscapeDataString(options.Token!)));
         return app;

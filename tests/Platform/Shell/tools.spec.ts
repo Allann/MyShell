@@ -1,5 +1,5 @@
 import { test, expect } from '../../../src/Platform/Shell/node_modules/@playwright/test';
-import { calculator } from './fixtures';
+import { calculator, localOwner } from './fixtures';
 
 const calendars = {
   ...calculator, id: 'calendars', title: 'Calendars', container: 'owned-calendars', releasePath: 'approved/calendars',
@@ -10,6 +10,7 @@ const observed = { time: '2026-12-05T01:02:04Z', source: 'calendars', type: 'cal
 
 test.beforeEach(async ({ context }) => {
   await context.route('**/api/changes', route => route.abort());
+  await context.route('**/api/session', route => route.fulfill({ json: localOwner }));
   await context.route('**/api/snapshot', route => route.fulfill({ json: {
     widgets: [calculator, calendars], logs: [{ at: '2026-12-05T01:02:03Z', id: 'calculator', message: 'Widget ready' }], revision: 1,
     broker: 'provisioned', events: [observed],
