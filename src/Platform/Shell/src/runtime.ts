@@ -4,5 +4,5 @@ export async function request(path: string, signal?: AbortSignal, method = 'GET'
   return response;
 }
 
-/** Exchanges the launch token for the session that embedded widget pages need: a page in a frame cannot send the token. */
-export async function signIn(signal?: AbortSignal): Promise<void> { await request('/api/session', signal, 'POST'); }
+/** Exchanges the launch token for the session that embedded widget pages need: a page in a frame cannot send the token. Returns the username. */
+export async function signIn(signal?: AbortSignal): Promise<string> { return (await (await request('/api/session', signal, 'POST')).json()).username; }

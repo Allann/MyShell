@@ -6,7 +6,10 @@ namespace MyShell.Runtime;
 public sealed record Viewer(string Subject, string Username, string? Email, bool PlatformAdministrator)
 {
     /// <summary>Whoever holds the launch token on a personal PC. The subject is the one People and Leave already store for them.</summary>
-    public static readonly Viewer LocalOwner = new("administrator", "administrator", null, PlatformAdministrator: true);
+    public static readonly Viewer LocalOwner = new("administrator", "administrator", null, PlatformAdministrator: true) { IsLocalOwner = true };
+
+    /// <summary>True only for <see cref="LocalOwner"/>: nobody who signs in to a shared installation can be marked as one.</summary>
+    public bool IsLocalOwner { get; private init; }
 }
 
 /// <summary>The only place identity headers for widgets are written.</summary>
@@ -23,6 +26,7 @@ public static class WidgetIdentity
         yield return new(IdentityHeaders.Username, Uri.EscapeDataString(viewer.Username));
         if (viewer.Email is { } email) yield return new(IdentityHeaders.Email, Uri.EscapeDataString(email));
         yield return new(IdentityHeaders.Role, viewer.PlatformAdministrator ? IdentityHeaders.AdministratorRole : IdentityHeaders.UserRole);
+        if (viewer.IsLocalOwner) yield return new(IdentityHeaders.LocalOwner, "true");
     }
 
     /// <summary>Replaces whatever identity a client claimed with the verified one.</summary>

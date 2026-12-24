@@ -41,6 +41,12 @@ test("people without HR rights get no New person button, and the viewer is named
   assert.match(html, /data-action="new-request"/);
 });
 
+test("the local owner is told why they have HR rights, and may add people", () => {
+  const html = renderPeople({ ...base, me: { subject: "administrator", hrRights: true, localOwner: true, bootstrap: false, person: null } });
+  assert.match(html, /Local owner with HR rights/);
+  assert.match(html, /data-action="new-person"/);
+});
+
 test("bootstrap mode and unlinked logins are explained", () => {
   assert.match(renderPeople({ ...base, me: { subject: "installer", hrRights: true, bootstrap: true, person: null } }), /Bootstrap mode/);
   assert.match(renderPeople({ ...base, me: { subject: "x", hrRights: false, person: null } }), /not linked to a person/);

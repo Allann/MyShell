@@ -19,7 +19,7 @@ test('the shell starts a session before it loads widgets, so their embedded page
   await page.route('**/api/**', route => {
     const request = route.request();
     calls.push(`${request.method()} ${new URL(request.url()).pathname} ${request.headers().authorization}`);
-    return request.method() === 'POST' ? route.fulfill({ status: 204 })
+    return request.method() === 'POST' ? route.fulfill({ json: { username: 'administrator' } })
       : route.fulfill({ json: { widgets: [], logs: [], revision: 0, broker: 'none', events: [] } });
   });
   await page.goto('/#token=bootstrap-secret');
@@ -30,9 +30,19 @@ test('the shell starts a session before it loads widgets, so their embedded page
 test('the shell signs in again when it reconnects, because a restarted runtime has no sessions', async ({ page }) => {
   let sessions = 0;
   await page.route('**/api/**', route => {
-    if (route.request().method() === 'POST') { sessions++; return route.fulfill({ status: 204 }); }
+    if (route.request().method() === 'POST') { sessions++; return route.fulfill({ json: { username: 'administrator' } }); }
     return route.fulfill({ json: { widgets: [], logs: [], revision: 0, broker: 'none', events: [] } });
   });
   await page.goto('/#token=bootstrap-secret');
   await expect.poll(() => sessions, { timeout: 15_000 }).toBeGreaterThan(1);
 });
+
+for (const layout of ['classic', 'spatial']) {
+  test(`the ${layout} layout shows who is signed in`, async ({ page }) => {
+    await page.addInitScript(value => localStorage.setItem('shell-layout', value), layout);
+    await page.route('**/api/**', route => route.request().method() === 'POST' ? route.fulfill({ json: { username: 'sam.lee' } })
+      : route.fulfill({ json: { widgets: [], logs: [], revision: 0, broker: 'none', events: [] } }));
+    await page.goto('/#token=bootstrap-secret');
+    await expect(page.getByText('Signed in as sam.lee')).toBeVisible();
+  });
+}

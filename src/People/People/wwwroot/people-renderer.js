@@ -38,7 +38,7 @@ export function renderPeople(state) {
 function viewer(me) {
   if (!me) return "";
   const who = me.person ? e(me.person.displayName) : `${e(me.subject ?? "Anonymous")} <span class="hint">(not linked to a person)</span>`;
-  const role = me.bootstrap ? badge("Bootstrap mode: installing administrator with HR rights", "bootstrap") : me.hrRights ? badge("HR", "hr") : "";
+  const role = me.localOwner ? badge("Local owner with HR rights", "hr") : me.bootstrap ? badge("Bootstrap mode: installing administrator with HR rights", "bootstrap") : me.hrRights ? badge("HR", "hr") : "";
   return `<span class="viewer">Signed in as ${who} ${role}</span>`;
 }
 

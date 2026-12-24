@@ -5,6 +5,7 @@ import { request, signIn } from './runtime';
 export function useRuntime() {
   const [snapshot, setSnapshot] = useState<Snapshot>({ widgets: [], logs: [], revision: 0, broker: 'none', events: [] });
   const [connectionError, setConnectionError] = useState('');
+  const [username, setUsername] = useState('');
   useEffect(() => {
     const controller = new AbortController();
     let connected = false;
@@ -13,7 +14,7 @@ export function useRuntime() {
     let streamTimer: ReturnType<typeof setTimeout>;
     /** Sessions end when the runtime restarts, so the shell signs in again each time it connects. Polling reports a failure. */
     async function connect() {
-      try { await signIn(controller.signal); } catch { /* reported by poll */ }
+      try { setUsername(await signIn(controller.signal)); } catch { /* reported by poll */ }
     }
     async function poll() {
       if (!connected) {
@@ -52,5 +53,5 @@ export function useRuntime() {
     void connect().then(poll).then(stream);
     return () => { controller.abort(); clearTimeout(pollTimer); clearTimeout(streamTimer); };
   }, []);
-  return { snapshot, connectionError };
+  return { snapshot, connectionError, username };
 }

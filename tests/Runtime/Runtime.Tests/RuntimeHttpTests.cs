@@ -13,6 +13,8 @@ public class RuntimeHttpTests
             .UseSetting("Shell:Token", "test-secret")
             .UseSetting("Shell:Connection", PodmanFixture.Connection)
             .UseSetting("Shell:Origin", "http://localhost")
+            // Test classes run at the same time; a shared cache would share their secrets and installed widgets.
+            .UseSetting("Shell:CacheFolder", Path.Combine(AppContext.BaseDirectory, "artifacts", "cache", Guid.NewGuid().ToString("N")))
             .UseSetting("Shell:ApprovedFolder", folder ?? Path.Combine(Path.GetTempPath(), "myshell-" + Guid.NewGuid().ToString("N"))));
 
     [Theory]

@@ -14,8 +14,8 @@ Open the launch URL the runtime prints, as before (see [[Shell Usage]]).
 The shell exchanges its launch token for a session, and you are the local owner in the shell and every widget.
 
 - Your login subject is `administrator`, so data People and Leave already hold for you stays yours, if the widget keeps its data. In the Default scenario a changed widget starts empty (see [[Default Scenario Usage]]).
-- Nothing in the shell shows who you are yet. People shows "Signed in as administrator".
-- If Organisation already names HR people, you have no HR rights in People, even when People is empty: **New person** and the editing buttons are hidden. Loading the sample brings the people back, not the rights.
+- The shell shows "Signed in as administrator": in the header, or in the menu bar of the spatial layout.
+- You always have HR rights in People, even when other people hold `HR`. Leave differs: you are its HR administrator only until someone holds `HR`.
 - Opening a widget's address without going through the shell first shows nothing: the runtime answers 401.
 - Restarting the runtime ends the session. The shell signs in again when it reconnects; reload a widget that still shows nothing.
 - Shell and widgets share one session per browser. Close the browser to end it.
@@ -36,6 +36,7 @@ When the runtime starts a widget it gives it a secret, and the widget then ignor
 
 - Reference `src/Platform/Widget.Identity` and call `app.UseWidgetIdentity(hosting)` before anything that serves a response.
 - `HttpContext.GetCaller()` returns the signed-in user, the runtime itself, or a standalone caller.
+- `IsLocalOwner` is true only on a personal PC. Do not use the platform role for data rights.
 - Only `Subject` identifies a person. Username and email are for display.
 - Mark snapshots and facts with `.ForTheRuntimeOnly()`: they skip the widget's own visibility rules.
 - Health and the manifest stay open, because the runtime reads them before the widget is ready.

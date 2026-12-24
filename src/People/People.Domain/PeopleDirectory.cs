@@ -4,11 +4,14 @@ namespace MyShell.PeopleDomain;
 
 /// <summary>
 /// Who is asking, as at a date: their login subject, the person it links to, and whether they hold HR rights,
-/// either through the <c>HR</c> designation or as the installing administrator in bootstrap mode.
+/// either through the <c>HR</c> designation, as the installing administrator in bootstrap mode, or as the owner of a
+/// personal PC, where nobody else can sign in to use them.
 /// </summary>
 public sealed record Access(LoginSubject? Subject, PersonId? Self, bool IsHr, bool IsBootstrapAdministrator, DateOnly Today)
 {
-    public bool HasHrRights => IsHr || IsBootstrapAdministrator;
+    public bool IsLocalOwner { get; init; }
+
+    public bool HasHrRights => IsHr || IsBootstrapAdministrator || IsLocalOwner;
 }
 
 /// <summary>Everything People holds, as one immutable value behind <see cref="PeopleDirectory"/>.</summary>
