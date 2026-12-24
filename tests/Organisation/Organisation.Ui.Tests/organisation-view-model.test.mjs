@@ -349,3 +349,17 @@ test("someone who may change Organisation gets the form", async () => {
 
   assert.equal(vm.state.editor.resource, "units");
 });
+
+test("typing in a form keeps the draft without redrawing the form under the cursor", async () => {
+  const vm = new OrganisationViewModel(fakeService(), { today: "2026-12-09" });
+  await vm.initialize();
+  vm.newRecord("units");
+  let redraws = 0;
+  vm.subscribe(() => redraws++);
+  redraws = 0;
+
+  vm.updateField("name", "Payroll");
+
+  assert.equal(vm.state.editor.draft.name, "Payroll");
+  assert.equal(redraws, 0);
+});

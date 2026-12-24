@@ -233,7 +233,7 @@ Slice 3, 2026-12-24, Windows 11, real Podman and Chrome.
 - No C# method changed here scores above CRAP 30.
 - The new screens were also checked in Chrome against People and Organisation running with the runtime's identity headers.
 - Found by that check and fixed in People: every keystroke redrew the page and put the cursor back at the start, so "lee" was typed as "eel".
-  **Open:** Leave and Organisation have the same defect, confirmed in Chrome the same day ("Payroll" becomes "lloryaP"). It is older than this slice and not fixed yet.
+  ~~Leave and Organisation have the same defect, confirmed in Chrome the same day ("Payroll" becomes "lloryaP").~~ Fixed in Leave and Organisation the same day: typing no longer redraws a form, only Leave's balance preview.
 - Added while building: People's own page says who made a request by name, because on a shared installation the login is only an id.
 - Loading test data (`POST /api/sample`) now needs the same right as any other change.
 - The two `tools.spec.ts` failures recorded under slice 1 remain.

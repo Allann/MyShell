@@ -228,3 +228,35 @@ test("a failed load shows the error and stops loading", async () => {
   assert.equal(vm.state.error, "Leave service unavailable.");
   assert.equal(vm.state.busy, false);
 });
+
+// ---- Typing --------------------------------------------------------------------------------
+
+/** What each notification after now says has changed. */
+function changesFrom(vm) {
+  const changes = [];
+  vm.subscribe((_, changed) => changes.push(changed));
+  changes.length = 0;
+  return changes;
+}
+
+test("typing in a form keeps the draft without redrawing the form under the cursor", async () => {
+  const vm = await ready(fakeService({ me: () => hrMe }), { view: "administration" });
+  vm.openEditor("type", "ANNUAL");
+  const changes = changesFrom(vm);
+
+  await vm.updateField("name", "Holiday");
+
+  assert.equal(vm.state.editor.draft.name, "Holiday");
+  assert.deepEqual(changes, []);
+});
+
+test("typing in the request form says that only the preview changed", async () => {
+  const vm = await ready();
+  vm.newRequest();
+  const changes = changesFrom(vm);
+
+  await vm.updateField("partDayHours", "3.5");
+
+  assert.equal(vm.state.editor.draft.partDayHours, "3.5");
+  assert.deepEqual(changes, [{ preview: { deduction: 38, projectedBalance: 82, remaining: 44 }, previewError: null }]);
+});
