@@ -170,7 +170,7 @@ This runs the domain, infrastructure, HTTP and UI suites from clean builds.
 
 ## Limitations
 
-- Only the local owner can sign in until Keycloak sign-in exists (see "Who you are").
+- ~~Only the local owner can sign in until Keycloak sign-in exists (see "Who you are").~~ People can sign in to a shared installation since 2026-12-24, but nobody's login is linked to a person yet (authentication slice 3).
 - ~~Organisation's facts come from the sample and tests, not events (slice 2).~~
   Delivered by slice 2 (above).
 - No `myshell.person` context, intents or profile panels from other widgets.
