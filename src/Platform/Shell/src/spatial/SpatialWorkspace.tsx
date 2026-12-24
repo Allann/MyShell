@@ -7,6 +7,8 @@ import { Inspector } from '../Inspector';
 import type { PresentationBridge } from '../presentationBridge';
 import { describeOutcome } from '../usePresentationBridge';
 import { enablement, navigation, openView, visibleCommands, type Selection } from '../workspace';
+import type { Session } from '../runtime';
+import { SignedInAs } from '../SignedInAs';
 import type { useDevTools } from '../useDevTools';
 import {
   arrange, beginDrag, bringToCentre, close, dockActivate, dockGroups, dragTo, drop, minimise, pickView, raise, resize,
@@ -26,7 +28,8 @@ type Props = {
   snapshot: Snapshot;
   widgets: Widget[];
   connectionError: string;
-  username: string;
+  session: Session | null;
+  onSignOut: () => void;
   tools: ReturnType<typeof useDevTools>;
   info: ScreenInfo;
   setting: LayoutSetting;
@@ -41,7 +44,7 @@ type Stored = SavedSetup & { setup: string };
 
 const visible = (window: WindowState | undefined) => !!window && !window.closed && window.minimised === null;
 
-export function SpatialWorkspace({ snapshot, widgets, connectionError, username, tools, info, setting, onSetting, selected, onSelect }: Props) {
+export function SpatialWorkspace({ snapshot, widgets, connectionError, session, onSignOut, tools, info, setting, onSetting, selected, onSelect }: Props) {
   const entries = useMemo(() => navigation(widgets), [widgets]);
   const keyList = entries.map(entry => entry.key).join('\n');
   const segments = useMemo(() => coveredMonitors(info), [info]);
@@ -223,9 +226,9 @@ export function SpatialWorkspace({ snapshot, widgets, connectionError, username,
       </> : <span className="sw-muted">Open a widget from the dock</span>}
       <span className="sw-spacer" />
       <span className="sw-muted">{segments.length > 1 ? `${segments.length} monitors${info.monitors ? '' : ' (estimated)'}` : 'One display'}</span>
-      {username && <span className="sw-muted">Signed in as {username}</span>}
+      <SignedInAs session={session} className="sw-muted" onSignOut={onSignOut} />
       <LayoutSelect setting={setting} onChange={onSetting} />
-      <button aria-pressed={tools.open} onClick={tools.toggle}>Developer tools</button>
+      {tools.allowed && <button aria-pressed={tools.open} onClick={tools.toggle}>Developer tools</button>}
     </div>
 
     {shown.map(entry => {
