@@ -1,5 +1,5 @@
 import { test, expect, type Locator, type Page } from '../../../src/Platform/Shell/node_modules/@playwright/test';
-import { calculator, calendars, presentationPage } from './fixtures';
+import { calculator, calendars, presentationPage, localOwner } from './fixtures';
 
 type Monitor = { left: number; top?: number; width: number; height: number; label: string; devicePixelRatio?: number };
 type ScreenSetup = {
@@ -58,6 +58,7 @@ async function openShell(page: Page, setup: ScreenSetup, widgets: object[] = [ca
   }, setup);
   let current = widgets;
   await page.route('**/api/changes', route => route.abort());
+  await page.route('**/api/session', route => route.fulfill({ json: localOwner }));
   await page.route('**/api/snapshot', route => route.fulfill({ json: { widgets: current, logs: [], revision: Date.now(), broker: 'none', events: [] } }));
   await page.route('https://calendars.dev.localhost:7443/**', route => route.fulfill({ contentType: 'text/html', body: presentationPage('acknowledge') }));
   await page.route('https://calculator.dev.localhost:7443/**', route => route.fulfill({ contentType: 'text/html', body: presentationPage('acknowledge') }));

@@ -1,6 +1,6 @@
 # Authentication
 
-Status: Agreed, 2026-12-24; slice 1 developed 2026-12-24, its automated checks pass; slices 2 and 3 not started.
+Status: Agreed, 2026-12-24; slice 1 developed 2026-12-24, its automated checks pass; slice 2 developed 2026-12-24, its automated checks pass and the manual pass with a real passkey is pending; slice 3 not started.
 ~~Draft proposal, 2026-12-24; not agreed.~~
 The owner confirmed the whole draft, including the items proposed while writing it up, on 2026-12-24 ("yes, agreed, mark it confirmed but skip the spike. we have done KeyCloak before").
 
@@ -197,6 +197,27 @@ Slice 1, 2026-12-24, Windows 11, real Podman and Chrome.
 - Two `tools.spec.ts` shell tests fail with and without this change.
 - The shell also refuses its API to requests announcing a widget's origin, reads included, because widget pages now share the session cookie.
 - Fixed on the way: the unhealthy fault fixture could be built healthy, because Podman's build cache ignores the build argument; and `platform.spec.ts` expected 9 commands where Calendar declares 10.
+
+Slice 2, 2026-12-24, Windows 11, real Podman, Chrome and Keycloak 26.8.4.
+
+| Criterion | Evidence |
+| --- | --- |
+| AC-9 | `SharedOptionsTests` |
+| AC-10, AC-11, AC-14 | `keycloak.spec.ts` (real Keycloak, mail server, HTTPS runtime and Calculator container, with Chrome's virtual passkey device); `SharedModeTests` |
+| AC-12 | `SharedModeTests`, with a controlled clock |
+| AC-13 | `SharedModeTests`; `keycloak.spec.ts` for a role change and a disabled account on an open page |
+| AC-15 | `SharedModeTests`; `session.spec.ts` and `keycloak.spec.ts` for the shell |
+| AC-16 | `SharedModeTests`; `keycloak.spec.ts` for page scripts and the runtime's log |
+
+- Found by the real-browser test and fixed: Chrome showed its stored copy of a widget page after sign-out, without asking the runtime; and the runtime's request log held Keycloak's one-time sign-in code.
+- `Runtime.Tests` 143 of 143; `EventDelivery.EndToEnd` 5 of 5; `Runtime.Acceptance` 69 passed, 15 skipped; `keycloak.spec.ts` 4 of 4; the other widget, domain and architecture suites pass.
+- **Open:** `Calendars.Acceptance` 137 of 139, twice. Both failures are one browser test ("bundled bridge"), the one that timed out once during slice 1. It runs Calendar without the runtime, and slice 2 changes no Calendar file. The likely cause, from reading the code: Calendar rebuilds its whole page on each change, so a click made while a search refresh arrives is lost. Not fixed here.
+- No C# method changed here scores above CRAP 30.
+- The two `tools.spec.ts` failures recorded under slice 1 remain.
+- Pending: the manual pass with a real passkey, and a look at the setup steps in Keycloak's console.
+
+To run the real-Keycloak test, start Podman, build the runtime, then in `src/Platform/Shell`: `$env:SHELL_KEYCLOAK = "1"; npx playwright test keycloak.spec.ts`.
+It creates and removes its own containers, and takes about 3 minutes.
 
 ## Usage guide
 

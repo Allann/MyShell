@@ -37,3 +37,6 @@ export const calendars = {
   container: 'owned-calendars', image: 'localhost/owned-calendars:installed', releasePath: 'approved/calendars',
   manifest: calendarsManifest, error: null,
 };
+
+/** What the runtime says about the owner of a personal PC, who may use the developer tools. */
+export const localOwner = { username: 'administrator', platformAdministrator: true, canSignOut: false };

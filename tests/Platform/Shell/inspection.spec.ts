@@ -1,8 +1,9 @@
 import { test, expect } from '../../../src/Platform/Shell/node_modules/@playwright/test';
-import { calculator } from './fixtures';
+import { calculator, localOwner } from './fixtures';
 
 test('inspection markers expose contribution metadata without blocking controls', async ({ page }) => {
   await page.route('**/api/changes', route => route.abort());
+  await page.route('**/api/session', route => route.fulfill({ json: localOwner }));
   await page.route('**/api/snapshot', route => route.fulfill({ json: { widgets: [calculator], logs: [], revision: 1, broker: 'none', events: [] } }));
   await page.route('https://calculator.dev.localhost:7443/', route => route.fulfill({ body: '<h1>Calculator</h1>', contentType: 'text/html' }));
   await page.goto('/');
