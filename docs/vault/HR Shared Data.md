@@ -55,6 +55,6 @@ flowchart LR
 | Leave | People and Organisation | Leave actions and the leave panels they would show |
 
 Open: authorization and roles; ~~snapshot mechanics~~ (agreed 2026-12-09 in the [event-delivery agreement](../features/event-delivery.md): runtime-relayed snapshot with a `sequence` position, once per source); how erasure is verified (the erasure rule itself is in [[Data Sharing]]).
-See the [People](../features/people-widget.md), [Organisation](../features/organisation-widget.md) and [Leave](../features/leave-widget.md) drafts.
+See the [People](../features/people-widget.md), [Organisation](../features/organisation-widget.md) and [Leave](../features/leave-widget.md) specifications (all agreed; Leave on 2026-12-19).
 
 [[HR Widget Catalogue]] · [[Shared Context]] · [[Widget Cooperation]] · [[Events and Commands]]

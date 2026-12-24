@@ -1,0 +1,50 @@
+using MyShell.EventDelivery;
+using MyShell.LeaveDomain;
+using MyShell.LeaveInfrastructure;
+
+namespace MyShell.Leave;
+
+public static class LeaveEndpoints
+{
+    public static IServiceCollection AddLeave(this IServiceCollection services)
+    {
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton(provider => LeaveSettings.From(provider.GetRequiredService<IConfiguration>()));
+        services.AddScoped(provider => new SqliteLeaveStore(DatabasePath(provider), provider.GetRequiredService<TimeProvider>()));
+        services.AddHostedService(provider => new AccrualPosting(new SqliteLeaveStore(DatabasePath(provider), provider.GetRequiredService<TimeProvider>()), provider.GetRequiredService<TimeProvider>()));
+        // Publishes Leave's facts from its outbox; slice 1 consumes nothing, and works standalone without a broker.
+        return services.AddEventDelivery(LeaveDefinition.Manifest.Id, provider => () => SqliteLeaveStore.Connect(DatabasePath(provider)));
+    }
+
+    private static string DatabasePath(IServiceProvider provider) =>
+        provider.GetRequiredService<IConfiguration>()["LEAVE_DATA_PATH"] ?? Path.Combine(AppContext.BaseDirectory, "artifacts", "leave.db");
+
+    public static WebApplication MapLeave(this WebApplication app)
+    {
+        app.UseDefaultFiles();
+        app.UseStaticFiles();
+        app.MapGet("/views/{view}", (string view) => LeaveDefinition.Manifest.Views.Any(v => v.Id == view)
+            ? Results.File(Path.Combine(app.Environment.WebRootPath!, "index.html"), "text/html")
+            : Results.NotFound());
+        app.MapGet("/widget.json", () => Results.Json(LeaveDefinition.Manifest));
+        app.MapGet("/presentation/bootstrap", (IConfiguration configuration) => Results.Ok(new { shellOrigin = MyShell.WidgetContracts.PresentationOrigin.Normalize(configuration["MYSHELL_SHELL_ORIGIN"]) }));
+        app.MapGet("/health", (EventStatus events) => Results.Ok(new { events = events.State }));
+        LeaveApi.MapApi(app);
+        return app;
+    }
+}
+
+/// <summary>Posts accrual for ended months when Leave starts and every hour after; posting again with nothing new adds nothing.</summary>
+internal sealed class AccrualPosting(SqliteLeaveStore store, TimeProvider clock) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromHours(1), clock);
+        do
+        {
+            var today = DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
+            await store.ChangeAsync(book => new Result<LeaveBook>.Accepted(book.PostAccrual(today)), stoppingToken);
+        }
+        while (await timer.WaitForNextTickAsync(stoppingToken));
+    }
+}

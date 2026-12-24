@@ -1,8 +1,31 @@
 # Leave widget
 
-Status: Draft proposal, 2026-12-07.
-Not agreed.
-Discovery questions remain open, and nothing here authorizes implementation.
+Status: Agreed, 2026-12-19; slice 1 developed 2026-12-19, its automated checks pass; runs in the Default scenario; check in Chrome inside the shell pending.
+~~Agreed, 2026-12-19; slice 1 in progress.~~
+~~Draft proposal, 2026-12-07; not agreed.~~
+The owner confirmed shared understanding of slice 1 ("yes, confirmed") on 2026-12-19, after ten questions, each answered "yes, as recommended".
+The proposed acceptance criteria, edge cases and dependency table below are agreed as drafted, with the dated decisions recorded alongside them.
+
+## Delivery slices
+
+Decided 2026-12-19 ("yes, as recommended"):
+- **Slice 1, Leave standalone**, built like [Organisation's slice 1](organisation-widget.md) and [People's slice 1](people-widget.md): widget-owned storage, an outbox with published events, headless capabilities and views.
+  Its People, Organisation and Calendar replicas are fed by test fakes and sample data.
+  It covers leave types, work arrangements, FTE-pro-rated accrual, the balance ledger, full and part-day requests with holiday exclusion, approval and fallback approvers, the request state machine, the edge cases, "my leave", the manager's queue and "who's away".
+  Targets AC-2 to AC-9.
+  Slice 1 views and sample, decided 2026-12-19 ("yes, as recommended"), each view with Refresh and New commands:
+  1. **My leave**: balances and projected balances per type, ledger entries and own requests; **New request** shows the projected balance and deduction before submitting; the requester may cancel their pending requests and approved leave that has not started.
+  2. **Approvals**: requests where the viewer is an approver (including job-share and fallback); HR administrators also see requests with no manager; Approve, or Decline with a required reason.
+  3. **Who's away**: a unit and date range, listing the unit's people (from replicated placements) with approved and pending leave, marked as such.
+  4. **Leave administration** (HR administrator only): leave types (rate, negative limit, active) with revision checks, work arrangements, opening balances and adjustments with a reason, any person's leave, and cancelling any request.
+  A developer-only **Load sample leave** command, adding nothing when rerun, uses Organisation's 25 sample people with the same person ids.
+  It seeds the placement, reporting-line, `HR` designation, work-calendar and identity-link replicas to match the People and Organisation samples.
+  It seeds the calendar replica with working days and holidays for 2026–2028, recorded from Calendar's Australian sample rules.
+  It adds opening balances, a part-timer, a contractor, someone with no manager, a job-shared position, and pending, approved, declined and cancelled requests.
+- **Slice 2, Leave over the broker**: Calendar publishes working days and holidays (it does not yet; see the [Calendar events amendment](calendar-widget.md)), and Leave consumes People, Organisation and Calendar live.
+  Targets AC-1's cross-widget part and AC-11.
+- **Later platform features**: the Balances and Who's away contribution panels (AC-10), shell context and intents.
+  Leave is not complete before then.
 
 ## Problem and outcome
 
@@ -20,18 +43,41 @@ Included:
   First slice, decided 2026-12-08: only the two accruing types, paid annual leave and paid personal/carer's leave.
   The per-occasion and yearly-allowance types (compassionate, unpaid carer's, family and domestic violence, community service, unpaid parental) come in a later slice.
   Each type sets its unit (hours), its accrual rate per year at 1.0 FTE, its accrual frequency, whether it needs approval, and how far the balance may go negative.
-- Work arrangements, owned by Leave: hours per working day for a person.
+- FTE, decided 2026-12-19 ("yes, as recommended"): on each date, a person's FTE is the sum of the FTE shares of their substantive placements in the Organisation replica.
+  Acting placements are ignored; no substantive placement means no accrual that day.
+  Accrual rates are set at 1.0 FTE (for example annual leave at 152 hours a year, 4 weeks of 38 hours) and pro-rated by each day's FTE.
+- Work arrangements, owned by Leave: hours per working day for a person, default 7.6, effective-dated and changed only by the HR administrator.
+  They convert leave days into hours; they do not set FTE.
   The person's calendar comes from Organisation's `workCalendar` fact: the calendar of their primary placement's location.
   ~~A person's calendar owned by Leave.~~ Superseded 2026-12-07 by the location-calendar decision in the [Organisation draft](organisation-widget.md).
 - Balances as a ledger: opening balances, accruals, deductions for leave taken, and manual adjustments with a reason.
   A balance is the sum of its ledger entries.
+  Accrual posting, decided 2026-12-19 ("yes, as recommended"): accrual is calculated daily (that day's FTE × annual rate ÷ days in the year) and posted as one entry per person, type and calendar month, after the month ends.
+  Slice 1 offers only the monthly frequency; the setting stays on the type.
+  Future accrual is projected, never posted: a request's projected balance includes expected accrual to its start date at the FTE known today.
+  A change reaching into a posted month (FTE, start date) adds a correcting entry with a reason; posted entries are never edited.
+  Hours are stored to 4 decimal places and shown to 2.
+  An opening balance is one entry entered by the HR administrator, dated the day Leave starts tracking that person.
 - Requests: full or part days.
+  Part days, decided 2026-12-19 ("yes, as recommended"): a part-day request covers one working day and states hours greater than 0 and less than the person's hours per working day, in 0.25-hour steps.
+  Multi-day requests are whole working days only.
+  A part day on a holiday or non-working weekday is rejected, naming the holiday or saying "not a working day".
+  Overlap is checked by date: any approved or pending leave on that date blocks a part day.
   The deduction is the working days in the range, excluding public and calendar holidays, times hours per day.
   The request shows the projected balance at its start date.
+  Balance checks, decided 2026-12-19 ("yes, as recommended"): the projected balance is the posted balance, plus projected accrual to the start date, minus every approved and pending request of that type not yet deducted.
+  Approval posts the deduction at once, dated the leave's start date; declining or cancelling an approved request reverses it with an offsetting entry.
+  Both types default to a negative-balance limit of 0 hours, which the HR administrator may raise; the limit is checked at submission and again at approval.
 - Approval: requested, then approved, declined or cancelled.
   The approver is the person's manager from Organisation; when a job-shared position gives several managers, any one of them may approve.
   When there is no manager, the request goes to the HR administrator role.
 - Permissions, decided 2026-12-08: managers approve; only the HR administrator role adjusts balances and configures leave types.
+- Viewer and roles, decided 2026-12-19 ("yes, as recommended"), following [People](people-widget.md#delivery-slices): the viewer is the login subject in the `X-MyShell-Subject` header, or the configured installing administrator without it.
+  Subjects map to people through a replica of identity links, fed by sample data and test fakes in slice 1; how it is fed live is decided with the forwarded-identity platform feature.
+  A login with no linked person sees "Your login isn't linked to a person".
+  Managers come from the replicated reporting lines (including acting and job-shared managers); the HR administrator role is held by people with Organisation's `HR` designation.
+  Until anyone holds `HR`, the installing administrator acts as HR administrator (bootstrap mode, as in People).
+  Until forwarded identity exists anyone reaching Leave can claim any subject, so authorization must exist before a shared backend holds real leave data.
 - Self-service through the user's own person context ("who am I"): my balances and my requests.
   A manager's queue.
   A team "who's away" view for a unit.
@@ -107,6 +153,14 @@ Follows [HR Shared Data](../vault/HR%20Shared%20Data.md).
 
 ## Proposed test boundaries
 
+Slice 1, decided 2026-12-19 ("yes, as recommended"), with code in `src/Leave/` and tests in `tests/Leave/`, written test-first:
+- `Leave.Domain.Tests`: accrual tables (full-time, part-time, mid-month FTE changes, contractor periods, re-hire); deduction tables including AC-4 (24–31 December 2027) on recorded Calendar data; part days, balance and limit checks, overlaps; approver resolution (manager, job share, no manager, self-approval); the request state machine; each edge case driven through replica updates; the sample rules.
+- `Leave.Infrastructure.Tests`: SQLite storage, the outbox (each event once), revision checks, and balance equal to the ledger sum.
+- `Leave.Tests` (HTTP, in-process host): each capability with the viewer header, AC-9's unlinked-login message, HR-only actions refused for others, and payloads matching `docs/events/leave.asyncapi.json`.
+- `Leave.Ui.Tests`: view-models for the four views.
+- Manual: Leave in the Default scenario with the sample loaded, checked in Chrome and recorded under Verification.
+
+Original proposal:
 Headless capability and event tests.
 Table tests for the deduction and accrual calculations, using the real Calendar rules or recorded fixtures.
 State-machine tests for requests.
@@ -121,14 +175,50 @@ View-model tests for my-leave, the approval queue and team views.
 4. ~~Who may approve, adjust balances and configure types?~~ Resolved 2026-12-08: managers approve their team's requests; the HR administrator role adjusts balances and configures leave types.
    The wider role model is still shared with People.
 5. ~~How should non-accruing NES types (per-occasion compassionate leave, a yearly family and domestic violence entitlement, unpaid parental leave) be modelled?~~ Resolved 2026-12-08: deferred; the first slice has only annual and personal/carer's leave, which accrue.
-6. Are casual employees excluded from paid annual and personal/carer's leave, as the NES does?
-7. Long service leave comes from state and territory law, not the NES: is it out of the first slice?
+6. ~~Are casual employees excluded from paid annual and personal/carer's leave, as the NES does?~~ Resolved 2026-12-19 ("yes, as recommended"): people whose employment period is of type employee accrue both types; contractors never accrue and cannot request paid leave, seeing a clear "not eligible" message.
+   People has no casual type yet, so casuals are deferred until it does.
+   After a type change (a new employment period), accrual starts from that period's start date; earlier contractor periods earn nothing.
+7. ~~Long service leave comes from state and territory law, not the NES: is it out of the first slice?~~ Resolved 2026-12-19 ("yes, as recommended"): out of slice 1; a later slice adds it with state and territory rules chosen by the person's location, alongside the deferred per-occasion types.
 
 ## Verification
 
-None.
-This feature is not agreed.
+Slice 1, 2026-12-19, Windows 11, .NET 10, Node 24.18.0.
+`scripts/Test-LeaveQa.ps1` passed from clean builds (evidence under `TestResults/2026-12-19/leave-qa/`):
+
+| Suite | Result |
+| --- | --- |
+| `Leave.Domain.Tests` | 102 of 102 |
+| `Leave.Infrastructure.Tests` | 6 of 6 |
+| `Leave.Tests` (HTTP and AsyncAPI) | 13 of 13 |
+| `Leave.Ui.Tests` (service, view model, renderer) | 27 of 27 |
+
+`Runtime.Tests`' `EveryContainerfileCanCopyItsPublishedArtifacts` failed for Leave's Containerfile until `.containerignore` let `artifacts/leave/` in, then passed.
+
+Criteria, slice 1:
+- AC-1 (headless, fake inputs): the domain and HTTP suites run against builders and the sample, with no other widget.
+  ~~Packaging is scripted (`Prepare-LeaveScenario.ps1`, and Leave joins the Default scenario) but not yet run.~~
+  Packaged 2026-12-19: `Prepare-DefaultScenario.ps1` built and exported the image `localhost/myshell-leave-dev:1.0.0` (283 MB) and approved `leave-641052a5c992`, whose manifest declares the four views, port 8093, `/health` and `/widget.json`.
+  The runtime, started from `debug.env` as the launch entry does, installed it and reported it ready alongside the other four widgets (2026-12-19).
+  Through the shell's ingress: the page loaded; the sample loaded (stream position 61); Liam O'Brien saw his balances; Hannah Scott's queue held Jack Wilson's LR-000001; HR's held Olivia Hart's request with no manager; the administrator, unlinked once HR is held, saw "Your login isn't linked to a person".
+- AC-2: `LeaveTypeTests` (revisions, HR only, invalid values), `RequestTests.An_inactive_leave_type_cannot_be_requested`, and the HTTP test `Only_hr_administrators_configure_types_and_balances`.
+- AC-3: `AccrualTests` (FTE, part-time, mid-month changes, leap year, contractor periods, acting placements) and `LedgerTests` (monthly posting once, corrections, the balance equals the ledger sum); `StoreTests` checks the ledger survives storage.
+- AC-4: `WorkingDayTests` and `RequestTests.A_full_day_request_deducts_its_working_days_that_are_not_holidays_times_hours_per_day`, on Calendar's own 2027 holidays: 24–31 December 2027 is 4 working days, 30.4 hours.
+- AC-5: `RequestTests` (part days, limits with pending requests counted, raising the limit) and `ApprovalTests.The_limit_is_checked_again_at_approval`.
+- AC-6: `ApprovalTests` (manager, job share, no manager goes to HR, no self-approval, manager changes while pending).
+- AC-7: `ApprovalTests` (transitions, decided requests, stale revisions), `FactTests`, and `StoreTests.An_accepted_change_records_its_facts_once_and_in_order`; the AsyncAPI tests check the payloads.
+- AC-8: each edge case has a domain test: retired calendar, overlap, holiday after approval, manager change, departure (`EdgeCaseTests`, `RequestTests`, `ApprovalTests`); crossing an accrual date (`The_projected_balance_includes_accrual_to_the_start_whether_or_not_months_are_posted`).
+- AC-9: `AccessTests`, `ViewTests.A_login_with_no_linked_person_gets_a_clear_rejection_not_an_error`, the HTTP test `A_login_with_no_linked_person_sees_a_clear_message_not_an_error`, and the renderer test for the unlinked message.
+- AC-10 and AC-11: later slices.
+
+How it was built:
+- Domain, infrastructure and UI tests were each seen failing for the behaviour before the code was written.
+- Exception: the HTTP tests went from not compiling straight to passing, because the host was written in the same step; none was seen failing on behaviour. `/api/me`, added later, was.
+- Smoke check, 2026-12-19: the host ran locally with the sample loaded; the page, scripts, styles and bundled SDK were served, and My leave, approvals, units, leave types, people and the request preview returned what the UI reads.
+
+Pending:
+- ~~The runtime installing the packaged image in the Default scenario, and~~ the manual check in Chrome inside the shell.
+- `WhosAway` names a person missing from the People copy "(unknown to People)"; no test covers it.
 
 ## Usage guide
 
-None yet.
+[Leave Usage](../vault/Leave%20Usage.md).

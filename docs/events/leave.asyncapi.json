@@ -1,0 +1,265 @@
+{
+  "asyncapi": "3.0.0",
+  "info": {
+    "title": "Leave events",
+    "version": "1.0.0",
+    "description": "Facts the Leave widget (`leave`) publishes, for later Rostering, Timesheets or an external payroll system. Request facts carry the whole published request; `leave.balanceChanged` carries a person's balance for one leave type. Each change publishes its facts once, through the outbox. A consumer bootstraps from `GET /api/snapshot`: `{ \"requests\": [<published request>], \"balances\": [<published balance>], \"position\": <outbox position> }`, then follows facts after that position. Slice 1 consumes nothing: its People, Organisation and Calendar replicas are fed by the sample."
+  },
+  "defaultContentType": "application/json",
+  "x-consumes": [],
+  "x-snapshot": {
+    "path": "/api/snapshot",
+    "schema": {
+      "type": "object",
+      "required": [
+        "requests",
+        "balances",
+        "position"
+      ],
+      "properties": {
+        "requests": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/PublishedRequest"
+          },
+          "description": "Every request, in request-number order."
+        },
+        "balances": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/PublishedBalance"
+          },
+          "description": "Every person's balance for each leave type with a ledger."
+        },
+        "position": {
+          "type": "integer",
+          "description": "The outbox position the snapshot describes."
+        }
+      }
+    }
+  },
+  "channels": {
+    "leaveRequested": {
+      "address": "leave.requested",
+      "messages": {
+        "leaveRequested": {
+          "$ref": "#/components/messages/leaveRequested"
+        }
+      }
+    },
+    "leaveApproved": {
+      "address": "leave.approved",
+      "messages": {
+        "leaveApproved": {
+          "$ref": "#/components/messages/leaveApproved"
+        }
+      }
+    },
+    "leaveDeclined": {
+      "address": "leave.declined",
+      "messages": {
+        "leaveDeclined": {
+          "$ref": "#/components/messages/leaveDeclined"
+        }
+      }
+    },
+    "leaveCancelled": {
+      "address": "leave.cancelled",
+      "messages": {
+        "leaveCancelled": {
+          "$ref": "#/components/messages/leaveCancelled"
+        }
+      }
+    },
+    "leaveBalanceChanged": {
+      "address": "leave.balanceChanged",
+      "messages": {
+        "leaveBalanceChanged": {
+          "$ref": "#/components/messages/leaveBalanceChanged"
+        }
+      }
+    }
+  },
+  "operations": {
+    "publishLeaveRequested": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/leaveRequested"
+      }
+    },
+    "publishLeaveApproved": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/leaveApproved"
+      }
+    },
+    "publishLeaveDeclined": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/leaveDeclined"
+      }
+    },
+    "publishLeaveCancelled": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/leaveCancelled"
+      }
+    },
+    "publishLeaveBalanceChanged": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/leaveBalanceChanged"
+      }
+    }
+  },
+  "components": {
+    "messages": {
+      "leaveRequested": {
+        "name": "leave.requested",
+        "title": "leave.requested",
+        "summary": "A person requested leave. A type that needs no approval publishes leave.approved straight after.",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "#/components/schemas/PublishedRequest"
+        }
+      },
+      "leaveApproved": {
+        "name": "leave.approved",
+        "title": "leave.approved",
+        "summary": "An approver approved a request, or approved leave was recalculated (a holiday added, or a departure cutting it back) and is published again with a later version.",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "#/components/schemas/PublishedRequest"
+        }
+      },
+      "leaveDeclined": {
+        "name": "leave.declined",
+        "title": "leave.declined",
+        "summary": "An approver declined a pending request.",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "#/components/schemas/PublishedRequest"
+        }
+      },
+      "leaveCancelled": {
+        "name": "leave.cancelled",
+        "title": "leave.cancelled",
+        "summary": "The requester or an HR administrator cancelled a request, or a departure cancelled leave after the last day worked.",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "#/components/schemas/PublishedRequest"
+        }
+      },
+      "leaveBalanceChanged": {
+        "name": "leave.balanceChanged",
+        "title": "leave.balanceChanged",
+        "summary": "A person's ledger for a leave type changed: an opening balance, accrual or its correction, an adjustment, or a deduction or its reversal.",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "#/components/schemas/PublishedBalance"
+        }
+      }
+    },
+    "schemas": {
+      "PublishedRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "version",
+          "number",
+          "person",
+          "type",
+          "from",
+          "to",
+          "partDayHours",
+          "deduction",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The request's entity id (UUIDv7), never shown on screen."
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Grows with every change to the request; consumers ignore a fact whose version they already hold."
+          },
+          "number": {
+            "type": "string",
+            "description": "The business key, such as LR-000123."
+          },
+          "person": {
+            "type": "string",
+            "format": "uuid",
+            "description": "People's id of the person taking leave."
+          },
+          "type": {
+            "type": "string",
+            "description": "The leave type's code: ANNUAL or PERSONAL in slice 1."
+          },
+          "from": {
+            "type": "string",
+            "format": "date",
+            "description": "First day of leave."
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "description": "Last day of leave; cut back to the last day worked on departure."
+          },
+          "partDayHours": {
+            "oneOf": [
+              {
+                "type": "number",
+                "description": "Hours, to 4 decimal places."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Hours taken on a single working day, or null for whole days."
+          },
+          "deduction": {
+            "type": "number",
+            "description": "Hours the request takes from the balance: working days excluding holidays times hours per day, or the part-day hours."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "requested",
+              "approved",
+              "declined",
+              "cancelled"
+            ]
+          }
+        }
+      },
+      "PublishedBalance": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "person",
+          "type",
+          "balance"
+        ],
+        "properties": {
+          "person": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string",
+            "description": "The leave type's code."
+          },
+          "balance": {
+            "type": "number",
+            "description": "The sum of the person's ledger for the type, including approved leave not yet taken."
+          }
+        }
+      }
+    }
+  }
+}
