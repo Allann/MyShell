@@ -4,7 +4,8 @@ namespace MyShell.LeaveDomain;
 
 /// <summary>
 /// Who is asking, as at a date: their login subject, the person it links to, and whether they are an HR administrator,
-/// either through Organisation's <c>HR</c> designation or as the installing administrator in bootstrap mode.
+/// either through Organisation's <c>HR</c> designation, as the installing administrator in bootstrap mode, or as the owner
+/// of a personal PC.
 /// </summary>
 public sealed record Access(LoginSubject? Subject, PersonId? Self, bool IsHrAdministrator, DateOnly Today);
 

@@ -15,7 +15,7 @@ The shell exchanges its launch token for a session, and you are the local owner 
 
 - Your login subject is `administrator`, so data People and Leave already hold for you stays yours, if the widget keeps its data. In the Default scenario a changed widget starts empty (see [[Default Scenario Usage]]).
 - The shell shows "Signed in as administrator": in the header, or in the menu bar of the spatial layout.
-- You always have HR rights in People, even when other people hold `HR`. Leave differs: you are its HR administrator only until someone holds `HR`.
+- You always have HR rights in People and are an HR administrator in Leave, even when other people hold `HR`.
 - Opening a widget's address without going through the shell first shows nothing: the runtime answers 401.
 - Restarting the runtime ends the session. The shell signs in again when it reconnects; reload a widget that still shows nothing.
 - Shell and widgets share one session per browser. Close the browser to end it.

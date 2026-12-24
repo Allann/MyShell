@@ -20,7 +20,12 @@ public sealed record LeaveSettings(LoginSubject? Administrator)
         _ => null,
     };
 
-    public Access AccessFor(LeaveBook book, HttpContext http, DateOnly today) => book.AccessFor(Viewer(http), Administrator, today);
+    /// <summary>The viewer's rights. The owner of a personal PC is always an HR administrator, because nobody else can sign in there.</summary>
+    public Access AccessFor(LeaveBook book, HttpContext http, DateOnly today)
+    {
+        var access = book.AccessFor(Viewer(http), Administrator, today);
+        return http.GetCaller() is Caller.User { IsLocalOwner: true } ? access with { IsHrAdministrator = true } : access;
+    }
 }
 
 /// <summary>Route handlers: thin mappings from requests to the domain, and from results to JSON or ProblemDetails.</summary>

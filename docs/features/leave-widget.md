@@ -77,6 +77,7 @@ Included:
   A login with no linked person sees "Your login isn't linked to a person".
   Managers come from the replicated reporting lines (including acting and job-shared managers); the HR administrator role is held by people with Organisation's `HR` designation.
   Until anyone holds `HR`, the installing administrator acts as HR administrator (bootstrap mode, as in People).
+  The local owner of a personal PC is always an HR administrator (decided 2026-12-24; see [Authentication](authentication.md)).
   Until forwarded identity exists anyone reaching Leave can claim any subject, so authorization must exist before a shared backend holds real leave data.
 - Self-service through the user's own person context ("who am I"): my balances and my requests.
   A manager's queue.
