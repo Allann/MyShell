@@ -1,4 +1,5 @@
 using MyShell.Identity;
+using MyShell.WidgetContracts;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using MyShell.LeaveDomain;
@@ -9,7 +10,7 @@ namespace MyShell.Leave;
 /// <summary>Installation settings: the installing administrator's login subject, the viewer when Leave runs standalone and a request names nobody.</summary>
 public sealed record LeaveSettings(LoginSubject? Administrator)
 {
-    public static LeaveSettings From(IConfiguration configuration) => new(LoginSubject.Parse(configuration["LEAVE_ADMINISTRATOR_SUBJECT"]));
+    public static LeaveSettings From(IConfiguration configuration) => new(LoginSubject.Parse(configuration[IdentityHeaders.AdministratorVariable] ?? configuration["LEAVE_ADMINISTRATOR_SUBJECT"]));
 
     /// <summary>The viewer: whoever the runtime says is signed in. Standalone, it is whoever the request claims, or the administrator.</summary>
     public LoginSubject? Viewer(HttpContext http) => http.GetCaller() switch

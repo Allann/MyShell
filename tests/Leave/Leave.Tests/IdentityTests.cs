@@ -42,4 +42,19 @@ public sealed class IdentityTests : WidgetIdentityContract<MyShell.Leave.Program
         Assert.Equal(hrAdministrator, me["isHrAdministrator"]!.GetValue<bool>());
         Assert.Equal(changing, changed.StatusCode);
     }
+
+    [Theory]
+    [InlineData("an-account-id", true)]
+    [InlineData("administrator", false)]
+    public async Task TheInstallingAdministratorIsTheOneTheRuntimeNames(string subject, bool expected)
+    {
+        using var host = new LeaveHost().WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(
+            new Dictionary<string, string?> { ["MYSHELL_ADMINISTRATOR_SUBJECT"] = "an-account-id", ["LEAVE_ADMINISTRATOR_SUBJECT"] = "administrator" })));
+        using var client = host.CreateClient();
+        client.DefaultRequestHeaders.Add("X-MyShell-Subject", subject);
+
+        var me = (await client.GetFromJsonAsync<JsonObject>("/api/me"))!;
+
+        Assert.Equal(expected, me["isHrAdministrator"]!.GetValue<bool>());
+    }
 }

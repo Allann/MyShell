@@ -8,6 +8,19 @@ namespace MyShell.Runtime;
 public sealed record RegistryState(InstalledWidget[] Widgets, Interaction[] Logs, long Revision, string Broker, ObservedEvent[] Events)
 {
     public RuntimeSnapshot ToContract() => new([.. Widgets.Select(widget => widget.ToStatus())], Logs, Revision, Broker, Events);
+
+    /// <summary>What <paramref name="viewer"/> may see: everything for a platform administrator, and for others only what the shell needs to show widgets.</summary>
+    public RuntimeSnapshot ToContract(Viewer viewer)
+    {
+        var everything = ToContract();
+        return viewer.PlatformAdministrator ? everything : everything with { Widgets = [.. everything.Widgets.Select(WithoutDeployment)], Logs = [], Events = [] };
+    }
+
+    private static WidgetStatus WithoutDeployment(WidgetStatus widget) => widget with
+    {
+        Container = widget.Container is null ? null : "", Image = widget.Image is null ? null : "", ReleasePath = "",
+        Error = widget.Error is null ? null : "This widget is not available.",
+    };
 }
 
 /// <summary>

@@ -36,4 +36,18 @@ public sealed class IdentityTests : WidgetIdentityContract<MyShell.People.Progra
         Assert.Equal((hrRights, hrRights, false), (me["hrRights"]!.GetValue<bool>(), me["localOwner"]!.GetValue<bool>(), me["bootstrap"]!.GetValue<bool>()));
         Assert.Equal(creating, created.StatusCode);
     }
+
+    [Theory]
+    [InlineData("an-account-id", true)]
+    [InlineData("administrator", false)]
+    public async Task TheInstallingAdministratorIsTheOneTheRuntimeNames(string subject, bool expected)
+    {
+        using var host = new PeopleHost(settings: new() { ["MYSHELL_ADMINISTRATOR_SUBJECT"] = "an-account-id", ["PEOPLE_ADMINISTRATOR_SUBJECT"] = "administrator" });
+        using var client = host.CreateClient();
+        client.DefaultRequestHeaders.Add("X-MyShell-Subject", subject);
+
+        var me = (await client.GetFromJsonAsync<JsonObject>("/api/me"))!;
+
+        Assert.Equal(expected, me["hrRights"]!.GetValue<bool>());
+    }
 }

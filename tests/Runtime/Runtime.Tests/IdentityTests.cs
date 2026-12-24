@@ -55,7 +55,7 @@ public class IdentityTests
 
         using var response = await world.Send("POST", IngressWorld.ShellOrigin, "/api/session", bearer: IngressWorld.Token, from: IngressWorld.ShellOrigin);
 
-        Assert.Equal("""{"username":"administrator"}""", await response.Content.ReadAsStringAsync());
+        Assert.Equal("""{"username":"administrator","platformAdministrator":true,"canSignOut":false}""", await response.Content.ReadAsStringAsync());
     }
 
     [Fact]
@@ -195,5 +195,18 @@ public class IdentityTests
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         Assert.Empty(world.WidgetReceived);
+    }
+
+    [Theory]
+    [InlineData("/", "no-cache, private")]
+    [InlineData(IngressWorld.ChoosesItsOwnCaching, "max-age=60")]
+    public async Task ABrowserAsksBeforeShowingAStoredWidgetPageUnlessTheWidgetSaysOtherwise(string path, string expected)
+    {
+        await using var world = await IngressWorld.Start();
+        var session = await world.SignIn();
+
+        using var response = await world.Send("GET", IngressWorld.WidgetOrigin, path, cookie: session);
+
+        Assert.Equal(expected, response.Headers.CacheControl?.ToString());
     }
 }

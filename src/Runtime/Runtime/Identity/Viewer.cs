@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Http.Features;
 using MyShell.WidgetContracts;
 
 namespace MyShell.Runtime;
@@ -10,6 +11,12 @@ public sealed record Viewer(string Subject, string Username, string? Email, bool
 
     /// <summary>True only for <see cref="LocalOwner"/>: nobody who signs in to a shared installation can be marked as one.</summary>
     public bool IsLocalOwner { get; private init; }
+}
+
+public static class ViewerContext
+{
+    /// <summary>Who is asking, once <see cref="ShellIngress"/> has let an API request in.</summary>
+    public static Viewer Viewer(this HttpContext context) => context.Features.GetRequiredFeature<Viewer>();
 }
 
 /// <summary>The only place identity headers for widgets are written.</summary>

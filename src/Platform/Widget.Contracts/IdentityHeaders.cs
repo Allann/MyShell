@@ -30,4 +30,6 @@ public static class IdentityHeaders
 
     /// <summary>The environment variable giving a widget container its own ingress secret.</summary>
     public const string SecretVariable = "MYSHELL_INGRESS_SECRET";
+    /// <summary>The environment variable naming the installing administrator's login subject; it takes the place of a widget's own setting.</summary>
+    public const string AdministratorVariable = "MYSHELL_ADMINISTRATOR_SUBJECT";
 }
