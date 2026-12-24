@@ -40,6 +40,7 @@ To run it on its own, outside the shell:
 
 ```powershell
 $env:ORGANISATION_DATA_PATH = "$PWD/artifacts/organisation-dev.db"
+$env:MYSHELL_STANDALONE = "true"
 dotnet run --project src/Organisation/Organisation
 ```
 

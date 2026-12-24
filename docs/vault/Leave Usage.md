@@ -19,6 +19,7 @@ On its own, from the repository root:
 ```powershell
 $env:LEAVE_DATA_PATH = "$PWD/artifacts/leave-dev.db"
 $env:LEAVE_ADMINISTRATOR_SUBJECT = "administrator"
+$env:MYSHELL_STANDALONE = "true"
 dotnet run --project src/Leave/Leave
 ```
 
@@ -35,10 +36,10 @@ Settings:
 
 ## Who you are
 
-As in [[People Usage]], the shell does not forward a login identity yet:
-- Leave reads the viewer's login subject from the `X-MyShell-Subject` request header.
-- Without the header, the viewer is the installing administrator.
-- **Anyone who can reach the widget can claim any subject.** Don't use it with real HR data on a shared backend.
+In the shell, the runtime tells Leave who is signed in (see [[Authentication Usage]]).
+On a personal PC that is always the local owner, `administrator`, who is also the installing administrator.
+Run on its own with `MYSHELL_STANDALONE=true`, Leave believes the `X-MyShell-Subject` header, and without it the viewer is the installing administrator.
+**Anyone can then claim any subject**, so never do that with real HR data.
 
 `GET /api/me` shows your subject, your linked person (or `null`) and whether you are an HR administrator.
 HR administrators are the people holding the `HR` designation.
@@ -46,9 +47,9 @@ While nobody holds it, the installing administrator is one (bootstrap mode).
 
 A login with no linked person sees "Your login isn't linked to a person" on My leave, not an error.
 
-In the browser you are always the administrator, because a browser sends no header.
+In the browser you are always the administrator.
 After the sample loads someone holds HR, so the administrator has no leave and no HR rights.
-To see what someone else sees, call the API with their subject, for example:
+To see what someone else sees, run Leave on its own and call the API with their subject, for example:
 
 ```powershell
 curl.exe -H "X-MyShell-Subject: liam.obrien" http://localhost:5000/api/my-leave
@@ -135,7 +136,7 @@ Add `-Package` to also publish, containerise and export the release.
 
 ## Limitations
 
-- No forwarded identity (see "Who you are").
+- Only the local owner can sign in until Keycloak sign-in exists (see "Who you are").
 - People, Organisation and Calendar data come from the sample and tests, not events (slice 2).
 - No Balances or Who's away panels in People and Organisation, and no shell context or intents (later).
 - No long service leave, casual employees or per-occasion leave types.

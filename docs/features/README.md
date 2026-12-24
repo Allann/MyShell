@@ -12,6 +12,8 @@ The [Event delivery](event-delivery.md) specification (slice 1: Calendar → Org
 ~~The [Spatial workspace](spatial-workspace.md) specification was agreed on 2026-12-08; implementation is in progress.~~ The [Spatial workspace](spatial-workspace.md) was implemented on 2026-12-08; its automated tests pass and the owner's manual check (AC-20) is pending.
 The [Display setups](display-setups.md) specification (monitor rules, saved places per display setup, Classic's theme in Spatial) was agreed and implemented on 2026-12-10. It changes parts of the spatial workspace's AC-4 to AC-7 and AC-14 to AC-17. Its automated tests pass; the owner's manual check (AC-15) and one implementation-time decision are pending.
 
+The [Authentication](authentication.md) specification was agreed on 2026-12-24; slice 1 (verified identity in local mode) was developed the same day and its automated checks pass.
+
 Before implementation, follow the discovery and confirmation process in [the feature-delivery skill](../../.agents/skills/feature-delivery/SKILL.md), then use [the feature template](../../.agents/skills/feature-delivery/references/feature-template.md).
 
 Specifications track agreed scope, acceptance criteria, test boundaries, verification results, and a link to the feature's usage guide.

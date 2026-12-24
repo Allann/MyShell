@@ -22,6 +22,7 @@ On its own, from the repository root:
 ```powershell
 $env:PEOPLE_DATA_PATH = "$PWD/artifacts/people-dev.db"
 $env:PEOPLE_ADMINISTRATOR_SUBJECT = "administrator"
+$env:MYSHELL_STANDALONE = "true"
 dotnet run --project src/People/People
 ```
 
@@ -41,11 +42,10 @@ Settings:
 
 ## Who you are
 
-The shell does not forward a login identity yet. Until it does:
-- People reads the viewer's login subject from the `X-MyShell-Subject` request header.
-- Without the header, the viewer is the installing administrator.
-- **Anyone who can reach the widget can claim any subject.** Don't use it with real
-  HR data on a shared backend.
+In the shell, the runtime tells People who is signed in (see [[Authentication Usage]]).
+On a personal PC that is always the local owner, `administrator`, who is also the installing administrator.
+Run on its own with `MYSHELL_STANDALONE=true`, People believes the `X-MyShell-Subject` header, and without it the viewer is the installing administrator.
+**Anyone can then claim any subject**, so never do that with real HR data.
 
 `GET /api/me` shows who you are: your subject, your linked person (or `null`),
 whether you have HR rights, and whether you are in bootstrap mode.
@@ -54,9 +54,9 @@ whether you have HR rights, and whether you are in bootstrap mode.
 HR rights, so a fresh installation is usable at once. As soon as anyone holds `HR`,
 the administrator loses them. They return if the HR unit empties.
 
-In the browser you are always the administrator, because a browser sends no header.
+In the browser you are always the administrator.
 So after the sample loads, the views show everyone by name and employee number only.
-To see what someone else sees, call the API with their subject, for example:
+To see what someone else sees, run People on its own and call the API with their subject, for example:
 
 ```powershell
 curl.exe -H "X-MyShell-Subject: grace.okafor" "http://localhost:5000/api/people?text=Jack"
@@ -168,7 +168,7 @@ This runs the domain, infrastructure, HTTP and UI suites from clean builds.
 
 ## Limitations
 
-- No forwarded identity (see "Who you are").
+- Only the local owner can sign in until Keycloak sign-in exists (see "Who you are").
 - ~~Organisation's facts come from the sample and tests, not events (slice 2).~~
   Delivered by slice 2 (above).
 - No `myshell.person` context, intents or profile panels from other widgets.
