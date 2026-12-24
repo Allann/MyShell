@@ -60,6 +60,7 @@ Run them together in the [[Default Scenario Usage|Default scenario]].
   `designation.changed`: manager visibility and HR rights (see [[People Usage]]).
 - **Organisation follows People's** `person.*`: names, dates, departures and
   deletions (see [[Organisation Usage]]).
+- **Leave and Organisation follow People's** `login.linked` and `login.unlinked`: which login is whose (2026-12-24; see [[Authentication Usage]]).
 - **Either order.** Whichever installs second bootstraps from the other's snapshot.
   People's snapshot is paged, so a consumer asks for page 1, 2, … until it has them
   all, then applies them in one transaction from the earliest page's position. The

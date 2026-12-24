@@ -1,6 +1,6 @@
 # Authentication
 
-Status: Agreed, 2026-12-24; slice 1 developed 2026-12-24, its automated checks pass; slice 2 developed 2026-12-24, its automated checks pass and the manual pass with a real passkey is pending; slice 3 not started.
+Status: Agreed, 2026-12-24; slice 1 developed 2026-12-24, its automated checks pass; slice 2 developed 2026-12-24, its automated checks pass and the manual pass with a real passkey is pending; slice 3 developed 2026-12-24, its automated checks pass.
 ~~Draft proposal, 2026-12-24; not agreed.~~
 The owner confirmed the whole draft, including the items proposed while writing it up, on 2026-12-24 ("yes, agreed, mark it confirmed but skip the spike. we have done KeyCloak before").
 
@@ -74,7 +74,10 @@ Found by reading the code on 2026-12-24:
 - **Platform administrator**: also sees the developer tools and runtime log.
   This is enforced by the runtime, not only hidden in the shell.
 - Roles are assigned in Keycloak and grant no HR rights.
-- The installing administrator keeps HR rights only until someone holds the `HR` designation, as now.
+- ~~The installing administrator keeps HR rights only until someone holds the `HR` designation, as now.~~
+  The installing administrator keeps HR rights until someone who holds the `HR` designation also has a linked login, and gets them back if the last such link or designation ends (decided 2026-12-24).
+  Otherwise the first HR designation would leave nobody able to link the first HR login.
+  People, Leave and Organisation all use this rule.
   In People and Leave, the local owner of a personal PC always keeps them, because nobody else can sign in there (decided 2026-12-24).
   The runtime says so with its own header, `X-MyShell-Local-Owner`, never through the platform role.
 - The shell shows who is signed in, in both layouts (decided 2026-12-24).
@@ -89,7 +92,7 @@ Found by reading the code on 2026-12-24:
 ### Changing Organisation and Calendar
 
 - Everyone signed in may read both.
-- HR may change Organisation, and so may the installing administrator until someone holds `HR`.
+- HR may change Organisation, and so may the installing administrator until someone who holds `HR` can sign in (see Platform roles).
 - Platform administrators may change Calendar.
 - Managers cannot change their own teams in Organisation; they ask HR.
 - Without the Organisation rule, anyone could grant themselves HR rights.
@@ -170,6 +173,7 @@ All 2026-12-24:
 - The spike is skipped.
 - In People, the local owner always keeps HR rights, and the shell shows who is signed in ("yes, keep HR rights and add the menu bar name").
 - The same in Leave: the local owner is always an HR administrator ("yes, do the same for Leave").
+- The installing administrator hands over HR rights "when HR can sign in": when someone holding `HR` has a linked login. ~~When someone holds `HR`.~~
 
 ## Verification
 
@@ -215,6 +219,30 @@ Slice 2, 2026-12-24, Windows 11, real Podman, Chrome and Keycloak 26.8.4.
 - No C# method changed here scores above CRAP 30.
 - The two `tools.spec.ts` failures recorded under slice 1 remain.
 - Pending: the manual pass with a real passkey, and a look at the setup steps in Keycloak's console.
+
+Slice 3, 2026-12-24, Windows 11, real Podman and Chrome.
+
+| Criterion | Evidence |
+| --- | --- |
+| AC-17, AC-18, AC-19 | `LoginTests` in `People.Domain.Tests` and `People.Tests`; People and Leave UI tests |
+| AC-20 | `LoginLinkTests` (`EventDelivery.EndToEnd`: real runtime, broker, People, Leave and Organisation containers); `LoginTests` in Leave's suites |
+| AC-21 | `PermissionTests` in `Organisation.Tests` and `Calendars.Tests`, which try every endpoint that is not a read, so a new one can't be forgotten |
+
+- Other results: People 91 domain, 40 HTTP and 42 UI tests; Leave 107 domain, 6 store, 31 HTTP and 27 UI; Organisation 117 domain, 9 store, 35 HTTP and 31 UI; Calendar 113 domain, 69 HTTP and 31 UI, and acceptance 139/139; Runtime 143/143, and acceptance 69 passed with 15 skipped; end to end 6/6; architecture tests pass.
+- Eleven deliberate breaks of the new rules were each caught by a test.
+- No C# method changed here scores above CRAP 30.
+- The new screens were also checked in Chrome against People and Organisation running with the runtime's identity headers.
+- Found by that check and fixed in People: every keystroke redrew the page and put the cursor back at the start, so "lee" was typed as "eel".
+  **Open:** Leave and Organisation have the same defect, confirmed in Chrome the same day ("Payroll" becomes "lloryaP"). It is older than this slice and not fixed yet.
+- Added while building: People's own page says who made a request by name, because on a shared installation the login is only an id.
+- Loading test data (`POST /api/sample`) now needs the same right as any other change.
+- The two `tools.spec.ts` failures recorded under slice 1 remain.
+
+Limitations:
+- People records a login when its owner opens People, not at sign-in, so someone who only opens Leave isn't listed yet. Leave tells them to open People once.
+- A linked login says nothing about whether its Keycloak account still works. If the only linked HR person's account is disabled, nobody can use HR rights until that account is enabled again; keep at least two people in HR.
+- Leave takes only login links from other widgets until its slice 2, so who holds `HR` in Leave still comes from its test data.
+- An Organisation that already followed People before this slice learns only links made afterwards. No shared installation existed then.
 
 To run the real-Keycloak test, start Podman, build the runtime, then in `src/Platform/Shell`: `$env:SHELL_KEYCLOAK = "1"; npx playwright test keycloak.spec.ts`.
 It creates and removes its own containers, and takes about 3 minutes.

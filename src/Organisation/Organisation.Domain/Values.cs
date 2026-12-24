@@ -149,4 +149,16 @@ public readonly record struct Designation
     private Designation(string value) => Value = value;
     public static Designation? Parse(string? value) => string.IsNullOrWhiteSpace(value) || value.Trim().Length > 50 ? null : new(value.Trim().ToUpperInvariant());
     public override string ToString() => Value;
+
+    /// <summary>Human resources: whoever holds it may change Organisation.</summary>
+    public static Designation Hr { get; } = new("HR");
+}
+
+/// <summary>The login identity the ingress forwards. Compared exactly.</summary>
+public readonly record struct LoginSubject
+{
+    public string Value { get; }
+    private LoginSubject(string value) => Value = value;
+    public static LoginSubject? Parse(string? value) => string.IsNullOrWhiteSpace(value) || value.Trim().Length > 200 ? null : new(value.Trim());
+    public override string ToString() => Value;
 }
