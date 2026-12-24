@@ -8,11 +8,11 @@ public static class PeopleDefinition
     private static IReadOnlyList<T> ReadOnly<T>(params T[] items) => Array.AsReadOnly(items);
 
     /// <summary>
-    /// The facts People publishes (see the People agreement's "Publishes"), and what it consumes: Organisation's reporting lines
+    /// The facts People publishes (see the People agreement's "Publishes"), which login HR linked to whom among them, and what it consumes: Organisation's reporting lines
     /// and designations, which feed the Organisation replica behind HR rights and manager visibility.
     /// </summary>
     public static WidgetEvents Events { get; } = new(
-        ReadOnly("person.registered", "person.profileChanged", "person.employmentChanged", "person.departed", "person.deleted"),
+        ReadOnly("person.registered", "person.profileChanged", "person.employmentChanged", "person.departed", "person.deleted", "login.linked", "login.unlinked"),
         ReadOnly(new EventSubscription("organisation", ReadOnly("reportingLine.changed", "designation.changed"))),
         "/api/snapshot");
 

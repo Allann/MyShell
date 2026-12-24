@@ -102,9 +102,29 @@ internal static partial class PeopleApi
 
     private static async Task<IResult> WhoAmI(HttpContext http, IPeopleStore store, PeopleSettings settings, TimeProvider clock, CancellationToken ct)
     {
+        var directory = await RecordSignInAsync(http, store, clock, ct);
+        var access = settings.AccessFor(directory, http, Today(clock));
+        return Json(new { access.Subject, (http.GetCaller() as Caller.User)?.Username, Person = directory.WhoAmI(access), HrRights = access.HasHrRights, access.IsHr, Bootstrap = access.IsBootstrapAdministrator, LocalOwner = access.IsLocalOwner });
+    }
+
+    /// <summary>
+    /// Remembers who signed in, so HR can link them (AC-17). The owner of a personal PC needs no link, the runtime is nobody,
+    /// and standalone nobody signs in. Writes only when there is something new.
+    /// </summary>
+    private static async Task<PeopleDirectory> RecordSignInAsync(HttpContext http, IPeopleStore store, TimeProvider clock, CancellationToken ct)
+    {
+        var directory = await store.ReadAsync(ct);
+        if (http.GetCaller() is not Caller.User { IsLocalOwner: false } user || LoginSubject.Parse(user.Subject) is not { } subject) return directory;
+        PeopleDirectory Record(PeopleDirectory current) => current.SignedIn(subject, user.Username, user.Email, clock.GetUtcNow());
+        if (ReferenceEquals(Record(directory), directory)) return directory;
+        return await store.ChangeAsync(d => new Result<PeopleDirectory>.Accepted(Record(d)), ct) is Result<PeopleDirectory>.Accepted { Value: var recorded } ? recorded : directory;
+    }
+
+    private static async Task<IResult> ListUnlinkedLogins(HttpContext http, IPeopleStore store, PeopleSettings settings, TimeProvider clock, CancellationToken ct)
+    {
         var directory = await store.ReadAsync(ct);
         var access = settings.AccessFor(directory, http, Today(clock));
-        return Json(new { access.Subject, Person = directory.WhoAmI(access), HrRights = access.HasHrRights, access.IsHr, Bootstrap = access.IsBootstrapAdministrator, LocalOwner = access.IsLocalOwner });
+        return access.HasHrRights ? Json(new { Items = directory.UnlinkedLogins(access) }) : Rejected(Rejection.Forbidden);
     }
 
     // ---- Requests ------------------------------------------------------------------------
@@ -112,7 +132,8 @@ internal static partial class PeopleApi
     private static async Task<IResult> ListRequests(HttpContext http, IPeopleStore store, PeopleSettings settings, TimeProvider clock, CancellationToken ct)
     {
         var directory = await store.ReadAsync(ct);
-        return Json(new { Items = directory.Requests(settings.AccessFor(directory, http, Today(clock))) });
+        var requests = directory.Requests(settings.AccessFor(directory, http, Today(clock)));
+        return Json(new { Items = requests, Requesters = requests.Select(r => r.Requester).Distinct().ToDictionary(r => r.Value, r => directory.NameOf(r) ?? r.Value) });
     }
 
     private static Task<IResult> SubmitRequest(PersonInput input, HttpContext http, IPeopleStore store, PeopleSettings settings, TimeProvider clock, CancellationToken ct)
@@ -173,8 +194,10 @@ internal static partial class PeopleApi
             ? Problem(400, "validation_failed", "limit must be between 1 and 500.")
             : Json(new { Items = (await store.FactsAfterAsync(after ?? 0, limit ?? 100, ct)).Select(f => new { f.Position, f.Type, f.Recorded, Data = JsonNode.Parse(f.Data) }) });
 
-    private static async Task<IResult> LoadSample(IPeopleStore store, PeopleSettings settings, TimeProvider clock, CancellationToken ct) =>
-        await store.ChangeAsync(d => Numbered(d, settings).WithSamplePeople(Today(clock)), ct) switch
+    private static async Task<IResult> LoadSample(HttpContext http, IPeopleStore store, PeopleSettings settings, TimeProvider clock, CancellationToken ct) =>
+        await store.ChangeAsync(d => http.GetCaller() is Caller.Standalone || settings.AccessFor(d, http, Today(clock)).HasHrRights
+            ? Numbered(d, settings).WithSamplePeople(Today(clock))
+            : new Result<PeopleDirectory>.Rejected(Rejection.Forbidden), ct) switch
         {
             Result<PeopleDirectory>.Accepted { Value: var d } => Json(new { People = d.ToDocument().People.Count, Facts = (await store.SnapshotAsync(1, 1, ct)).Position }),
             Result<PeopleDirectory>.Rejected { Reason: var reason } => Rejected(reason),

@@ -17,7 +17,8 @@ public sealed record DirectoryDocument(
     EmployeeNumbering Numbering,
     IReadOnlyList<ReportingLineDocument> ReportingLines,
     IReadOnlyList<DesignationDocument> Designations,
-    bool FedByOrganisation = false);
+    bool FedByOrganisation = false,
+    IReadOnlyList<SeenLogin>? Logins = null);
 
 public sealed partial class PeopleDirectory
 {
@@ -29,7 +30,8 @@ public sealed partial class PeopleDirectory
         state.Numbering,
         [.. state.Organisation.ReportingLines.SelectMany(l => l.Value.Select(d => new ReportingLineDocument(l.Key, d.Effective, d.Value)))],
         [.. state.Organisation.Designations.SelectMany(h => h.Value.Select(d => new DesignationDocument(h.Key.Person, h.Key.Designation, d.Effective, d.Value)))],
-        state.Organisation.Fed);
+        state.Organisation.Fed,
+        [.. state.Logins.Values.OrderBy(l => l.Subject.Value, StringComparer.Ordinal)]);
 
     /// <summary>Restores a directory saved with <see cref="ToDocument"/>. Throws <see cref="InvalidDataException"/> when the document is malformed.</summary>
     public static PeopleDirectory FromDocument(DirectoryDocument document)
@@ -44,7 +46,8 @@ public sealed partial class PeopleDirectory
             document.LastSequence,
             document.Numbers.ToImmutableDictionary(n => n.Number, n => n.Person),
             document.Numbering,
-            OrganisationReplica.Empty with { Fed = document.FedByOrganisation }));
+            OrganisationReplica.Empty with { Fed = document.FedByOrganisation },
+            (document.Logins ?? []).ToImmutableDictionary(l => l.Subject)));
         foreach (var line in document.ReportingLines) restored = restored.KnowReportingLine(line.Person, line.Effective, line.Managers);
         foreach (var held in document.Designations) restored = restored.KnowDesignation(held.Person, held.Designation, held.Effective, held.Held);
         return restored;
@@ -58,12 +61,13 @@ public sealed partial class PeopleDirectory
 /// <summary>A published fact as recorded in the outbox: its stream position, when it was recorded, and its JSON payload.</summary>
 public sealed record OutboxFact(long Position, string Type, DateTimeOffset Recorded, string Data);
 
-/// <summary>One page of published profiles, and the stream position to follow facts from (AC-6).</summary>
+/// <summary>One page of published profiles with the login links of the people on it, and the stream position to follow facts from (AC-6).</summary>
 /// <remarks>
 /// Each page reflects the moment it was read. A consumer follows facts after the <em>first</em> page's position; facts it then
-/// sees for profiles a later page already carried have versions it already holds, and are ignored.
+/// sees for profiles a later page already carried have versions it already holds, and are ignored. Login facts have no version:
+/// applying them all again, in order, ends at the same links.
 /// </remarks>
-public sealed record PeopleSnapshot(IReadOnlyList<PublishedProfile> Profiles, long Position, int Page, int Size, int Total);
+public sealed record PeopleSnapshot(IReadOnlyList<PublishedProfile> Profiles, IReadOnlyList<LoginLink> Logins, long Position, int Page, int Size, int Total);
 
 /// <summary>Durable storage for the directory, with every accepted change and its facts saved together.</summary>
 public interface IPeopleStore
