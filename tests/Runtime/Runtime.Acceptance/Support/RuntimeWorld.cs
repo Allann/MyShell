@@ -161,7 +161,7 @@ public sealed class RuntimeWorld : IAsyncDisposable
         {
             ["Shell:Origin"] = ShellOrigin, ["Shell:ResourcePrefix"] = Prefix,
         }).Build();
-        Endpoints = new MyShell.Runtime.Containers(configuration, Registry, Containers, Probe, ActivationTime);
+        Endpoints = new MyShell.Runtime.Containers(configuration, Registry, Containers, Probe, new SimulatedIngressSecrets(), ActivationTime);
         Agent = new RuntimeAgent(Source, new RecordingVerifier(new Sha256ReleaseVerifier(), Effects), CacheDecorator(Cache), Catalog,
             Containers, Registry, Endpoints, Allocation, Limits, NullLogger<RuntimeAgent>.Instance,
             new EventProvisioning(Broker, Secrets, Registry, NullLogger<EventProvisioning>.Instance));

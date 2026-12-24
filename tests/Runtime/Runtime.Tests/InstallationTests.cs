@@ -38,6 +38,10 @@ public class InstallationTests
             Assert.Equal("Calculator", ready["manifest"]!["title"]!.GetValue<string>());
             using var frameHttp = app.CreateClient();
             frameHttp.DefaultRequestHeaders.Host = new Uri(ready["origin"]!.GetValue<string>()).Authority;
+            // The shell signs in first; an embedded page then carries the session cookie.
+            using var signIn = new HttpRequestMessage(HttpMethod.Post, "/api/session") { Headers = { { "Origin", "http://localhost" } } };
+            using var signedIn = await http.SendAsync(signIn);
+            frameHttp.DefaultRequestHeaders.Add("Cookie", signedIn.Headers.GetValues("Set-Cookie").Single().Split(';')[0]);
             var servedManifest = await frameHttp.GetFromJsonAsync<JsonObject>("/widget.json");
             Assert.Equal("calculator", servedManifest!["id"]!.GetValue<string>());
             var bootstrap = await frameHttp.GetFromJsonAsync<JsonObject>("/presentation/bootstrap");

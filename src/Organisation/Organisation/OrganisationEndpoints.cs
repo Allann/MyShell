@@ -1,3 +1,4 @@
+using MyShell.Identity;
 using MyShell.EventDelivery;
 using MyShell.OrganisationDomain;
 using MyShell.OrganisationInfrastructure;
@@ -21,6 +22,7 @@ public static class OrganisationEndpoints
 
     public static WebApplication MapOrganisation(this WebApplication app)
     {
+        app.UseWidgetIdentity(OrganisationDefinition.Hosting);
         app.UseDefaultFiles();
         app.UseStaticFiles();
         app.MapGet("/views/{view}", (string view) => OrganisationDefinition.Manifest.Views.Any(v => v.Id == view)

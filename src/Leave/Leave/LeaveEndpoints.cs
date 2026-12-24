@@ -1,3 +1,4 @@
+using MyShell.Identity;
 using MyShell.EventDelivery;
 using MyShell.LeaveDomain;
 using MyShell.LeaveInfrastructure;
@@ -21,6 +22,7 @@ public static class LeaveEndpoints
 
     public static WebApplication MapLeave(this WebApplication app)
     {
+        app.UseWidgetIdentity(LeaveDefinition.Hosting);
         app.UseDefaultFiles();
         app.UseStaticFiles();
         app.MapGet("/views/{view}", (string view) => LeaveDefinition.Manifest.Views.Any(v => v.Id == view)

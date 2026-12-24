@@ -26,6 +26,8 @@ public sealed class RuntimeOptions
     public bool PrintLaunchUrl { get; set; }
 
     public Uri ShellOrigin => new(Origin);
+    /// <summary>The shell host's parent domain: widget origins are allocated under it, and the session cookie covers it.</summary>
+    public string WidgetDomain => ShellOrigin.Host.Contains('.') ? ShellOrigin.Host[(ShellOrigin.Host.IndexOf('.') + 1)..] : ShellOrigin.Host;
 }
 
 public sealed partial class RuntimeOptionsValidation : IValidateOptions<RuntimeOptions>

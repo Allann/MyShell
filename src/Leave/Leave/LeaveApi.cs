@@ -1,9 +1,10 @@
+using MyShell.Identity;
 namespace MyShell.Leave;
 
 /// <summary>
 /// The HTTP capabilities, declared fluently: <see cref="MapApi"/> chains one <c>Add…</c> extension per resource, and each adds
-/// that resource's route group. Handlers are in <c>LeaveHandlers.cs</c>. Every request acts as the viewer in the
-/// <c>X-MyShell-Subject</c> header, or the installing administrator without one.
+/// that resource's route group. Handlers are in <c>LeaveHandlers.cs</c>. Every request acts as the signed-in
+/// person the runtime names (see <see cref="LeaveSettings.Viewer"/>).
 /// </summary>
 internal static partial class LeaveApi
 {
@@ -57,8 +58,8 @@ internal static partial class LeaveApi
     private static RouteGroupBuilder AddPublishing(this RouteGroupBuilder api)
     {
         var publishing = api.MapGroup("").WithTags("Publishing");
-        publishing.MapGet("/snapshot", GetSnapshot).WithName("GetSnapshot").WithSummary("Every published request and balance, and the stream position to follow facts from.").Produces(StatusCodes.Status200OK);
-        publishing.MapGet("/facts", ListFacts).WithName("ListFacts").WithSummary("Published facts after a stream position.").Produces(StatusCodes.Status200OK).ProducesProblem(StatusCodes.Status400BadRequest);
+        publishing.MapGet("/snapshot", GetSnapshot).ForTheRuntimeOnly().WithName("GetSnapshot").WithSummary("Every published request and balance, and the stream position to follow facts from.").Produces(StatusCodes.Status200OK);
+        publishing.MapGet("/facts", ListFacts).ForTheRuntimeOnly().WithName("ListFacts").WithSummary("Published facts after a stream position.").Produces(StatusCodes.Status200OK).ProducesProblem(StatusCodes.Status400BadRequest);
         publishing.MapPost("/accrual", PostAccrual).WithName("PostAccrual").WithSummary("Posts accrual for months that have ended; posting again adds nothing.").Produces(StatusCodes.Status200OK);
         return api;
     }

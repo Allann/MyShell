@@ -10,6 +10,7 @@ import { randomUUID, createHash } from "node:crypto";
 
 test("real shell installs full Calendar beside calculator, bridges commands, restarts durable data and removes active views", async ({
   page,
+  browser,
 }) => {
   const root = resolve("../../..");
   const prefix = `myshell-calendar-${randomUUID().replaceAll("-", "")}`;
@@ -134,6 +135,14 @@ test("real shell installs full Calendar beside calculator, bridges commands, res
       (widget: any) => widget.manifest?.id === "calculator",
     );
     expect(calendar.origin).not.toBe(calculator.origin);
+    // The embedded pages above load only because the shell signed in; a browser without its session is refused.
+    const stranger = await browser.newContext();
+    const strangersPage = await stranger.newPage();
+    const refused = strangersPage.waitForResponse(`${calendar.origin}/`);
+    // Chrome reports an empty 401 as a failed navigation.
+    await strangersPage.goto(calendar.origin).catch(() => {});
+    expect((await refused).status()).toBe(401);
+    await stranger.close();
     const inspected = JSON.parse(cli("inspect", calendar.container))[0];
     for (const mount of inspected.Mounts ?? [])
       if (mount.Type === "volume") volumes.add(mount.Name);
@@ -179,12 +188,13 @@ test("real shell installs full Calendar beside calculator, bridges commands, res
         }
       }
     }
+    const declared = release.manifest.views.flatMap((view: any) => view.commands).length;
     await expect
       .poll(() => page.evaluate(() => (window as any).calendarAcks.length))
-      .toBe(9);
+      .toBe(declared);
     const acks = await page.evaluate(() => (window as any).calendarAcks);
     expect(acks.every((ack: any) => ack.status === "completed")).toBe(true);
-    expect(new Set(acks.map((ack: any) => ack.requestId)).size).toBe(9);
+    expect(new Set(acks.map((ack: any) => ack.requestId)).size).toBe(declared);
     await nav
       .getByRole("button", { name: "Jurisdictions", exact: true })
       .click();

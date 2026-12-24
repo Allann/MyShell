@@ -14,7 +14,7 @@ public class CalculatorHttpTests
  [InlineData("0.1", "+", "0.2", "0.3")]
  public async Task EvaluateReturnsInvariantResult(string left,string operation,string right,string expected)
  {
-  await using var app = new WebApplicationFactory<MyShell.Calculator.Program>();
+  await using var app = new CalculatorHost();
   using var http = app.CreateClient();
   var response = await http.PostAsJsonAsync("/api/evaluate",new {left,@operator=operation,right});
   response.EnsureSuccessStatusCode();
@@ -28,7 +28,7 @@ public class CalculatorHttpTests
  [InlineData("79228162514264337593543950335","+","1","overflow")]
  public async Task ExpectedFailuresAreProblemDetails(string left,string operation,string right,string code)
  {
-  await using var app = new WebApplicationFactory<MyShell.Calculator.Program>();
+  await using var app = new CalculatorHost();
   using var http = app.CreateClient();
   var response = await http.PostAsJsonAsync("/api/evaluate",new {left,@operator=operation,right});
   Assert.Equal(HttpStatusCode.BadRequest,response.StatusCode);
@@ -38,7 +38,7 @@ public class CalculatorHttpTests
  [Fact]
  public async Task ManifestDeclaresViewActionAndSeparateCapability()
  {
-  await using var app = new WebApplicationFactory<MyShell.Calculator.Program>();
+  await using var app = new CalculatorHost();
   using var http = app.CreateClient();
   var manifest = await http.GetFromJsonAsync<JsonObject>("/widget.json");
   Assert.Equal(1,manifest!["contractVersion"]!.GetValue<int>());
@@ -48,7 +48,7 @@ public class CalculatorHttpTests
  [Fact]
  public async Task CallersAreIndependentAndStatefulEndpointsAreRemoved()
  {
-  await using var app = new WebApplicationFactory<MyShell.Calculator.Program>();
+  await using var app = new CalculatorHost();
   using var first = app.CreateClient(); using var second=app.CreateClient();
   var responses=await Task.WhenAll(first.PostAsJsonAsync("/api/evaluate",new {left="2",@operator="+",right="3"}),second.PostAsJsonAsync("/api/evaluate",new {left="7",@operator="*",right="6"}));
   Assert.Equal("5",(await responses[0].Content.ReadFromJsonAsync<JsonObject>())!["result"]!.GetValue<string>());

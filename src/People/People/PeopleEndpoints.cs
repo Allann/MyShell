@@ -1,3 +1,4 @@
+using MyShell.Identity;
 using MyShell.EventDelivery;
 using MyShell.PeopleDomain;
 using MyShell.PeopleInfrastructure;
@@ -22,6 +23,7 @@ public static class PeopleEndpoints
 
     public static WebApplication MapPeople(this WebApplication app)
     {
+        app.UseWidgetIdentity(PeopleDefinition.Hosting);
         app.UseDefaultFiles();
         app.UseStaticFiles();
         app.MapGet("/views/{view}", (string view) => PeopleDefinition.Manifest.Views.Any(v => v.Id == view)

@@ -126,22 +126,28 @@ public sealed class AuthoritySteps(RuntimeWorld world)
     [When("that page attempts to read shell credentials or perform lifecycle operations")]
     public async Task WhenThePageAttemptsToActWithShellAuthority()
     {
+        // The browser sends the session cookie to the shell and to every widget origin, so each request here carries it.
+        using var signedIn = await Send(Request(HttpMethod.Post, "/api/session"));
+        var session = signedIn.Headers.GetValues("Set-Cookie").Single().Split(';')[0];
         // Its own page, requested with a credential it should never have: the runtime must not pass it on.
         var page = new HttpRequestMessage(HttpMethod.Get, "/");
         page.Headers.Host = _widgetHost;
         page.Headers.Authorization = new AuthenticationHeaderValue("Bearer", HostedRuntime.Token);
+        page.Headers.Add("Cookie", session);
         await Send(page);
         // The runtime API on its own origin is the widget's, not the runtime's.
         var ownApi = new HttpRequestMessage(HttpMethod.Get, "/api/snapshot");
         ownApi.Headers.Host = _widgetHost;
+        ownApi.Headers.Add("Cookie", session);
         await Send(ownApi);
-        // Cross-origin calls to the shell API, with no credential (the page cannot read the shell's) and its own origin.
+        // Cross-origin calls to the shell API from its own origin.
         foreach (var path in new[] { "/api/snapshot", CapabilityRoute })
         {
             var method = path == CapabilityRoute ? HttpMethod.Post : HttpMethod.Get;
             var request = new HttpRequestMessage(method, path);
             request.Headers.Host = HostedRuntime.ShellAuthority;
             request.Headers.Add("Origin", _ready!.Origin);
+            request.Headers.Add("Cookie", session);
             await Send(request);
         }
     }
@@ -153,8 +159,8 @@ public sealed class AuthoritySteps(RuntimeWorld world)
         Assert.All(_backend!.Requests, request => Assert.Equal("", request.Authorization));
         Assert.DoesNotContain(HostedRuntime.Token, await _responses[^3].Content.ReadAsStringAsync());
         Assert.Equal("widget page", await _responses[^3].Content.ReadAsStringAsync());
-        Assert.Equal(HttpStatusCode.Unauthorized, _responses[^2].StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, _responses[^1].StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, _responses[^2].StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, _responses[^1].StatusCode);
         Assert.Equal(_actionsBefore, _backend.Actions);
     }
 
@@ -173,7 +179,7 @@ public sealed class AuthoritySteps(RuntimeWorld world)
     public void ThenNoHostFacilityIsExposed() =>
         Assert.Equal(new[]
         {
-            "/api/changes", "/api/logs", "/api/snapshot", "/api/widgets", "/api/widgets/{id}/capabilities/{capability}",
+            "/api/changes", "/api/logs", "/api/session", "/api/snapshot", "/api/widgets", "/api/widgets/{id}/capabilities/{capability}",
         }, _host!.Routes.Order(StringComparer.Ordinal));
 
     // ---- development TLS ----

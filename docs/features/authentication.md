@@ -1,0 +1,196 @@
+# Authentication
+
+Status: Agreed, 2026-12-24; slice 1 developed 2026-12-24, its automated checks pass; slices 2 and 3 not started.
+~~Draft proposal, 2026-12-24; not agreed.~~
+The owner confirmed the whole draft, including the items proposed while writing it up, on 2026-12-24 ("yes, agreed, mark it confirmed but skip the spike. we have done KeyCloak before").
+
+## Problem and outcome
+
+People and Leave decide what someone may see from the `X-MyShell-Subject` header, but nothing proves who sent it.
+That is tolerable on one PC and unsafe on a shared server holding real HR data.
+
+After this feature, every request that reaches a widget through the shell carries an identity the runtime has verified.
+This advances the [Project Goal](../vault/Project%20Goal.md): the same widgets can serve one person on a local PC or many people on a shared on-premises server.
+
+## What is wrong today
+
+Found by reading the code on 2026-12-24:
+
+1. Widget origins are proxied before any credential check (`ShellIngress`).
+2. A client's own `X-MyShell-Subject` header is passed on to the widget (`WidgetRouting`).
+3. Shell commands reach widgets with no identity (`Containers.InvokeCapability`).
+4. People and Leave treat a request without the header as the installing administrator.
+5. Widget containers publish loopback ports and share a Podman network, so a process on the server, or another container, can call a widget directly and claim any identity.
+6. Organisation and Calendar do not read the viewer at all, so anyone who reaches them can change anything.
+   Organisation holds the `HR` designation, so a user could give themselves HR rights in People and Leave.
+7. The runtime listens only on loopback, with the development certificate, so it cannot yet serve a shared installation.
+
+## Scope
+
+### Modes
+
+- **Local** (the default): one person on their own PC, without Keycloak.
+  The launch token starts a session, and its holder is the local owner, who is also the platform administrator.
+  The runtime listens on loopback only.
+  The local owner's subject is `administrator`, the value People and Leave already use, so existing local data keeps working.
+  Scripts and tests may still send the launch token as a bearer credential to the runtime API.
+- **Shared**: people sign in through Keycloak.
+  The runtime refuses to start, naming what is missing, unless Keycloak, the installing administrator, a listening address and a certificate are configured.
+  The launch token is not accepted.
+
+### Sign-in and sessions
+
+- The runtime is the OpenID Connect client, using the authorization code flow with PKCE.
+  Widgets and browser code never receive Keycloak tokens or the session credential.
+- Keycloak is configured for passkeys, with no user passwords and no public sign-up.
+- An administrator adds a person in Keycloak, which emails a short-lived link to register a passkey.
+  For a lost passkey, the administrator removes it and sends a new link.
+- A session ends after 30 minutes without activity, or 10 hours after sign-in.
+  Background updates do not count as activity.
+- The runtime checks with Keycloak about every 5 minutes.
+  A disabled account ends the session; a changed role takes effect.
+  If Keycloak cannot be reached at the check, the session ends.
+- Signing out ends the session for the shell, every widget and Keycloak.
+- These times are installation settings.
+- Sessions are held in memory, so restarting the runtime signs everyone out.
+
+### Identity given to widgets
+
+- The runtime removes any identity headers sent by a client, then sets its own on every proxied request and shell command.
+- `X-MyShell-Subject` carries Keycloak's permanent account id, or `administrator` for the local owner.
+- Further headers carry the username, email and platform role, for display and for the unlinked-login list.
+- The runtime adds a secret unique to each widget installation, and a widget refuses identity headers without it.
+  This closes gap 5.
+- In the platform, a request with no verified identity is refused; it is never treated as the administrator.
+  A widget run on its own for development keeps today's behaviour, only when explicitly configured to.
+- Requests made by the runtime itself, such as health checks and event snapshots, are marked as the runtime's.
+  Snapshots, and the lists of published facts (`/api/facts`), are refused to signed-in users, because they bypass each widget's visibility rules.
+- State-changing requests to a widget must come from that widget's own origin, so one widget's page cannot act on another.
+
+### Platform roles
+
+- **User**: may open every installed widget.
+  Each widget enforces its own data rules.
+- **Platform administrator**: also sees the developer tools and runtime log.
+  This is enforced by the runtime, not only hidden in the shell.
+- Roles are assigned in Keycloak and grant no HR rights.
+- The installing administrator keeps HR rights only until someone holds the `HR` designation, as now.
+
+### Linking logins to people
+
+- People records a login it has not seen before, with its username and email.
+- HR sees unlinked logins and confirms which person each belongs to.
+  An email match may be suggested but is never applied automatically.
+- People publishes confirmed and removed links, and Leave follows them.
+
+### Changing Organisation and Calendar
+
+- Everyone signed in may read both.
+- HR may change Organisation, and so may the installing administrator until someone holds `HR`.
+- Platform administrators may change Calendar.
+- Managers cannot change their own teams in Organisation; they ask HR.
+- Without the Organisation rule, anyone could grant themselves HR rights.
+
+### Excluded
+
+- Access to individual widgets by person or group.
+- Installing, running or backing up Keycloak for a shared installation.
+- Managing Keycloak accounts from inside MyShell.
+- Other identity providers, including Windows sign-in.
+- Offline use of a shared installation.
+
+## Delivery slices
+
+Each slice is its own pull request, or several small ones.
+
+0. ~~**Spike**: prove Keycloak passkey registration, the emailed invitation, recovery and sign-out in Chrome, and one session working across the shell and embedded widget origins.~~
+   Skipped 2026-12-24 by the owner, who has used Keycloak before.
+   Slice 1 proves the shared session across widget origins; slice 2 proves the Keycloak flows.
+1. **Verified identity, local mode**: sessions, header handling, the per-installation secret, and the change to widgets.
+   This closes gaps 1 to 5 without needing Keycloak.
+2. **Shared mode**: Keycloak sign-in, session limits, roles, network address and certificate.
+3. **Rules and links**: Organisation and Calendar permissions, and login links from People to Leave.
+
+Shared mode must not hold real HR data until all of them are complete.
+
+## Acceptance criteria
+
+Slice 1:
+- AC-1: Without a session, requests to the runtime API and to every widget origin are refused, and nothing reaches the widget.
+- AC-2: Opening the launch URL signs in the local owner; the shell and embedded widgets work, and existing People and Leave data still belongs to `administrator`.
+- AC-3: A client that sends its own identity headers has them replaced; the widget sees only the runtime's values.
+- AC-4: A command run from the shell reaches the widget with the signed-in person's identity.
+- AC-5: A direct request to a widget's published port with an identity header but not the installation secret is refused.
+- AC-6: In the platform, People and Leave refuse a request with no verified identity.
+- AC-7: A signed-in user cannot read a widget's event snapshot; the runtime still can, and event delivery keeps working.
+- AC-8: A state-changing request to one widget from another widget's page is refused.
+
+Slice 2:
+- AC-9: Shared mode with any required setting missing refuses to start and names it. Local mode refuses a non-loopback address.
+- AC-10: Someone not signed in is sent to Keycloak, signs in with a passkey and returns to the shell. The launch token is refused.
+- AC-11: An invited person registers a passkey from the emailed link; an expired or used link is refused; after a lost passkey is removed, it no longer works and a new link does.
+- AC-12: A session ends after 30 minutes without activity even while background updates continue, and after 10 hours regardless.
+- AC-13: Disabling an account, or removing its administrator role, takes effect within 5 minutes. With Keycloak unreachable, the session ends at the next check.
+- AC-14: After signing out, the shell and every widget refuse the old session, and signing in again needs the passkey.
+- AC-15: A user cannot read the runtime log or developer-tools data, including by calling the API directly; a platform administrator can.
+- AC-16: No Keycloak token or session credential is exposed to widget backends, page scripts or logs.
+
+Slice 3:
+- AC-17: A first sign-in appears to HR as an unlinked login; the person sees "Your login isn't linked to a person" until HR confirms it.
+- AC-18: A matching email is suggested but not linked without HR's confirmation.
+- AC-19: Renaming a Keycloak account keeps its link; a new account reusing an old username gets no link.
+- AC-20: Confirming or removing a link in People reaches Leave through events.
+- AC-21: Organisation and Calendar enforce the rules under Changing Organisation and Calendar; a user cannot grant themselves `HR`.
+
+## Test boundaries
+
+Tests are written first and seen failing, at these public interfaces:
+
+- **Runtime over HTTP** (`Runtime.Tests`): AC-1 to AC-5, AC-7 to AC-9, AC-15 and AC-16, with a recording widget that shows exactly which headers arrive.
+- **Sessions with a controlled clock and a fake identity provider** (`Runtime.Tests`): AC-12 and AC-13.
+- **Widgets over HTTP** (`People.Tests`, `Leave.Tests`, `Organisation.Tests`, `Calendars.Tests`): AC-6, AC-17 to AC-19 and AC-21.
+- **Events end to end** (`EventDelivery.EndToEnd`): AC-7 and AC-20.
+- **Browser with real Keycloak and a test mail server in Podman**, using Chrome's virtual authenticator for passkeys: AC-2, AC-10, AC-11 and AC-14.
+- **Manual**: one pass with a real device passkey, recorded under Verification.
+
+## Decisions
+
+All 2026-12-24:
+- Keycloak, through OpenID Connect at the ingress ("use keycloak").
+- Passwordless with passkeys; no password storage.
+- Only shared installations need Keycloak.
+- Enrolment and recovery by emailed invitation (option 1). Each shared installation needs an email server.
+- HR confirms each login's link to a person (option 1).
+- Two platform levels: user and platform administrator.
+- A working-day session (option 1).
+- Everyone reads Organisation and Calendar; HR changes Organisation, platform administrators change Calendar.
+- The spike is skipped.
+
+## Verification
+
+Slice 1, 2026-12-24, Windows 11, real Podman and Chrome.
+
+| Criterion | Evidence |
+| --- | --- |
+| AC-1 | `IdentityTests` and `RuntimeHttpTests` (`Runtime.Tests`); `platform.spec.ts` in Chrome |
+| AC-2 | `session.spec.ts`; `platform.spec.ts` (real runtime, containers and Chrome, runtime restart included); `IdentityTests` for the `administrator` subject. In the Default scenario on 2026-12-24 the widgets accepted the local owner, but existing data did not carry over: see below |
+| AC-3, AC-4, AC-8 | `IdentityTests` (`Runtime.Tests`) |
+| AC-5, AC-6 | `WidgetIdentityContract`, run by Calculator, Calendar, Organisation, People and Leave |
+| AC-7 | `WidgetIdentityContract`, `IdentityTests`, and all 5 `EventDelivery.EndToEnd` tests |
+
+- **Default scenario, 2026-12-24:** this slice changes every widget with data, so the next F5 reinstalled them empty, as [Default Scenario Usage](../vault/Default%20Scenario%20Usage.md) describes. "Existing data still belongs to `administrator`" (AC-2) therefore holds only where a widget keeps its data.
+- **Open, found the same day:** the reinstalled People had no people, but Organisation's retained events said three people hold `HR`. That ends bootstrap mode, so the administrator has no HR rights and nobody can sign in as HR. Needs a decision.
+- **Open:** the shell shows nothing about who is signed in; only People and Leave do. Needs a decision.
+- `Runtime.Tests` 86 of 86; `EventDelivery.EndToEnd` 5 of 5; `Runtime.Acceptance` 69 passed, 15 skipped.
+- Domain, infrastructure, architecture, contract, event, HTTP and JavaScript unit suites pass.
+- Not run: the shell's `spatial.spec.ts` and `integrated.spec.ts`.
+- `platform.spec.ts` leaves its broker container running; remove `myshell-calendar-<id>-broker` by hand until its cleanup is fixed.
+- No C# method changed here scores above CRAP 30.
+- `Calendars.Acceptance` 139 of 139, real-shell Chrome test included. An earlier run failed 2, starting with a timeout in "Presentation commands accept only the shell parent"; the cause was not found, so it may be intermittent.
+- Two `tools.spec.ts` shell tests fail with and without this change.
+- The shell also refuses its API to requests announcing a widget's origin, reads included, because widget pages now share the session cookie.
+- Fixed on the way: the unhealthy fault fixture could be built healthy, because Podman's build cache ignores the build argument; and `platform.spec.ts` expected 9 commands where Calendar declares 10.
+
+## Usage guide
+
+[Authentication Usage](../vault/Authentication%20Usage.md).

@@ -1,3 +1,4 @@
+using MyShell.Identity;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using MyShell.LeaveDomain;
@@ -5,19 +6,19 @@ using MyShell.LeaveInfrastructure;
 
 namespace MyShell.Leave;
 
-/// <summary>Installation settings: the installing administrator's login subject, the viewer when no subject header is present.</summary>
+/// <summary>Installation settings: the installing administrator's login subject, the viewer when Leave runs standalone and a request names nobody.</summary>
 public sealed record LeaveSettings(LoginSubject? Administrator)
 {
-    public const string SubjectHeader = "X-MyShell-Subject";
-
     public static LeaveSettings From(IConfiguration configuration) => new(LoginSubject.Parse(configuration["LEAVE_ADMINISTRATOR_SUBJECT"]));
 
-    /// <summary>
-    /// The viewer: the subject the ingress forwards, or the administrator without one. Until forwarded identity exists, anyone
-    /// reaching the widget can claim any subject (see the Leave agreement's viewer and roles decision).
-    /// </summary>
-    public LoginSubject? Viewer(HttpContext http) =>
-        http.Request.Headers.TryGetValue(SubjectHeader, out var header) ? LoginSubject.Parse(header.ToString()) : Administrator;
+    /// <summary>The viewer: whoever the runtime says is signed in. Standalone, it is whoever the request claims, or the administrator.</summary>
+    public LoginSubject? Viewer(HttpContext http) => http.GetCaller() switch
+    {
+        Caller.User user => LoginSubject.Parse(user.Subject),
+        Caller.Standalone { ClaimedSubject: { } claimed } => LoginSubject.Parse(claimed),
+        Caller.Standalone => Administrator,
+        _ => null,
+    };
 
     public Access AccessFor(LeaveBook book, HttpContext http, DateOnly today) => book.AccessFor(Viewer(http), Administrator, today);
 }

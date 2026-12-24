@@ -55,7 +55,7 @@ public class SnapshotRelayTests
     {
         var broker = new RecordingBroker();
         var registry = new Registry();
-        using var containers = new Containers(new ConfigurationBuilder().Build(), registry, null!, null!);
+        using var containers = new Containers(new ConfigurationBuilder().Build(), registry, null!, null!, new TestSecrets());
         using var relay = new SnapshotRelay(broker, containers);
 
         await relay.StartAsync(CancellationToken.None);

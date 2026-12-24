@@ -30,6 +30,7 @@
     <Project Path="src/Runtime/Runtime/Runtime.csproj" />
     <Project Path="src/Platform/Widget.Contracts/Widget.Contracts.csproj" />
     <Project Path="src/Platform/Widget.Events/Widget.Events.csproj" />
+    <Project Path="src/Platform/Widget.Identity/Widget.Identity.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Calendar/Calendars.Acceptance/Calendars.Acceptance.csproj" />

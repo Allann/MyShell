@@ -45,6 +45,7 @@ public sealed class CapabilityInvocationSteps(RuntimeWorld world)
     private async Task<int> Invoke(CancellationToken token)
     {
         var context = new DefaultHttpContext { RequestServices = Services };
+        context.Features.Set(MyShell.Runtime.Viewer.LocalOwner);
         context.Request.Method = "POST";
         context.Request.ContentType = "application/json";
         context.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes("""{"expression":"1+2"}"""));
