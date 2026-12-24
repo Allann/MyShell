@@ -1,3 +1,4 @@
+using MyShell.Identity;
 namespace MyShell.Organisation;
 
 /// <summary>
@@ -91,8 +92,8 @@ internal static partial class OrganisationApi
     private static RouteGroupBuilder AddPublishing(this RouteGroupBuilder api)
     {
         var publishing = api.MapGroup("").WithTags("Publishing");
-        publishing.MapGet("/snapshot", GetSnapshot).WithName("GetSnapshot").WithSummary("The structure and the stream position to follow facts from.").Produces(StatusCodes.Status200OK);
-        publishing.MapGet("/facts", ListFacts).WithName("ListFacts").WithSummary("Published facts after a stream position.").Produces(StatusCodes.Status200OK).ProducesProblem(StatusCodes.Status400BadRequest);
+        publishing.MapGet("/snapshot", GetSnapshot).ForTheRuntimeOnly().WithName("GetSnapshot").WithSummary("The structure and the stream position to follow facts from.").Produces(StatusCodes.Status200OK);
+        publishing.MapGet("/facts", ListFacts).ForTheRuntimeOnly().WithName("ListFacts").WithSummary("Published facts after a stream position.").Produces(StatusCodes.Status200OK).ProducesProblem(StatusCodes.Status400BadRequest);
         return api;
     }
 

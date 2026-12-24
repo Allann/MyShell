@@ -14,7 +14,7 @@ public sealed class CalendarHost : WebApplicationFactory<Program>
     private readonly string? overridePath;
     private readonly IReadOnlyDictionary<string, string?> settings;
     public CalendarHost(string? databasePath = null, IReadOnlyDictionary<string, string?>? settings = null) { overridePath = databasePath; this.settings = settings ?? new Dictionary<string, string?>(); }
-    protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>(settings) { ["CALENDARS_DATA_PATH"] = overridePath ?? DatabasePath }));
+    protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>(settings) { ["MYSHELL_STANDALONE"] = "true", ["CALENDARS_DATA_PATH"] = overridePath ?? DatabasePath }));
     protected override void Dispose(bool disposing)
     {
         base.Dispose(disposing);

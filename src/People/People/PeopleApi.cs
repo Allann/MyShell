@@ -1,9 +1,10 @@
+using MyShell.Identity;
 namespace MyShell.People;
 
 /// <summary>
 /// The HTTP capabilities, declared fluently: <see cref="MapApi"/> chains one <c>Add…</c> extension per
 /// resource, and each adds that resource's route group. Handlers are in <c>PeopleHandlers.cs</c>.
-/// Every request acts as the viewer in the <c>X-MyShell-Subject</c> header, or the installing administrator without one.
+/// Every request acts as the signed-in person the runtime names (see <see cref="PeopleSettings.Viewer"/>).
 /// </summary>
 internal static partial class PeopleApi
 {
@@ -51,8 +52,8 @@ internal static partial class PeopleApi
     private static RouteGroupBuilder AddPublishing(this RouteGroupBuilder api)
     {
         var publishing = api.MapGroup("").WithTags("Publishing");
-        publishing.MapGet("/snapshot", GetSnapshot).WithName("GetSnapshot").WithSummary("A page of published profiles and the stream position to follow facts from.").Produces(StatusCodes.Status200OK).ProducesProblem(StatusCodes.Status400BadRequest);
-        publishing.MapGet("/facts", ListFacts).WithName("ListFacts").WithSummary("Published facts after a stream position.").Produces(StatusCodes.Status200OK).ProducesProblem(StatusCodes.Status400BadRequest);
+        publishing.MapGet("/snapshot", GetSnapshot).ForTheRuntimeOnly().WithName("GetSnapshot").WithSummary("A page of published profiles and the stream position to follow facts from.").Produces(StatusCodes.Status200OK).ProducesProblem(StatusCodes.Status400BadRequest);
+        publishing.MapGet("/facts", ListFacts).ForTheRuntimeOnly().WithName("ListFacts").WithSummary("Published facts after a stream position.").Produces(StatusCodes.Status200OK).ProducesProblem(StatusCodes.Status400BadRequest);
         return api;
     }
 

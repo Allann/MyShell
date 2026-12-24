@@ -1,3 +1,4 @@
+using MyShell.Identity;
 using System.Globalization;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -8,12 +9,10 @@ namespace MyShell.People;
 
 /// <summary>
 /// Installation settings: the installing administrator's login subject, who has HR rights in bootstrap mode and is the
-/// viewer when no subject header is present, and the employee number format.
+/// viewer when People runs standalone and a request names nobody, and the employee number format.
 /// </summary>
 public sealed record PeopleSettings(LoginSubject? Administrator, EmployeeNumbering? Numbering)
 {
-    public const string SubjectHeader = "X-MyShell-Subject";
-
     public static PeopleSettings From(IConfiguration configuration)
     {
         var prefix = configuration["PEOPLE_EMPLOYEE_NUMBER_PREFIX"];
@@ -22,12 +21,14 @@ public sealed record PeopleSettings(LoginSubject? Administrator, EmployeeNumberi
         return new(LoginSubject.Parse(configuration["PEOPLE_ADMINISTRATOR_SUBJECT"]), numbering);
     }
 
-    /// <summary>
-    /// The viewer: the subject the ingress forwards, or the administrator without one. Until forwarded identity exists, anyone
-    /// reaching the widget can claim any subject (see the People agreement's Delivery slices).
-    /// </summary>
-    public LoginSubject? Viewer(HttpContext http) =>
-        http.Request.Headers.TryGetValue(SubjectHeader, out var header) ? LoginSubject.Parse(header.ToString()) : Administrator;
+    /// <summary>The viewer: whoever the runtime says is signed in. Standalone, it is whoever the request claims, or the administrator.</summary>
+    public LoginSubject? Viewer(HttpContext http) => http.GetCaller() switch
+    {
+        Caller.User user => LoginSubject.Parse(user.Subject),
+        Caller.Standalone { ClaimedSubject: { } claimed } => LoginSubject.Parse(claimed),
+        Caller.Standalone => Administrator,
+        _ => null,
+    };
 
     public Access AccessFor(PeopleDirectory directory, HttpContext http, DateOnly today) => directory.AccessFor(Viewer(http), Administrator, today);
 }

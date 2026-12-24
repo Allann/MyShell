@@ -1,3 +1,4 @@
+using MyShell.Identity;
 using MyShell.CalculatorDomain;
 namespace MyShell.Calculator;
 public static class CalculatorEndpoints
@@ -5,6 +6,7 @@ public static class CalculatorEndpoints
     public static IServiceCollection AddCalculator(this IServiceCollection services) => services;
     public static WebApplication MapCalculator(this WebApplication app)
     {
+        app.UseWidgetIdentity(CalculatorDefinition.Hosting);
         app.UseDefaultFiles();
         app.UseStaticFiles();
         app.MapGet("/health", () => Results.Ok());

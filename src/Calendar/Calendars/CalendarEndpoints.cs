@@ -1,3 +1,4 @@
+using MyShell.Identity;
 using System.Text.Json;
 using MyShell.CalendarsDomain;
 using MyShell.CalendarsInfrastructure;
@@ -19,6 +20,7 @@ public static class CalendarEndpoints
     }
     public static WebApplication MapCalendars(this WebApplication app)
     {
+        app.UseWidgetIdentity(CalendarDefinition.Hosting);
         app.UseDefaultFiles(); app.UseStaticFiles();
         app.MapGet("/views/{view}", (string view) => CalendarDefinition.Manifest.Views.Any(v => v.Id == view) ? Results.File(Path.Combine(app.Environment.WebRootPath!, "index.html"), "text/html") : Results.NotFound());
         app.MapGet("/widget.json", () => Results.Json(CalendarDefinition.Manifest));
@@ -29,7 +31,7 @@ public static class CalendarEndpoints
         {
             var (snapshot, position) = await catalog.ReadPublishedAsync(cancellationToken);
             return Results.Ok(new { position, calendars = snapshot.Entries.OfType<CalendarEntry>().Select(c => new { id = c.Id.Value, name = c.Name.Value, isActive = c.IsActive, isRetired = c.IsRetired, version = c.Version.Value }) });
-        });
+        }).ForTheRuntimeOnly();
         app.MapPost("/api/calendars/{id:guid}/retire", async (Guid id, RetireInput input, ICalendarCatalog catalog, CancellationToken cancellationToken) =>
             CatalogId.Parse(id) is { } typed ? Map(await catalog.ChangeAsync(s => CatalogRules.Retire(s, typed, input.Version), cancellationToken)) : Problem(new("validation_failed", "Invalid identity")));
         foreach (var collection in Collections)

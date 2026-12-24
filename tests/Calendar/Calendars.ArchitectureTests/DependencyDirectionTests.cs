@@ -19,7 +19,7 @@ public class DependencyDirectionTests
     {
         { Domain, [] },
         { Infrastructure, ["Calendars.Domain", "Widget.Events"] },
-        { Host, ["Calendars.Domain", "Calendars.Infrastructure", "Widget.Contracts", "Widget.Events"] },
+        { Host, ["Calendars.Domain", "Calendars.Infrastructure", "Widget.Contracts", "Widget.Events", "Widget.Identity"] },
         { Contracts, [] }
     };
 

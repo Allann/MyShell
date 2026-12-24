@@ -26,6 +26,7 @@ public sealed class PeopleHost : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.ConfigureAppConfiguration((_, config) =>
         config.AddInMemoryCollection(new Dictionary<string, string?>(settings)
         {
+            ["MYSHELL_STANDALONE"] = "true",
             ["PEOPLE_DATA_PATH"] = overridePath ?? DatabasePath,
             ["PEOPLE_ADMINISTRATOR_SUBJECT"] = settings.GetValueOrDefault("PEOPLE_ADMINISTRATOR_SUBJECT", "installer"),
         }));

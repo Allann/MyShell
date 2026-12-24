@@ -18,7 +18,7 @@ public sealed class OrganisationHost : WebApplicationFactory<Program>
     public OrganisationHost(string? databasePath = null) => overridePath = databasePath;
 
     protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.ConfigureAppConfiguration((_, config) =>
-        config.AddInMemoryCollection(new Dictionary<string, string?> { ["ORGANISATION_DATA_PATH"] = overridePath ?? DatabasePath }));
+        config.AddInMemoryCollection(new Dictionary<string, string?> { ["MYSHELL_STANDALONE"] = "true", ["ORGANISATION_DATA_PATH"] = overridePath ?? DatabasePath }));
 
     /// <summary>Stands in for People's and Calendar's event streams, which slice 1 does not receive (see Delivery slices).</summary>
     public async Task Replicate(Func<Structure, Structure> apply)

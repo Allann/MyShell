@@ -16,7 +16,7 @@ public sealed class AcceptanceHost(string path) : WebApplicationFactory<Program>
     public AcceptanceClock Clock { get; } = new();
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["CALENDARS_DATA_PATH"] = path }));
+        builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["MYSHELL_STANDALONE"] = "true", ["CALENDARS_DATA_PATH"] = path }));
         builder.ConfigureServices(services => services.AddSingleton<TimeProvider>(Clock));
     }
 }

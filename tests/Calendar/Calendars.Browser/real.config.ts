@@ -23,6 +23,7 @@ export default defineConfig({
     url: "http://localhost:5185/health",
     reuseExistingServer: false,
     env: {
+      MYSHELL_STANDALONE: "true",
       CALENDARS_DATA_PATH: resolve(evidence, "catalog.db"),
       MYSHELL_SHELL_ORIGIN: "http://localhost:5185",
     },

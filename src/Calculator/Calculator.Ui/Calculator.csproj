@@ -6,7 +6,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <WidgetSdkRoot>$(MSBuildThisFileDirectory)../../Platform/WidgetSdk/</WidgetSdkRoot>
   </PropertyGroup>
-  <ItemGroup><ProjectReference Include="../Calculator.Domain/Calculator.Domain.csproj" /><ProjectReference Include="../../Platform/Widget.Contracts/Widget.Contracts.csproj" /></ItemGroup>
+  <ItemGroup><ProjectReference Include="../Calculator.Domain/Calculator.Domain.csproj" /><ProjectReference Include="../../Platform/Widget.Contracts/Widget.Contracts.csproj" /><ProjectReference Include="../../Platform/Widget.Identity/Widget.Identity.csproj"/></ItemGroup>
 
   <!-- The widget SDK ships inside this widget's assets (wwwroot/sdk), so the release image and its hash cover it. -->
   <ItemGroup>
