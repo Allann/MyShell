@@ -14,7 +14,7 @@ using Xunit;
 namespace EventDelivery.EndToEnd;
 
 /// <summary>
-/// The real runtime in-process, against real Podman, installing real Calendar, Organisation and People images built from this
+/// The real runtime in-process, against real Podman, installing real Calendar, Organisation, People and Leave images built from this
 /// workspace. Each test gets its own resource prefix, approved folder and cache, and removes everything it created.
 /// </summary>
 public sealed class EndToEndRuntime : IAsyncDisposable
@@ -79,7 +79,9 @@ public sealed class EndToEndRuntime : IAsyncDisposable
             MyShell.Organisation.OrganisationDefinition.Manifest, MyShell.Organisation.OrganisationDefinition.Hosting);
         var people = await BuildAsync(folder, "people", "src/People/People/People.csproj", "artifacts/people", "src/People/People/Containerfile",
             MyShell.People.PeopleDefinition.Manifest, MyShell.People.PeopleDefinition.Hosting);
-        return new Dictionary<string, Release> { ["calendars"] = calendars, ["organisation"] = organisation, ["people"] = people };
+        var leave = await BuildAsync(folder, "leave", "src/Leave/Leave/Leave.csproj", "artifacts/leave", "src/Leave/Leave/Containerfile",
+            MyShell.Leave.LeaveDefinition.Manifest, MyShell.Leave.LeaveDefinition.Hosting);
+        return new Dictionary<string, Release> { ["calendars"] = calendars, ["organisation"] = organisation, ["people"] = people, ["leave"] = leave };
     }
 
     private static async Task<Release> BuildAsync(string folder, string id, string project, string artifacts, string containerfile, WidgetManifest manifest, WidgetHosting hosting)
@@ -134,6 +136,18 @@ public sealed class EndToEndRuntime : IAsyncDisposable
         var client = new HttpClient { BaseAddress = new Uri("http://" + address), Timeout = TimeSpan.FromSeconds(10) };
         var secret = new FileIngressSecrets(Path.Combine(CacheFolder, "ingress.secret")).For(InstallationOf(widget));
         foreach (var (name, value) in MyShell.Runtime.WidgetIdentity.Headers(MyShell.Runtime.Viewer.LocalOwner, secret)) client.DefaultRequestHeaders.Add(name, value);
+        return client;
+    }
+
+    /// <summary>A client the runtime of a shared installation would identify as <paramref name="subject"/>, so never as a local owner.</summary>
+    public static HttpClient As(HttpClient widget, string subject)
+    {
+        var client = new HttpClient { BaseAddress = widget.BaseAddress, Timeout = TimeSpan.FromSeconds(10) };
+        // Everything the runtime would send for the local owner, its secret included, but for another login.
+        foreach (var (name, values) in widget.DefaultRequestHeaders) client.DefaultRequestHeaders.TryAddWithoutValidation(name, values);
+        client.DefaultRequestHeaders.Remove(IdentityHeaders.Subject);
+        client.DefaultRequestHeaders.Add(IdentityHeaders.Subject, subject);
+        client.DefaultRequestHeaders.Remove(IdentityHeaders.LocalOwner);
         return client;
     }
 

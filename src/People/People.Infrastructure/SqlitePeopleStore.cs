@@ -48,13 +48,15 @@ public sealed class SqlitePeopleStore(string databasePath, TimeProvider clock) :
         await EnsureSchemaAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
         var before = await ReadAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
         var result = change(before);
-        if (result is not Result<PeopleDirectory>.Accepted { Value: var after }) return result;
+        if (result is not Result<PeopleDirectory>.Accepted { Value: var after } || ReferenceEquals(before, after)) return result;
 
         await ExecuteAsync(connection, transaction, "INSERT INTO directory(id, document) VALUES (1, $document) ON CONFLICT(id) DO UPDATE SET document = excluded.document",
             cancellationToken, ("$document", JsonSerializer.Serialize(after.ToDocument(), PeopleJson.Options))).ConfigureAwait(false);
         var recorded = clock.GetUtcNow();
         foreach (var fact in after.FactsSince(before, Today))
             await SqliteOutbox.AppendAsync(connection, transaction, fact.Type, Payload(fact), recorded, cancellationToken).ConfigureAwait(false);
+        foreach (var fact in after.LoginFactsSince(before))
+            await SqliteOutbox.AppendAsync(connection, transaction, fact.Type, JsonSerializer.Serialize(new LoginLink(fact.Subject, fact.Person), PeopleJson.Options), recorded, cancellationToken).ConfigureAwait(false);
         return result;
     }
 
@@ -89,7 +91,8 @@ public sealed class SqlitePeopleStore(string databasePath, TimeProvider clock) :
         var directory = await ReadAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
         var position = await SqliteOutbox.PositionAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
         var profiles = directory.PublishedProfiles(Today);
-        return new([.. profiles.Skip((page - 1) * size).Take(size)], position, page, size, profiles.Count);
+        var shown = profiles.Skip((page - 1) * size).Take(size).ToList();
+        return new(shown, directory.LoginLinks(shown), position, page, size, profiles.Count);
     }
 
     private DateOnly Today => DateOnly.FromDateTime(clock.GetLocalNow().DateTime);

@@ -6,7 +6,16 @@
     "description": "Facts the Leave widget (`leave`) publishes, for later Rostering, Timesheets or an external payroll system. Request facts carry the whole published request; `leave.balanceChanged` carries a person's balance for one leave type. Each change publishes its facts once, through the outbox. A consumer bootstraps from `GET /api/snapshot`: `{ \"requests\": [<published request>], \"balances\": [<published balance>], \"position\": <outbox position> }`, then follows facts after that position. Slice 1 consumes nothing: its People, Organisation and Calendar replicas are fed by the sample."
   },
   "defaultContentType": "application/json",
-  "x-consumes": [],
+  "x-consumes": [
+    {
+      "from": "people",
+      "types": [
+        "login.linked",
+        "login.unlinked"
+      ],
+      "description": "Keeps which login belongs to whom; bootstraps from the `logins` of People's snapshot."
+    }
+  ],
   "x-snapshot": {
     "path": "/api/snapshot",
     "schema": {

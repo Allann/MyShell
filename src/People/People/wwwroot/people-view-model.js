@@ -43,6 +43,9 @@ function draftFromDetails(details) {
 
 const currentPeriod = (person) => [...(person.periods ?? [])].sort((a, b) => a.start.localeCompare(b.start)).at(-1);
 
+const messageOf = (error) =>
+  error.code === "stale_revision" ? "This person was changed by someone else since you opened them. Refresh and try again." : error.message;
+
 export class PeopleViewModel {
   #listeners = new Set();
   #loads = 0;
@@ -64,6 +67,8 @@ export class PeopleViewModel {
       personId: options.personId ?? null,
       person: null,
       requests: [],
+      requesters: {},
+      logins: [],
     };
   }
 
@@ -88,7 +93,7 @@ export class PeopleViewModel {
     this.set({ busy: true, error: null });
     try {
       const me = await this.service.me();
-      const data = await this.#viewData();
+      const data = await this.#viewData(me);
       if (load !== this.#loads) return;
       this.set({ me, ...data, busy: false });
     } catch (error) {
@@ -96,11 +101,12 @@ export class PeopleViewModel {
     }
   }
 
-  async #viewData() {
+  async #viewData(me) {
     const { view, text, status, page, personId } = this.state;
     if (view === "directory") return { results: await this.service.search({ text, status, page, size: pageSize }) };
     if (view === "profile") return { person: personId ? await this.service.person(personId) : null };
-    return { requests: (await this.service.requests()).items };
+    const [{ items, requesters }, logins] = await Promise.all([this.service.requests(), me.hrRights ? this.service.logins() : { items: [] }]);
+    return { requests: items, requesters: requesters ?? {}, logins: logins.items };
   }
 
   async #search() {
@@ -146,8 +152,9 @@ export class PeopleViewModel {
       return this.#search();
     }
     if (!this.state.editor) return Promise.resolve();
-    this.set({ editor: { ...this.state.editor, draft: { ...this.state.editor.draft, [key]: value } } });
-    return Promise.resolve();
+    // The box already shows what was typed: redrawing the form would only move the cursor.
+    this.state = { ...this.state, editor: { ...this.state.editor, draft: { ...this.state.editor.draft, [key]: value } } };
+    return key === "personText" ? this.#findPeople(value) : Promise.resolve();
   }
 
   // ---- Editors -------------------------------------------------------------------------------
@@ -198,6 +205,37 @@ export class PeopleViewModel {
     }
   }
 
+  // ---- Logins (HR) ---------------------------------------------------------------------------
+
+  /** HR confirms that a login belongs to the person People suggested. */
+  async linkSuggested(subject) {
+    const login = this.state.logins.find((l) => l.subject === subject);
+    if (!login?.suggestion) return;
+    try {
+      this.set({ notice: await this.#link(login, login.suggestion) });
+      await this.refresh();
+    } catch (error) {
+      this.set({ error: messageOf(error) });
+    }
+  }
+
+  choosePerson(subject) {
+    const login = this.state.logins.find((l) => l.subject === subject);
+    if (login) this.#open("choose-person", { personText: "", person: "" }, { id: subject, name: login.username ?? subject, matches: [] });
+  }
+
+  async #findPeople(text) {
+    const { items } = text.trim() ? await this.service.search({ text, status: null, page: 1, size: pageSize }) : { items: [] };
+    const editor = this.state.editor;
+    // A slower answer to an earlier text, or to an editor closed since, is dropped.
+    if (editor?.kind === "choose-person" && editor.draft.personText === text) this.set({ editor: { ...editor, matches: items } });
+  }
+
+  async #link(login, person) {
+    await this.service.linkLogin(person.id, { revision: person.revision, loginSubject: login.subject });
+    return `Linked ${login.username ?? login.subject} to ${person.displayName}.`;
+  }
+
   openDecline(requestId) {
     this.#open("decline", { reason: "" }, { id: requestId });
   }
@@ -233,6 +271,11 @@ export class PeopleViewModel {
       rehire: async () => (await this.service.rehire(id, draft), "Re-hired."),
       number: async () => (await this.service.changeNumber(id, draft), "Changed the employee number."),
       login: async () => (await this.service.linkLogin(id, { ...draft, loginSubject: draft.loginSubject || null }), "Saved the login link."),
+      "choose-person": async () => {
+        const person = editor.matches.find((p) => p.id === draft.person);
+        if (!person) throw new Error("Choose a person to link.");
+        return this.#link({ subject: id, username: editor.name }, person);
+      },
       delete: async () => {
         await this.service.remove(id, draft);
         this.set({ editor: null, view: "directory", personId: null, person: null });
@@ -257,9 +300,7 @@ export class PeopleViewModel {
       this.set({ editor: null, notice });
       await this.refresh();
     } catch (error) {
-      const message =
-        error.code === "stale_revision" ? "This person was changed by someone else since you opened them. Refresh and try again." : error.message;
-      this.set({ editor: { ...editor, saving: false, error: message } });
+      this.set({ editor: { ...editor, saving: false, error: messageOf(error) } });
     }
   }
 

@@ -105,8 +105,8 @@ public class EventTests
             "reportingLine.changed", "workCalendar.changed", "designation.changed",
         ], publishes);
         var consumes = manifest["events"]!["consumes"]!.AsArray()
-            .Select(c => (c!["from"]!.GetValue<string>(), Assert.Single(c["types"]!.AsArray())!.GetValue<string>())).ToArray();
-        Assert.Equal([("calendars", "calendar.*"), ("people", "person.*")], consumes);
+            .Select(c => (c!["from"]!.GetValue<string>(), string.Join(",", c["types"]!.AsArray().Select(t => t!.GetValue<string>())))).ToArray();
+        Assert.Equal([("calendars", "calendar.*"), ("people", "person.*,login.*")], consumes);
         Assert.Equal("/api/snapshot", manifest["events"]!["snapshot"]!.GetValue<string>());
         Assert.Empty(WidgetContractValidation.ValidateManifest(OrganisationDefinition.Manifest));
     }

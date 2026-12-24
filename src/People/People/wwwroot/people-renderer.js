@@ -31,15 +31,21 @@ export function renderPeople(state) {
     ${state.busy ? '<p class="status" role="status">Loading…</p>' : ""}
     ${state.error ? `<p class="error" role="alert">${e(state.error)}</p>` : ""}
     ${state.notice ? `<p class="notice" role="status">${e(state.notice)}</p>` : ""}
+    ${unlinked(state.me)}
     ${state.editor ? editor(state) : ""}
     <section>${body}</section>`;
 }
 
 function viewer(me) {
   if (!me) return "";
-  const who = me.person ? e(me.person.displayName) : `${e(me.subject ?? "Anonymous")} <span class="hint">(not linked to a person)</span>`;
+  const who = me.person ? e(me.person.displayName) : `${e(me.username ?? me.subject ?? "Anonymous")} <span class="hint">(not linked to a person)</span>`;
   const role = me.localOwner ? badge("Local owner with HR rights", "hr") : me.bootstrap ? badge("Bootstrap mode: installing administrator with HR rights", "bootstrap") : me.hrRights ? badge("HR", "hr") : "";
   return `<span class="viewer">Signed in as ${who} ${role}</span>`;
+}
+
+function unlinked(me) {
+  if (!me || me.person || me.localOwner) return "";
+  return `<p class="notice" role="note">Your login isn't linked to a person yet. HR sees that you have signed in and confirms who you are; until then, People and Leave can't show you your own records.</p>`;
 }
 
 // ---- Directory ---------------------------------------------------------------------------
@@ -110,7 +116,7 @@ function personalSection(person) {
     ${row("Legal given names", d.legalGivenNames)}${row("Family name", d.familyName)}${row("Date of birth", d.dateOfBirth)}
     ${row("Personal email", d.personalEmail)}${row("Personal phone", d.personalPhone)}
     ${d.homeAddress?.length ? `<dt>Home address</dt><dd>${d.homeAddress.map(e).join("<br />")}</dd>` : ""}
-    ${row("Login", person.login)}
+    ${row("Login", person.loginName ? `${person.loginName} (${person.login})` : person.login)}
   </dl>`;
 }
 
@@ -143,7 +149,7 @@ function requestsView(state) {
       ].join(" ");
       return `<li class="request">
         <div><strong>${e(d.legalGivenNames)} ${e(d.familyName)}</strong> ${badge(requestStates[r.state] ?? r.state, r.state)}</div>
-        <div class="hint">${e(typeLabels[r.submitted.type] ?? r.submitted.type)} from ${e(r.submitted.start)}, requested by ${e(r.requester)}</div>
+        <div class="hint">${e(typeLabels[r.submitted.type] ?? r.submitted.type)} from ${e(r.submitted.start)}, requested by ${e(state.requesters[r.requester] ?? r.requester)}</div>
         ${r.submitted.note ? `<p>${e(r.submitted.note)}</p>` : ""}
         ${r.reason ? `<p class="hint">Reason: ${e(r.reason)}</p>` : ""}
         ${r.person ? `<a href="/views/profile" data-action="select-person" data-id="${e(r.person)}">Open the person</a>` : ""}
@@ -151,15 +157,30 @@ function requestsView(state) {
       </li>`;
     })
     .join("");
-  return `<p class="hint">${e(intro)}</p><div class="actions">${button("new-request", "New request")}</div>
+  return `${hr ? loginsSection(state.logins) : ""}<p class="hint">${e(intro)}</p><div class="actions">${button("new-request", "New request")}</div>
     ${items ? `<ul class="requests">${items}</ul>` : '<p class="empty">No requests.</p>'}`;
+}
+
+/** Who has signed in without being linked to a person. A matching work email is only a suggestion: HR decides. */
+function loginsSection(logins) {
+  if (!logins.length) return "";
+  const items = logins
+    .map((l) => `<li class="request">
+      <div><strong>${e(l.username ?? l.subject)}</strong> ${badge("Not linked", "pending")}</div>
+      <div class="hint">${l.email ? `${e(l.email)}, ` : ""}first seen ${e(l.firstSeen.slice(0, 10))}</div>
+      ${l.suggestion ? `<p>${e(l.suggestion.displayName)} <span class="code">${e(l.suggestion.employeeNumber)}</span> has the same work email.</p>` : ""}
+      <div class="actions">${l.suggestion ? button("link-suggested", `Link to ${l.suggestion.displayName}`, `data-id="${e(l.subject)}"`) : ""}
+        ${button("choose-person", l.suggestion ? "Choose another person" : "Choose a person", `data-id="${e(l.subject)}"`)}</div>
+    </li>`)
+    .join("");
+  return `<h2>Logins to link</h2><p class="hint">These people have signed in. Check who they are before linking: from then on, the login acts as that person.</p><ul class="requests">${items}</ul><h2>New-person requests</h2>`;
 }
 
 // ---- Editors -----------------------------------------------------------------------------
 
 const editorTitles = {
   "create-person": "New person", edit: "Edit person", end: "Record end date", rehire: "Re-hire", number: "Change employee number",
-  login: "Link login", delete: "Delete person", "new-request": "New request", approve: "Review request", decline: "Decline request",
+  login: "Link login", delete: "Delete person", "new-request": "New request", approve: "Review request", decline: "Decline request", "choose-person": "Link login to a person",
 };
 
 function input(draft, field, label, type = "text") {
@@ -195,6 +216,7 @@ function editor(state) {
     rehire: () => `<p class="hint">Adds a new period to the same person, keeping their employee number.</p>${typeSelect(draft)}${input(draft, "start", "Start date", "date")}`,
     number: () => input(draft, "employeeNumber", "Employee number"),
     login: () => `${input(draft, "loginSubject", "Login subject")}<p class="hint">Leave blank to remove the link. One login links to at most one person.</p>`,
+    "choose-person": () => choosePersonFields(state.editor),
     delete: () => `<p>Delete this person, entered in error? They will disappear from searches; references keep showing their name. Nothing is erased.</p>`,
     "new-request": () => personFields(draft) + typeSelect(draft) + input(draft, "start", "Proposed start date", "date") + textarea(draft, "note", "Note"),
     approve: () => approveFields(state.editor),
@@ -209,6 +231,12 @@ function editor(state) {
       ${button("cancel", "Cancel")}
     </div>
   </form>`;
+}
+
+function choosePersonFields({ name, draft, matches }) {
+  const options = matches.map((p) => `<option value="${e(p.id)}"${draft.person === p.id ? " selected" : ""}>${e(p.displayName)} (${e(p.employeeNumber)})</option>`).join("");
+  return `<p>Who signs in as <strong>${e(name)}</strong>?</p>${input(draft, "personText", "Search name or employee number", "search")}
+    <label>Person <select data-field="person" data-focus="person"><option value="">Choose…</option>${options}</select></label>`;
 }
 
 function approveFields({ draft, duplicates }) {

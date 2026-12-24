@@ -26,6 +26,8 @@ const pending = {
   submitted: { details: { legalGivenNames: "Nina", familyName: "Novak", homeAddress: [], emergencyContacts: [] }, type: "employee", start: "2027-01-10", note: "Graduate" },
 };
 
+const login = { subject: "account-1", username: "ann.lee", email: "ann@work.example", firstSeen: "2026-12-10T00:00:00Z", suggestion: { id: "ann", displayName: "Ann Lee", employeeNumber: "E000001", revision: 3 } };
+
 function fakeService(overrides = {}) {
   const calls = [];
   const record = (name) => async (...args) => {
@@ -38,6 +40,7 @@ function fakeService(overrides = {}) {
     search: async (query) => (calls.push(["search", query]), overrides.search?.(query) ?? { items: [ann, bo], total: 2, page: query.page, size: 25 }),
     person: async (id) => (calls.push(["person", id]), overrides.person?.(id) ?? structuredClone(ann)),
     requests: async () => (calls.push(["requests"]), overrides.requests?.() ?? { items: [structuredClone(pending)] }),
+    logins: async () => (calls.push(["logins"]), overrides.logins?.() ?? { items: [structuredClone(login)] }),
     duplicates: async (id) => (calls.push(["duplicates", id]), overrides.duplicates?.(id) ?? { items: [structuredClone(ann)] }),
     create: record("create"),
     change: record("change"),
@@ -290,4 +293,75 @@ test("every declared command runs, including the developer sample", async () => 
 
   assert.ok(service.calls.some((c) => c[0] === "loadSample"));
   assert.match(vm.state.notice, /30 people/);
+});
+
+// ---- Logins waiting for HR (authentication AC-17, AC-18) ---------------------------------------
+
+test("HR's requests view also loads the logins linked to nobody; nobody else asks for them", async () => {
+  const hr = await ready(fakeService(), { view: "requests" });
+  const service = fakeService({ me: () => ({ subject: "x", hrRights: false, person: null }) });
+  const other = await ready(service, { view: "requests" });
+
+  assert.equal(hr.state.logins[0].subject, "account-1");
+  assert.deepEqual(other.state.logins, []);
+  assert.ok(!service.calls.some(([name]) => name === "logins"));
+});
+
+test("HR confirms the suggested person, at the revision they were shown", async () => {
+  const service = fakeService();
+  const vm = await ready(service, { view: "requests" });
+
+  await vm.linkSuggested("account-1");
+
+  assert.deepEqual(service.calls.find(([name]) => name === "linkLogin"), ["linkLogin", "ann", { revision: 3, loginSubject: "account-1" }]);
+  assert.match(vm.state.notice, /Linked ann\.lee to Ann Lee/);
+});
+
+test("a person changed since they were suggested is not linked, and HR is told to look again", async () => {
+  const stale = () => { throw Object.assign(new Error("Stale revision."), { code: "stale_revision" }); };
+  const vm = await ready(fakeService({ linkLogin: stale }), { view: "requests" });
+
+  await vm.linkSuggested("account-1");
+
+  assert.match(vm.state.error, /changed by someone else/);
+  assert.equal(vm.state.logins.length, 1);
+});
+
+test("HR chooses another person by searching, then links them", async () => {
+  const service = fakeService();
+  const vm = await ready(service, { view: "requests" });
+
+  vm.choosePerson("account-1");
+  await vm.updateField("personText", "bo");
+  assert.deepEqual(vm.state.editor.matches.map((p) => p.id), ["ann", "bo"]);
+  await vm.updateField("person", "ann");
+  await vm.saveEditor();
+
+  assert.equal(service.calls.find(([name, query]) => name === "search" && query.text === "bo")[1].page, 1);
+  assert.deepEqual(service.calls.find(([name]) => name === "linkLogin"), ["linkLogin", "ann", { revision: 3, loginSubject: "account-1" }]);
+  assert.equal(vm.state.editor, null);
+});
+
+test("linking without choosing anyone is refused", async () => {
+  const service = fakeService();
+  const vm = await ready(service, { view: "requests" });
+
+  vm.choosePerson("account-1");
+  await vm.saveEditor();
+
+  assert.match(vm.state.editor.error, /Choose a person/);
+  assert.ok(!service.calls.some(([name]) => name === "linkLogin"));
+});
+
+test("typing in a form keeps the draft without redrawing the form under the cursor", async () => {
+  const vm = await ready();
+  vm.newPerson();
+  let redraws = 0;
+  vm.subscribe(() => redraws++);
+  redraws = 0;
+
+  await vm.updateField("workEmail", "ann@work.example");
+
+  assert.equal(vm.state.editor.draft.workEmail, "ann@work.example");
+  assert.equal(redraws, 0);
 });

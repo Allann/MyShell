@@ -15,7 +15,7 @@ public static class OrganisationDefinition
             "placement.started", "placement.changed", "placement.ended",
             "unitLocation.added", "unitLocation.removed",
             "reportingLine.changed", "workCalendar.changed", "designation.changed"),
-        ReadOnly(new EventSubscription("calendars", ReadOnly("calendar.*")), new EventSubscription("people", ReadOnly("person.*"))),
+        ReadOnly(new EventSubscription("calendars", ReadOnly("calendar.*")), new EventSubscription("people", ReadOnly("person.*", "login.*"))),
         "/api/snapshot");
 
     public static WidgetManifest Manifest { get; } = new(2, "organisation", "Organisation", "1.0.0", ReadOnly(

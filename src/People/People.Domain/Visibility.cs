@@ -43,6 +43,7 @@ public sealed record PersonView(
     PersonDetails? Details = null,
     IReadOnlyList<EmploymentPeriod>? Periods = null,
     LoginSubject? Login = null,
+    string? LoginName = null,
     Revision? Revision = null);
 
 /// <summary>One page of search results, 1-based, with the total number of matches.</summary>
@@ -88,7 +89,7 @@ public sealed partial class PeopleDirectory
     private PersonView View(Access access, Person person) => VisibilityOf(access, person) switch
     {
         Visibility.Full => new(person.Id, Visibility.Full, person.Details.DisplayName, person.EmployeeNumber, Published(person, access.Today),
-            person.Details.EmergencyContacts, person.Details, person.Periods.OrderBy(p => p.Start).ToList(), person.Login, person.Revision),
+            person.Details.EmergencyContacts, person.Details, person.Periods.OrderBy(p => p.Start).ToList(), person.Login, UsernameOf(person.Login), person.Revision),
         Visibility.Manager => new(person.Id, Visibility.Manager, person.Details.DisplayName, person.EmployeeNumber, Published(person, access.Today),
             person.Details.EmergencyContacts),
         _ => new(person.Id, Visibility.Basic, person.Details.DisplayName, person.EmployeeNumber),

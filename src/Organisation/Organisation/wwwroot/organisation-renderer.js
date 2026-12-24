@@ -15,6 +15,8 @@ const roleLabels = { acting: "Acting", covered: "Covered by acting", substantive
 const badge = (text, kind = "") => `<span class="badge ${kind}">${e(text)}</span>`;
 const button = (action, label, attributes = "") =>
   `<button type="button" data-action="${action}" ${attributes}>${e(label)}</button>`;
+/** Buttons that change something: only for people who may (the API refuses everyone else too). */
+const changeButton = (state) => (state.canChange ? button : () => "");
 const title = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export function renderOrganisation(state) {
@@ -45,9 +47,10 @@ export function renderOrganisation(state) {
 // ---- Structure ---------------------------------------------------------------------------
 
 function structureView(state) {
+  const change = changeButton(state);
   if (!state.tree.length)
-    return `<p class="empty">No units are open on ${e(state.asAt)}.</p>${button("new", "New unit", 'data-resource="units"')}`;
-  return `<div class="actions">${button("new", "New unit", 'data-resource="units"')}</div>
+    return `<p class="empty">No units are open on ${e(state.asAt)}.</p>${change("new", "New unit", 'data-resource="units"')}`;
+  return `<div class="actions">${change("new", "New unit", 'data-resource="units"')}</div>
     <ul class="tree">${state.tree.map(unitNode).join("")}</ul>`;
 }
 
@@ -79,6 +82,7 @@ function positionRow(position) {
 
 function unitView(state) {
   const unit = state.unit;
+  const change = changeButton(state);
   if (!unit) return `<p class="empty">Choose a unit in the Structure view. If you chose one, it is not open on ${e(state.asAt)}.</p>`;
   const people = new Map(state.people.map((p) => [p.id, p.name]));
   const positions = new Map(state.positions.map((p) => [p.id, p.details.code]));
@@ -89,19 +93,19 @@ function unitView(state) {
       <h2>${e(unit.name)} <span class="code">${e(unit.code)}</span></h2>
       <p>${e(title(unit.type))}${unit.designation ? ` · designation ${e(unit.designation)}` : ""}</p>
       <div class="actions">
-        ${button("edit", "Change from a date", record("units", unit.id))}
-        ${button("correct", "Correct this version", record("units", unit.id))}
-        ${button("close", "Close", record("units", unit.id))}
-        ${button("new", "New child unit", 'data-resource="units"')}
+        ${change("edit", "Change from a date", record("units", unit.id))}
+        ${change("correct", "Correct this version", record("units", unit.id))}
+        ${change("close", "Close", record("units", unit.id))}
+        ${change("new", "New child unit", 'data-resource="units"')}
       </div>
     </div>
     <h2>Positions</h2>
-    <div class="actions">${button("new", "New position", 'data-resource="positions"')}</div>
+    <div class="actions">${change("new", "New position", 'data-resource="positions"')}</div>
     <table><thead><tr><th>Code</th><th>Title</th><th>FTE</th><th>Held by</th><th></th></tr></thead><tbody>
     ${unit.positions
       .map((p) => `<tr><td>${e(p.code)}${p.isHead ? ` ${badge("Head", "head")}` : ""}</td><td>${e(p.title)}</td><td>${e(p.fte)}</td>
         <td>${p.vacant ? badge("Vacant", "vacant") : p.occupants.map((o) => `${e(o.name)}${roleLabels[o.role] ? ` ${badge(roleLabels[o.role], o.role)}` : ""}`).join(", ")}</td>
-        <td class="actions">${button("edit", "Change", record("positions", p.id))}${button("correct", "Correct", record("positions", p.id))}${button("close", "Close", record("positions", p.id))}${button("new-placement", "Place someone", `data-id="${e(p.id)}"`)}</td></tr>`)
+        <td class="actions">${change("edit", "Change", record("positions", p.id))}${change("correct", "Correct", record("positions", p.id))}${change("close", "Close", record("positions", p.id))}${change("new-placement", "Place someone", `data-id="${e(p.id)}"`)}</td></tr>`)
       .join("")}
     </tbody></table>
     <h2>Placements</h2>
@@ -110,25 +114,26 @@ function unitView(state) {
       .map((p) => `<tr><td>${e(people.get(p.details.person) ?? "Unknown person")}${p.details.isPrimary ? ` ${badge("Primary")}` : ""}</td>
         <td>${e(positions.get(p.details.position))}</td><td>${e(locations.get(p.details.location))}</td><td>${e(p.details.fte)}</td>
         <td>${e(title(p.details.type))}</td><td>${e(p.start)}</td><td>${e(p.end ?? "Open")}</td>
-        <td class="actions">${button("edit", "Change", record("placements", p.id))}${button("correct", "Correct", record("placements", p.id))}${button("close", "End", record("placements", p.id))}</td></tr>`)
+        <td class="actions">${change("edit", "Change", record("placements", p.id))}${change("correct", "Correct", record("placements", p.id))}${change("close", "End", record("placements", p.id))}</td></tr>`)
       .join("")}
     </tbody></table>
     <h2>Locations</h2>
-    <div class="actions">${button("new", "Link a location", 'data-resource="unit-locations"')}</div>
+    <div class="actions">${change("new", "Link a location", 'data-resource="unit-locations"')}</div>
     <ul>${unit.links
-      .map((l) => `<li>${e(locations.get(l.location) ?? "Unknown location")} from ${e(l.from)}${l.to ? ` to ${e(l.to)}` : ""} ${button("unlink", "End link", `data-unit="${e(l.unit)}" data-location="${e(l.location)}"`)}</li>`)
+      .map((l) => `<li>${e(locations.get(l.location) ?? "Unknown location")} from ${e(l.from)}${l.to ? ` to ${e(l.to)}` : ""} ${change("unlink", "End link", `data-unit="${e(l.unit)}" data-location="${e(l.location)}"`)}</li>`)
       .join("")}</ul>`;
 }
 
 // ---- Locations ---------------------------------------------------------------------------
 
 function locationsView(state) {
-  const actions = `<div class="actions">${button("new", "New location", 'data-resource="locations"')}</div>`;
+  const change = changeButton(state);
+  const actions = `<div class="actions">${change("new", "New location", 'data-resource="locations"')}</div>`;
   if (!state.locationTree.length) return `${actions}<p class="empty">No locations are open on ${e(state.asAt)}.</p>`;
-  return `${actions}<ul class="tree">${state.locationTree.map(locationNode).join("")}</ul>`;
+  return `${actions}<ul class="tree">${state.locationTree.map((location) => locationNode(location, change)).join("")}</ul>`;
 }
 
-function locationNode(location) {
+function locationNode(location, change) {
   const record = `data-resource="locations" data-id="${e(location.id)}"`;
   return `<li class="location">
     <div><strong>${e(location.name)}</strong> <span class="code">${e(location.code)}</span> ${badge(title(location.type), "type")}
@@ -138,8 +143,8 @@ function locationNode(location) {
       ${location.zone ? ` · ${e(location.zone)}` : ""}${location.address ? ` · ${e(location.address)}` : ""}
       ${location.unitNames.length ? ` · Units: ${location.unitNames.map(e).join(", ")}` : ""}
     </div>
-    <div class="actions">${button("edit", "Change", record)}${button("correct", "Correct", record)}${button("close", "Close", record)}</div>
-    ${location.children.length ? `<ul class="tree">${location.children.map(locationNode).join("")}</ul>` : ""}
+    <div class="actions">${change("edit", "Change", record)}${change("correct", "Correct", record)}${change("close", "Close", record)}</div>
+    ${location.children.length ? `<ul class="tree">${location.children.map((child) => locationNode(child, change)).join("")}</ul>` : ""}
   </li>`;
 }
 

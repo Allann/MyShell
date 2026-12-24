@@ -2,6 +2,7 @@
 import { PeopleViewModel } from "./people-view-model.js";
 import { httpPeopleService } from "./people-service.js";
 import { renderPeople } from "./people-renderer.js";
+import { renderKeepingFocus } from "./people-focus.js";
 import { PresentationCommandReceiver } from "./sdk/index.js";
 
 const app = document.querySelector("#app");
@@ -10,11 +11,7 @@ const requestedView = () => location.pathname.split("/")[2];
 const service = httpPeopleService();
 const vm = new PeopleViewModel(service, { view: views.includes(requestedView()) ? requestedView() : "directory" });
 
-vm.subscribe((state) => {
-  const focus = document.activeElement?.dataset.focus;
-  app.innerHTML = renderPeople(state);
-  if (focus) [...app.querySelectorAll("[data-focus]")].find((element) => element.dataset.focus === focus)?.focus({ preventScroll: true });
-});
+vm.subscribe((state) => renderKeepingFocus(app, renderPeople(state)));
 
 function go(view) {
   if (location.pathname !== `/views/${view}`) history.pushState(null, "", `/views/${view}`);
@@ -44,6 +41,8 @@ app.addEventListener("click", (event) => {
     "open-editor": () => vm.openEditor(kind),
     review: () => vm.review(id),
     decline: () => vm.openDecline(id),
+    "link-suggested": () => vm.linkSuggested(id),
+    "choose-person": () => vm.choosePerson(id),
     withdraw: () => vm.withdraw(id),
     cancel: () => vm.closeEditor(),
   };

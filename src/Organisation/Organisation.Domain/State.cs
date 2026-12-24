@@ -11,9 +11,10 @@ internal sealed record State(
     ImmutableDictionary<PlacementId, Entity<PlacementId, PlacementDetails>> Placements,
     ImmutableDictionary<CalendarId, CalendarReplica> Calendars,
     ImmutableDictionary<PersonId, PersonReplica> People,
+    ImmutableDictionary<LoginSubject, PersonId> Logins,
     bool FedByPeople = false)
 {
-    public static State Empty { get; } = new([], [], [], [], [], [], []);
+    public static State Empty { get; } = new([], [], [], [], [], [], [], []);
 }
 
 /// <summary>A declared, effective-dated link: the unit operates at the location during the period.</summary>

@@ -13,8 +13,10 @@ public static class LeaveEndpoints
         services.AddSingleton(provider => LeaveSettings.From(provider.GetRequiredService<IConfiguration>()));
         services.AddScoped(provider => new SqliteLeaveStore(DatabasePath(provider), provider.GetRequiredService<TimeProvider>()));
         services.AddHostedService(provider => new AccrualPosting(new SqliteLeaveStore(DatabasePath(provider), provider.GetRequiredService<TimeProvider>()), provider.GetRequiredService<TimeProvider>()));
-        // Publishes Leave's facts from its outbox; slice 1 consumes nothing, and works standalone without a broker.
-        return services.AddEventDelivery(LeaveDefinition.Manifest.Id, provider => () => SqliteLeaveStore.Connect(DatabasePath(provider)));
+        services.AddSingleton(provider => new LeaveEvents(DatabasePath(provider), provider.GetRequiredService<TimeProvider>()));
+        // Publishes Leave's facts from its outbox and consumes People's login links; standalone without a broker.
+        return services.AddEventDelivery(LeaveDefinition.Manifest.Id, provider => () => SqliteLeaveStore.Connect(DatabasePath(provider)),
+            (provider, _) => [provider.GetRequiredService<LeaveEvents>().People]);
     }
 
     private static string DatabasePath(IServiceProvider provider) =>

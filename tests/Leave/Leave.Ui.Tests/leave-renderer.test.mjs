@@ -41,6 +41,7 @@ test("an unlinked login sees the message, not an error", () => {
   const html = renderLeave({ ...base, mine: { linked: false, message: "Your login isn't linked to a person" } });
 
   assert.match(html, /Your login isn&#39;t linked to a person/);
+  assert.match(html, /Open People once/);
   assert.doesNotMatch(html, /role="alert"/);
   assert.doesNotMatch(html, /data-action="new-request"/);
 });

@@ -80,7 +80,7 @@ function requestsTable(requests, canCancel) {
 
 function myLeaveView(state) {
   if (!state.mine) return "";
-  if (!state.mine.linked) return `<p class="empty">${e(state.mine.message)}</p>`;
+  if (!state.mine.linked) return `<p class="empty">${e(state.mine.message)}</p><p class="hint">Open People once, so that HR sees you have signed in. When HR has confirmed who you are, your leave appears here.</p>`;
   const { leave } = state.mine;
   const open = (r) => r.status === "requested" || (r.status === "approved" && r.from > state.today);
   return `
@@ -149,10 +149,7 @@ function editor(state) {
       <label>Type <select data-field="type" data-focus="type">${typeOptions(draft.type)}</select></label>
       ${field("From", "from", draft.from, "date")} ${field("To", "to", draft.to, "date")}
       ${field("Part-day hours (optional, one day)", "partDayHours", draft.partDayHours, "number", 'step="0.25" min="0.25"')}
-      ${state.previewError ? `<p class="warning">${e(state.previewError)}</p>` : ""}
-      ${state.preview ? `<dl class="preview"><dt>Deduction</dt><dd>${hours(state.preview.deduction)} hours</dd>
-        <dt>Projected balance</dt><dd>${hours(state.preview.projectedBalance)} hours</dd>
-        <dt>Remaining</dt><dd>${hours(state.preview.remaining)} hours</dd></dl>` : ""}`,
+      <div id="preview">${renderPreview(state)}</div>`,
     decline: () => `<h2>Decline ${e(state.editor.number)}</h2>${field("Reason", "reason", draft.reason, "text", "required")}`,
     type: () => `<h2>Edit ${e(draft.name)}</h2>
       ${field("Name", "name", draft.name)} ${field("Hours a year at 1.0 FTE", "annualRateAtFullTime", draft.annualRateAtFullTime, "number", 'step="0.01" min="0"')}
@@ -165,6 +162,15 @@ function editor(state) {
   };
   return `<form id="editor-form" class="editor">${forms[kind]()}
     <div class="actions"><button type="submit">Save</button> ${button("close-editor", "Cancel")}</div></form>`;
+}
+
+/** What the request being typed would do to the balance, or why it would be refused. */
+export function renderPreview({ preview, previewError }) {
+  if (previewError) return `<p class="warning">${e(previewError)}</p>`;
+  if (!preview) return "";
+  return `<dl class="preview"><dt>Deduction</dt><dd>${hours(preview.deduction)} hours</dd>
+        <dt>Projected balance</dt><dd>${hours(preview.projectedBalance)} hours</dd>
+        <dt>Remaining</dt><dd>${hours(preview.remaining)} hours</dd></dl>`;
 }
 
 function balanceForm(title, draft, needsReason) {

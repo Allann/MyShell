@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_date: 2026-12-12
+status_date: 2026-12-24
 ---
 # People Usage
 
@@ -50,9 +50,10 @@ Run on its own with `MYSHELL_STANDALONE=true`, People believes the `X-MyShell-Su
 `GET /api/me` shows who you are: your subject, your linked person (or `null`),
 whether you have HR rights, and whether you are in bootstrap mode.
 
-**Bootstrap mode:** while nobody holds the `HR` designation, the administrator has
-HR rights, so a fresh installation is usable at once. As soon as anyone holds `HR`,
-the administrator loses them. They return if the HR unit empties.
+**Bootstrap mode:** ~~while nobody holds the `HR` designation,~~ until someone who holds the `HR` designation has a linked login, the administrator has HR rights, so a fresh installation is usable at once and someone can always link the first HR login.
+After that the administrator loses them. They return if no such person is left. Changed 2026-12-24.
+
+**Not linked yet:** on a shared installation, People remembers you the first time you open it, and says your login isn't linked to a person until HR confirms who you are.
 
 **On a personal PC** you are the local owner and keep HR rights throughout, because nobody else can sign in.
 The view shows "Local owner with HR rights".
@@ -115,9 +116,10 @@ The status filter only matches people whose status you may see.
     undo.
   - **Re-hire**: a new period on the same person, keeping their employee number.
   - **Change employee number**: it can't be one anyone has held.
-  - **Link login**
+  - **Link login**: replace the link by hand, or clear it to remove it.
   - **Delete**: hidden from searches; references still show the name.
 - **Requests:**
+  - HR first sees **Logins to link**: people who have signed in but aren't linked to a person (see [[Authentication Usage]]).
   - HR reviews pending requests. **Review** shows likely duplicates, and HR can then
     create a new person or re-hire a departed one, correcting values first if needed.
   - HR can **Decline** with a reason.
@@ -130,6 +132,7 @@ The main routes:
 - `POST /api/people`, and for an existing person `PUT` on itself, `/periods/{start}`,
   `/employee-number` and `/login`, plus `POST` on `/rehire` and `/delete`
 - `GET /api/me`
+- `GET /api/logins`: for HR, the logins linked to nobody, each with a suggested person
 - `/api/requests` and, for one request, `/duplicates`, `/approve`, `/decline` and
   `/withdraw`
 
@@ -140,8 +143,9 @@ Rejections are ProblemDetails with a `code`:
 - `validation_failed`, `duplicate_work_email` and similar (400)
 
 People publishes `person.registered`, `person.profileChanged`,
-`person.employmentChanged`, `person.departed` and `person.deleted` through its
-outbox, as described in `docs/events/people.asyncapi.json`.
+`person.employmentChanged`, `person.departed`, `person.deleted`, `login.linked` and
+`login.unlinked` through its outbox, as described in `docs/events/people.asyncapi.json`.
+The login facts carry only the login's id and the person's, never a username or email.
 - `GET /api/facts?after=` lists the published facts.
 - `GET /api/snapshot?page=&size=` is the paged bootstrap.
 - Health reports `events: disconnected` without a broker.
@@ -155,7 +159,7 @@ They decide who sees a person at manager level and who has HR rights.
   `reportingLines` and `designations` timelines, then follows later events.
 - **HR from Organisation.** Placing someone in the HR-designated unit gives them HR
   rights from the placement's start; ending the placement takes them away. The
-  first HR holder ends bootstrap mode.
+  first HR holder with a linked login ends bootstrap mode.
 - **Organisation stopped or absent.** People keeps working with the copy it has.
 
 Organisation in turn follows People's `person.*` events (see [[Organisation Usage]]).
@@ -170,7 +174,7 @@ This runs the domain, infrastructure, HTTP and UI suites from clean builds.
 
 ## Limitations
 
-- ~~Only the local owner can sign in until Keycloak sign-in exists (see "Who you are").~~ People can sign in to a shared installation since 2026-12-24, but nobody's login is linked to a person yet (authentication slice 3).
+- ~~Only the local owner can sign in until Keycloak sign-in exists (see "Who you are").~~ People can sign in to a shared installation since 2026-12-24, ~~but nobody's login is linked to a person yet (authentication slice 3)~~ and HR links their logins (above).
 - ~~Organisation's facts come from the sample and tests, not events (slice 2).~~
   Delivered by slice 2 (above).
 - No `myshell.person` context, intents or profile panels from other widgets.

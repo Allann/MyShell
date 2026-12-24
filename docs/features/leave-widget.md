@@ -76,7 +76,7 @@ Included:
   Subjects map to people through a replica of identity links, fed by sample data and test fakes in slice 1; how it is fed live is decided with the forwarded-identity platform feature.
   A login with no linked person sees "Your login isn't linked to a person".
   Managers come from the replicated reporting lines (including acting and job-shared managers); the HR administrator role is held by people with Organisation's `HR` designation.
-  Until anyone holds `HR`, the installing administrator acts as HR administrator (bootstrap mode, as in People).
+  ~~Until anyone holds `HR`,~~ Until someone who holds `HR` has a linked login (changed 2026-12-24), the installing administrator acts as HR administrator (bootstrap mode, as in People).
   The local owner of a personal PC is always an HR administrator (decided 2026-12-24; see [Authentication](authentication.md)).
   Until forwarded identity exists anyone reaching Leave can claim any subject, so authorization must exist before a shared backend holds real leave data.
 - Self-service through the user's own person context ("who am I"): my balances and my requests.
@@ -100,6 +100,7 @@ Follows [HR Shared Data](../vault/HR%20Shared%20Data.md).
 - **Consumes:**
   - People: a replica of published profiles.
     It supplies names, status and the start date (accrual begins there), and departures.
+    Login links arrive live since 2026-12-24 (see [Authentication](authentication.md)); the rest waits for slice 2.
   - Organisation: a replica of `reportingLine` facts (to choose approvers), `workCalendar` facts (which calendar applies to each person) and placements (for team views).
   - Calendar: working weekdays and holidays per calendar.
     The owner decided on 2026-12-07 that Calendar publishes events, and Leave keeps a replica of working days and holidays per calendar and year.

@@ -110,7 +110,7 @@ public class HttpTests
         var commands = manifest["views"]!.AsArray().SelectMany(v => v!["commands"]!.AsArray()).ToArray();
         Assert.Equal(commands.Length, commands.Select(c => c!["id"]!.GetValue<string>()).Distinct().Count());
         Assert.Contains(commands, c => c!["id"]!.GetValue<string>() == "load-sample-people" && c["developerOnly"]!.GetValue<bool>());
-        Assert.Equal(["person.registered", "person.profileChanged", "person.employmentChanged", "person.departed", "person.deleted"],
+        Assert.Equal(["person.registered", "person.profileChanged", "person.employmentChanged", "person.departed", "person.deleted", "login.linked", "login.unlinked"],
             manifest["events"]!["publishes"]!.AsArray().Select(t => t!.GetValue<string>()));
         Assert.Equal("/api/snapshot", manifest["events"]!["snapshot"]!.GetValue<string>());
         foreach (var view in views) Assert.Equal("text/html", (await client.GetAsync("/views/" + view)).Content.Headers.ContentType!.MediaType);
@@ -339,7 +339,7 @@ public class HttpTests
         var zara = await FindPerson(grace, "Zara Ahmed");
         await Ok(await grace.PostAsJsonAsync($"/api/people/{Id(zara)}/delete", new { revision = Revision(zara) }));
 
-        foreach (var fact in (await Ok(await hr.GetAsync($"/api/facts?after={position}&limit=500")))["items"]!.AsArray())
+        foreach (var fact in (await Ok(await hr.GetAsync($"/api/facts?after={position}&limit=500")))["items"]!.AsArray().Where(f => f!["type"]!.GetValue<string>().StartsWith("person.")))
         {
             var data = fact!["data"]!.AsObject();
             if (replica.TryGetValue(Id(data), out var held) && held["version"]!.GetValue<long>() >= data["version"]!.GetValue<long>()) continue;

@@ -45,6 +45,7 @@ export function httpPeopleService(fetcher = (...args) => fetch(...args)) {
     changeNumber: (id, body) => request(`${person(id)}/employee-number`, "PUT", body),
     linkLogin: (id, body) => request(`${person(id)}/login`, "PUT", body),
     remove: (id, body) => request(`${person(id)}/delete`, "POST", body),
+    logins: () => request("/api/logins"),
     requests: () => request("/api/requests"),
     submitRequest: (body) => request("/api/requests", "POST", body),
     duplicates: (id) => request(`${requestPath(id)}/duplicates`),

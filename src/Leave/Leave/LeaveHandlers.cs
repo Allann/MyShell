@@ -212,8 +212,10 @@ internal static partial class LeaveApi
         return Json(new { (await store.SnapshotAsync(ct)).Position });
     }
 
-    private static async Task<IResult> LoadSample(SqliteLeaveStore store, TimeProvider clock, CancellationToken ct) =>
-        await store.ChangeAsync(book => book.WithSampleLeave(Today(clock)), ct) switch
+    private static async Task<IResult> LoadSample(HttpContext http, SqliteLeaveStore store, LeaveSettings settings, TimeProvider clock, CancellationToken ct) =>
+        await store.ChangeAsync(book => http.GetCaller() is Caller.Standalone || settings.AccessFor(book, http, Today(clock)).IsHrAdministrator
+            ? book.WithSampleLeave(Today(clock))
+            : new Result<LeaveBook>.Rejected(Rejection.Forbidden), ct) switch
         {
             Result<LeaveBook>.Accepted => Json(new { (await store.SnapshotAsync(ct)).Position }),
             Result<LeaveBook>.Rejected { Reason: var reason } => Rejected(reason),

@@ -1,7 +1,7 @@
 // DOM bindings only: the view model owns view state and the API owns Leave's rules.
 import { LeaveViewModel, views } from "./leave-view-model.js";
 import { httpLeaveService } from "./leave-service.js";
-import { renderLeave } from "./leave-renderer.js";
+import { drawLeave } from "./leave-page.js";
 import { PresentationCommandReceiver } from "./sdk/index.js";
 
 const app = document.querySelector("#app");
@@ -9,11 +9,7 @@ const requestedView = () => location.pathname.split("/")[2];
 const service = httpLeaveService();
 const vm = new LeaveViewModel(service, { view: views.includes(requestedView()) ? requestedView() : "my-leave" });
 
-vm.subscribe((state) => {
-  const focus = document.activeElement?.dataset.focus;
-  app.innerHTML = renderLeave(state);
-  if (focus) [...app.querySelectorAll("[data-focus]")].find((element) => element.dataset.focus === focus)?.focus({ preventScroll: true });
-});
+vm.subscribe((state, changes) => drawLeave(app, state, changes));
 
 function go(view) {
   if (location.pathname !== `/views/${view}`) history.pushState(null, "", `/views/${view}`);
