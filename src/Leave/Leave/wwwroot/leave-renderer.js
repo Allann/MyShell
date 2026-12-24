@@ -80,7 +80,7 @@ function requestsTable(requests, canCancel) {
 
 function myLeaveView(state) {
   if (!state.mine) return "";
-  if (!state.mine.linked) return `<p class="empty">${e(state.mine.message)}</p>`;
+  if (!state.mine.linked) return `<p class="empty">${e(state.mine.message)}</p><p class="hint">Open People once, so that HR sees you have signed in. When HR has confirmed who you are, your leave appears here.</p>`;
   const { leave } = state.mine;
   const open = (r) => r.status === "requested" || (r.status === "approved" && r.from > state.today);
   return `
