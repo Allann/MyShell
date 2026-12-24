@@ -21,7 +21,8 @@ public sealed record StructureDocument(
     IReadOnlyList<EntityDocument<PlacementId, PlacementDetails>> Placements,
     IReadOnlyList<CalendarDocument> Calendars,
     IReadOnlyList<PersonDocument> People,
-    bool FedByPeople = false);
+    bool FedByPeople = false,
+    IReadOnlyList<LoginLink>? Logins = null);
 
 public sealed partial class Structure
 {
@@ -33,7 +34,8 @@ public sealed partial class Structure
         [.. placements.Values.Select(ToDocument)],
         [.. state.Calendars.Values.Select(c => new CalendarDocument(c.Id, c.Version, c.Name, c.IsRetired, c.IsActive))],
         [.. state.People.Values.Select(p => new PersonDocument(p.Id, p.Version, p.Name, p.Start, p.End, p.Standing))],
-        state.FedByPeople);
+        state.FedByPeople,
+        [.. state.Logins.OrderBy(l => l.Key.Value, StringComparer.Ordinal).Select(l => new LoginLink(l.Key, l.Value))]);
 
     /// <summary>Restores a structure saved with <see cref="ToDocument"/>. Throws <see cref="InvalidDataException"/> when the document is malformed.</summary>
     public static Structure FromDocument(StructureDocument document) => new(new State(
@@ -44,6 +46,7 @@ public sealed partial class Structure
         document.Placements.ToImmutableDictionary(p => p.Id, FromDocument),
         document.Calendars.ToImmutableDictionary(c => c.Id, c => new CalendarReplica(c.Id, c.Version, c.Name, c.IsActive, c.IsRetired)),
         document.People.ToImmutableDictionary(p => p.Id, p => new PersonReplica(p.Id, p.Version, p.Name, p.Start, p.End, p.Standing)),
+        (document.Logins ?? []).ToImmutableDictionary(l => l.Subject, l => l.Person),
         document.FedByPeople));
 
     private static EntityDocument<TId, T> ToDocument<TId, T>(Entity<TId, T> entity) =>

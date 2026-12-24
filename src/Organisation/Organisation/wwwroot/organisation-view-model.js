@@ -104,6 +104,9 @@ function draftFrom(resource, details) {
 const blankToNull = (draft) =>
   Object.fromEntries(Object.entries(draft).map(([key, value]) => [key, value === "" ? null : value]));
 
+const readOnly = "Only HR can change Organisation. Ask HR to make this change.";
+const changing = new Set(["new-unit", "new-position", "new-placement", "new-location", "load-sample-organisation"]);
+
 export class OrganisationViewModel {
   #listeners = new Set();
   #loads = 0;
@@ -121,6 +124,7 @@ export class OrganisationViewModel {
       tree: [], locationTree: [],
       unitId: null, unit: null,
       personId: null, reportingLine: null,
+      canChange: null,
     };
   }
 
@@ -144,13 +148,14 @@ export class OrganisationViewModel {
     const asAt = this.state.asAt;
     this.set({ busy: true, error: null });
     try {
-      const [units, positions, placements, locations, links, people, calendars] = await Promise.all([
+      const [units, positions, placements, locations, links, people, calendars, me] = await Promise.all([
         ...Object.values(lists).map((resource) => this.service.list(resource, asAt)),
         this.service.people(),
         this.service.calendars(),
+        this.service.me(),
       ]);
       if (load !== this.#loads) return;
-      this.set(this.#arrange({ units, positions, placements, locations, links, people, calendars }));
+      this.set({ ...this.#arrange({ units, positions, placements, locations, links, people, calendars }), canChange: me.canChange });
       if (this.state.view === "reporting-line" && this.state.personId) await this.#loadReportingLine(load);
       if (load === this.#loads) this.set({ busy: false });
     } catch (error) {
@@ -280,7 +285,8 @@ export class OrganisationViewModel {
     if (key === "asAt") return this.setAsAt(value);
     if (key === "personId") return this.selectPerson(value);
     if (!this.state.editor) return;
-    this.set({ editor: { ...this.state.editor, draft: { ...this.state.editor.draft, [key]: value } } });
+    // The box already shows what was typed: redrawing the form would only move the cursor.
+    this.state = { ...this.state, editor: { ...this.state.editor, draft: { ...this.state.editor.draft, [key]: value } } };
   }
 
   closeEditor() {
@@ -325,6 +331,11 @@ export class OrganisationViewModel {
   }
 
   execute(command) {
+    // The API refuses too; saying so first saves filling in a form for nothing.
+    if (changing.has(command) && this.state.canChange === false) {
+      this.set({ error: readOnly });
+      return Promise.resolve();
+    }
     const commands = {
       "refresh-structure": () => this.refresh(),
       "refresh-unit": () => this.refresh(),

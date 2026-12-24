@@ -31,6 +31,7 @@ export function httpOrganisationService(fetcher = (...args) => fetch(...args)) {
   const item = (resource, id) => `/api/${resource}/${encodeURIComponent(id)}`;
   return {
     list: (resource, asAt) => request(`/api/${resource}${at(asAt)}`),
+    me: () => request("/api/me"),
     people: () => request("/api/people"),
     calendars: () => request("/api/calendars"),
     history: (resource, id) => request(item(resource, id)),

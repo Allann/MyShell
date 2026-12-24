@@ -5,7 +5,7 @@ import { renderOrganisation } from "../../../src/Organisation/Organisation/wwwro
 const base = {
   view: "structure", asAt: "2026-12-09", busy: false, error: null, notice: null, editor: null,
   units: [], positions: [], placements: [], people: [], locations: [], calendars: [], links: [],
-  tree: [], locationTree: [], unit: null, reportingLine: null,
+  tree: [], locationTree: [], unit: null, reportingLine: null, canChange: true,
 };
 
 test("the structure view marks heads, job shares, acting cover and vacancies, and escapes text", () => {
@@ -105,4 +105,17 @@ test("the placement editor offers only people People knows, plus the person a pl
   const change = renderOrganisation({ ...base, people, editor: { resource: "placements", mode: "change", draft: { ...draft, person: "dee" }, error: null } });
   assert.match(change, /<option value="dee" selected>Dee Fox \(deleted\)</);
   assert.doesNotMatch(change, /Gus Ray/);
+});
+
+test("a reader sees every view without a way to change it", () => {
+  const position = { id: "lead", code: "LEAD", title: "Lead", fte: 1, isHead: true, vacant: true, jobShare: false, occupants: [] };
+  const placement = { id: "p1", start: "2026-01-01", end: null, details: { person: "bob", position: "lead", location: "bne", fte: 1, type: "substantive", isPrimary: true } };
+  const unit = { id: "co", code: "CO", name: "Co", type: "company", designation: null, children: [], positions: [position], placements: [placement], links: [{ unit: "co", location: "bne", from: "2026-01-01", to: null }] };
+  const location = { id: "bne", code: "BNE", name: "Brisbane", type: "site", calendar: null, needsAttention: false, unitNames: [], children: [] };
+  const changes = /data-action="(new|edit|correct|close|unlink|new-placement)"/;
+
+  for (const shown of [{ view: "structure" }, { view: "structure", tree: [unit] }, { view: "unit", unit }, { view: "locations", locationTree: [location] }]) {
+    assert.doesNotMatch(renderOrganisation({ ...base, ...shown, canChange: false }), changes);
+    assert.match(renderOrganisation({ ...base, ...shown }), changes);
+  }
 });

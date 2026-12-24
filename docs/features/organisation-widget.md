@@ -88,7 +88,7 @@ Follows [HR Shared Data](../vault/HR%20Shared%20Data.md) and [Data Sharing](../v
   Business keys are unit, position and location codes, unique within Organisation and changeable.
 - **Consumes Calendar:** a replica of calendar ids and names, so a location can pick a calendar while Calendar is stopped.
   The owner decided on 2026-12-07 that Calendar publishes events; Organisation keeps only the subset it needs.
-- **Consumes:** People's events, held as a replica of published profiles.
+- **Consumes:** People's events, held as a replica of published profiles and, since 2026-12-24, login links.
   It bootstraps from People's snapshot.
   Placements reference person ids.
   The people picker reads the replica, so it still works while People is stopped.
@@ -216,6 +216,7 @@ A cross-widget test proves the People-stopped behaviour.
 - 2026-12-12: the owner decided how People's facts apply ([People slice 2](people-widget.md#delivery-slices)): registered, profile and employment changes update the person replica; `person.departed` keeps AC-8; a re-hire updates start and end without restoring ended placements; `person.deleted` hides the person from the picker and blocks new placements, while existing placements stay, marked "(deleted)", with nothing ended or published automatically ("yes, as recommended").
 - 2026-12-12: the owner decided People's snapshot is authoritative ([People slice 2](people-widget.md#delivery-slices)): after bootstrap the person replica is exactly People's published profiles; a missing person still referenced by a placement is kept by name, marked "(unknown to People)" and hidden from the picker; an unreferenced one is dropped ("yes, as recommended").
 - 2026-12-12: the owner decided the sample never writes to a replica its source feeds ([People slice 2](people-widget.md#delivery-slices)): once bootstrapped from People, it adds no people and fills sample positions only with people People knows who are active on its baseline, skipping and counting the rest; before that it seeds people as in slice 1 ("yes, as recommended").
+- 2026-12-24: the owner decided who may change Organisation: HR, and the installing administrator until someone who holds `HR` has a linked login. Everyone signed in may read it, and managers ask HR. This replaces the slice 1 rule that any authenticated user may edit. See [Authentication](authentication.md).
 
 ## Open questions
 

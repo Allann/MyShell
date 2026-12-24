@@ -215,6 +215,8 @@ internal static partial class OrganisationApi
         });
     }
 
+    private static async Task<IResult> WhoAmI(HttpContext http, OrganisationSettings settings) => Json(new { CanChange = await settings.MayChangeAsync(http) });
+
     // ---- Publishing and the developer sample ---------------------------------------------
 
     private static async Task<IResult> GetSnapshot(IOrganisationStore store, CancellationToken ct) => Json(await store.SnapshotAsync(ct));

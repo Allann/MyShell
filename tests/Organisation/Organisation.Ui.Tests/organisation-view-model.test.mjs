@@ -60,6 +60,7 @@ function fakeService(overrides = {}) {
       return structuredClone(data[resource === "unit-locations" ? "links" : resource]);
     },
     async people() { return structuredClone(data.people); },
+    async me() { return { canChange: true }; },
     async calendars() { return structuredClone(data.calendars); },
     async history(resource, id) {
       calls.push(["history", resource, id]);
@@ -321,4 +322,44 @@ test("the sample notice says how many placements it skipped for people People do
   await plain.initialize();
   await plain.execute("load-sample-organisation");
   assert.doesNotMatch(plain.state.notice, /skipped/);
+});
+
+// ---- Who may change Organisation (authentication AC-21) ---------------------------------------
+
+test("someone who may not change Organisation is told to ask HR, and no form opens", async () => {
+  const service = fakeService({ async me() { return { canChange: false }; } });
+  const vm = new OrganisationViewModel(service, { today: "2026-12-09" });
+  await vm.initialize();
+
+  for (const command of ["new-unit", "new-position", "new-placement", "new-location", "load-sample-organisation"]) {
+    vm.set({ error: null });
+    await vm.execute(command);
+    assert.match(vm.state.error, /Only HR can change Organisation/, command);
+  }
+  assert.equal(vm.state.editor, null);
+  assert.ok(!service.calls.some(([name]) => name === "loadSample"));
+  assert.equal(vm.state.tree.length, 1);
+});
+
+test("someone who may change Organisation gets the form", async () => {
+  const vm = new OrganisationViewModel(fakeService(), { today: "2026-12-09" });
+  await vm.initialize();
+
+  await vm.execute("new-unit");
+
+  assert.equal(vm.state.editor.resource, "units");
+});
+
+test("typing in a form keeps the draft without redrawing the form under the cursor", async () => {
+  const vm = new OrganisationViewModel(fakeService(), { today: "2026-12-09" });
+  await vm.initialize();
+  vm.newRecord("units");
+  let redraws = 0;
+  vm.subscribe(() => redraws++);
+  redraws = 0;
+
+  vm.updateField("name", "Payroll");
+
+  assert.equal(vm.state.editor.draft.name, "Payroll");
+  assert.equal(redraws, 0);
 });
