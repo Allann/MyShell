@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Snapshot } from './contracts';
-import { request } from './runtime';
+import { request, signIn } from './runtime';
 
 export function useRuntime() {
   const [snapshot, setSnapshot] = useState<Snapshot>({ widgets: [], logs: [], revision: 0, broker: 'none', events: [] });
@@ -8,8 +8,13 @@ export function useRuntime() {
   useEffect(() => {
     const controller = new AbortController();
     let connected = false;
+    let reconnecting = false;
     let pollTimer: ReturnType<typeof setTimeout>;
     let streamTimer: ReturnType<typeof setTimeout>;
+    /** Sessions end when the runtime restarts, so the shell signs in again each time it connects. Polling reports a failure. */
+    async function connect() {
+      try { await signIn(controller.signal); } catch { /* reported by poll */ }
+    }
     async function poll() {
       if (!connected) {
         try { setSnapshot(await (await request('/api/snapshot', controller.signal)).json()); setConnectionError(''); }
@@ -19,6 +24,8 @@ export function useRuntime() {
     }
     async function stream() {
       try {
+        if (reconnecting) await connect();
+        reconnecting = true;
         const response = await request('/api/changes', controller.signal);
         if (!response.headers.get('content-type')?.startsWith('text/event-stream') || !response.body) throw new Error('No event stream');
         const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -42,7 +49,7 @@ export function useRuntime() {
       finally { connected = false; }
       if (!controller.signal.aborted) streamTimer = setTimeout(stream, 5000);
     }
-    void poll().then(stream);
+    void connect().then(poll).then(stream);
     return () => { controller.abort(); clearTimeout(pollTimer); clearTimeout(streamTimer); };
   }, []);
   return { snapshot, connectionError };
