@@ -11,6 +11,7 @@ status_date: 2026-12-05
 - ~~Proposed~~ Agreed 2026-12-05 (needed for view-targeted commands): a narrow, authorized bridge between embedded pages and the shell. ~~Rules (origin checks, allowed messages, direction) are open.~~ Bridge behavior agreed below; implementation remains pending.
 - Initial scope needs no general device bridge; browser-to-runtime lifecycle requests still need a narrow authenticated and authorized interface.
 - Agreed 2026-12-05, first shell scenario: reuse the existing trusted ASP.NET development certificate covering `*.dev.localhost`, with session bearer authentication and host/origin guards. Tests must never modify certificate trust. Production identity and certificate provisioning remain deferred; this is agreed intent, not production implementation.
+- Developed 2026-12-25: widget frames may run scripts, use their own origin and submit forms (`allow-scripts allow-same-origin allow-forms`). Without `allow-forms`, the browser silently ignored **Save** in People, Leave and Organisation. Pop-ups, downloads, dialogs and navigating the shell stay blocked.
 - Proposed: constrained containers without host administration access.
 - Runtime restrictions can provide containment independently of deferred shell permission enforcement; see [[Container Hosting]].
 - ~~Agreed: support potentially untrusted third-party widgets.~~ Superseded by the next line.

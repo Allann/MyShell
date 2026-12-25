@@ -153,6 +153,11 @@ and are never retried. Checks:
 `npm run test:unit` and `npx playwright test --config calculator.playwright.config.ts`
 in `src/Platform/Shell`; `dotnet test tests/Calculator/Calculator.Tests`.
 
+## Forms in widgets
+
+A widget page can use an ordinary HTML form with a submit button, in both the Classic and spatial layouts.
+Verified 2026-12-25 by `tests/Platform/Shell/forms.spec.ts`; see [[Security and Isolation]] for what widget frames may do.
+
 ## Developer tools
 
 **Developer tools** toggles details and timestamped interactions. **Pop out**

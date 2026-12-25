@@ -28,7 +28,7 @@ export function ViewHost({ open, inspecting, onCommandError }: { open: OpenView;
       {inspecting && <Inspector widget={widget} contribution={command} kind="command" />}
     </div>)}</div>
     {frame
-      ? <iframe key={frame.key} ref={setElement} onLoad={() => setLoadedFrame(frame.key)} title={view.title} src={frame.source} sandbox="allow-scripts allow-same-origin" />
+      ? <iframe key={frame.key} ref={setElement} onLoad={() => setLoadedFrame(frame.key)} title={view.title} src={frame.source} sandbox="allow-scripts allow-same-origin allow-forms" />
       : <div className="home"><h2>Unavailable</h2><p>This widget will return when it is ready.</p></div>}
   </section>;
 }

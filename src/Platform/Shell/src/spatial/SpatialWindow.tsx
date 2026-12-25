@@ -53,7 +53,7 @@ export function SpatialWindow({ windowKey, open, state, focused, inspecting, onB
     </div>
     <div className="sw-body">
       {frame
-        ? <iframe key={frame.key} ref={setElement} data-key={windowKey} onLoad={() => setLoadedFrame(frame.key)} title={view.title} src={frame.source} sandbox="allow-scripts allow-same-origin" />
+        ? <iframe key={frame.key} ref={setElement} data-key={windowKey} onLoad={() => setLoadedFrame(frame.key)} title={view.title} src={frame.source} sandbox="allow-scripts allow-same-origin allow-forms" />
         : <div className="sw-unavailable"><h2>Unavailable</h2><p>This widget will return when it is ready.</p></div>}
     </div>
     {resizable && handles.map(handle => <div key={handle} aria-hidden="true" data-handle={handle} className={`sw-handle sw-handle-${handle}`}
