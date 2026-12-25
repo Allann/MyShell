@@ -1,0 +1,8 @@
+<Project>
+  <PropertyGroup>
+    <!-- Keeps the commit id out of published files. The Default scenario reinstalls a widget, with empty data, whenever its
+         published files change, so without this every commit would empty every widget (scripts/Get-BuildId.ps1). -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <EnableSourceLink>false</EnableSourceLink>
+  </PropertyGroup>
+</Project>

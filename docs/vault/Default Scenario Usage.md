@@ -38,8 +38,9 @@ The build id is a digest of the published files and the Containerfile, and ignor
   The runtime uninstalls it and installs it afresh, so **its data starts empty**.
   Reload the sample from the widget's developer tools.
 
-**Known fault, found 2026-12-25, not fixed:** every commit counts as a change to every widget, because .NET stamps the commit id into the published files.
-The first F5 after a commit therefore empties all five widgets, even those whose code is the same.
+~~**Known fault, found 2026-12-25, not fixed:** every commit counts as a change to every widget, because .NET stamps the commit id into the published files.~~
+Fixed 2026-12-25: `Directory.Build.props` keeps the commit id out of the build, so committing no longer empties any widget.
+Changing a widget's code, or shared code it uses, still does.
 
 Data isn't upgraded in place.
 That would need runtime support that doesn't exist yet.

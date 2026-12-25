@@ -69,6 +69,12 @@ Open questions: none. Criteria and test boundaries confirmed 2026-12-11 ("yes, c
 - Seen, outside this feature: after Calendar was reinstalled, a freshly installed Organisation also listed a calendar from Calendar's previous installation, apparently replayed from the broker's retained events. Resetting a publisher does not reset what it has published.
 - Pending: AC-5 looked at in Chrome by the owner.
 
+2026-12-25, fault against AC-5: every commit reset every widget, because .NET stamps the commit id into the published files.
+- Fixed in `Directory.Build.props` (`IncludeSourceRevisionInInformationalVersion` and `EnableSourceLink` off), with the regression test `CommitIndependentBuildTests` seen failing first; `Runtime.Tests` passes 144 of 144.
+- The fix changed every build id one last time.
+  The owner's widget databases were copied out, the widgets reinstalled, and the databases put back with the widgets stopped.
+  People, Organisation and Calendar then held exactly the same data as before, and preparing again reported all five "Unchanged".
+
 ## Usage guide
 
 [Default Scenario Usage](../vault/Default%20Scenario%20Usage.md).
