@@ -14,7 +14,7 @@ public sealed partial class LeaveBook
 {
     private const string AccrualCorrectionReason = "Accrual recalculated: FTE or employment changed";
 
-    // ---- Replicas fed by People and Organisation (fakes and the sample in slice 1) -----------
+    // ---- Replicas set by fakes and the sample; PeopleFeed and OrganisationFeed follow the real sources ----
 
     /// <summary>
     /// Applies a People profile fact: the person's display name and employment periods. When the latest period has ended, open
@@ -37,8 +37,15 @@ public sealed partial class LeaveBook
     /// <summary>The balance is always the sum of the ledger, including deductions for approved leave not yet taken.</summary>
     public Hours Balance(PersonId person, LeaveTypeCode type) => LedgerOf(person, type).Aggregate(Hours.Zero, (sum, entry) => sum + entry.Amount);
 
-    /// <summary>An HR administrator records the balance on the day Leave starts tracking the person: once per type.</summary>
-    public Result<LeaveBook> RecordOpeningBalance(Access access, PersonId person, LeaveTypeCode type, DateOnly date, Hours amount)
+    /// <summary>
+    /// An HR administrator records the balance the person had on the day Leave started counting for them, once per type. The day
+    /// isn't theirs to choose: a later one would count the months already posted twice (decided 2026-12-25).
+    /// </summary>
+    public Result<LeaveBook> RecordOpeningBalance(Access access, PersonId person, LeaveTypeCode type, Hours amount) =>
+        RecordOpeningBalance(access, person, type, state.People.TryGetValue(person, out var known) ? CountedFrom(known) ?? access.Today : access.Today, amount);
+
+    /// <summary>The same on a stated day, which only the sample and tests may choose.</summary>
+    internal Result<LeaveBook> RecordOpeningBalance(Access access, PersonId person, LeaveTypeCode type, DateOnly date, Hours amount)
     {
         if (CheckBalanceChange(access, person, type) is { } rejection) return Rejected(rejection);
         if (LedgerOf(person, type).Any(e => e.Kind == LedgerEntryKind.Opening)) return Rejected(Rejection.OpeningBalanceExists);
@@ -61,7 +68,7 @@ public sealed partial class LeaveBook
     public LeaveBook PostAccrual(DateOnly today)
     {
         var next = state;
-        foreach (var person in state.People.Values)
+        foreach (var person in state.People.Values.Where(p => !p.Deleted))
             foreach (var type in state.LeaveTypes.Values)
                 next = PostAccrual(next, person, type, today);
         return new(next);
@@ -86,18 +93,18 @@ public sealed partial class LeaveBook
         return current;
     }
 
-    /// <summary>The opening balance's date, or else the start of the person's first employee period.</summary>
+    /// <summary>The opening balance's date, or else the day counting started.</summary>
     private static DateOnly? TrackingStart(State current, KnownPerson person, LeaveTypeCode type) =>
         current.Ledgers.GetValueOrDefault((person.Id, type), []).FirstOrDefault(e => e.Kind == LedgerEntryKind.Opening)?.Date
-        ?? person.Periods.FirstOrDefault(p => p.Type == EmploymentType.Employee)?.Start;
+        ?? CountedFrom(person);
 
-    private static IReadOnlyList<Placement> PlacementsOf(State current, PersonId person) => current.Placements.Values.Where(p => p.Person == person).ToList();
+    private static IReadOnlyList<Placement> PlacementsOf(State current, PersonId person) => PlacementsIn(current).Where(p => p.Person == person).ToList();
 
     private static DateOnly Later(DateOnly a, DateOnly b) => a > b ? a : b;
 
     private Rejection? CheckBalanceChange(Access access, PersonId person, LeaveTypeCode type) =>
         !access.IsHrAdministrator ? Rejection.Forbidden
-        : !state.People.ContainsKey(person) ? Rejection.UnknownPerson
+        : !IsCurrent(person) ? Rejection.UnknownPerson
         : !state.LeaveTypes.ContainsKey(type) ? Rejection.UnknownLeaveType
         : null;
 

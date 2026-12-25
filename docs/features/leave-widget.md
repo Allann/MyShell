@@ -1,6 +1,6 @@
 # Leave widget
 
-Status: Agreed, 2026-12-19; slice 1 developed 2026-12-19, its automated checks pass; runs in the Default scenario; check in Chrome inside the shell pending.
+Status: Agreed, 2026-12-19; slice 2a (People and Organisation) developed 2026-12-25, its automated and end-to-end checks pass, check in Chrome pending; the Calendar part of slice 2 is not yet discussed; slice 1 developed 2026-12-19, its automated checks pass; runs in the Default scenario; check in Chrome inside the shell pending.
 ~~Agreed, 2026-12-19; slice 1 in progress.~~
 ~~Draft proposal, 2026-12-07; not agreed.~~
 The owner confirmed shared understanding of slice 1 ("yes, confirmed") on 2026-12-19, after ten questions, each answered "yes, as recommended".
@@ -18,12 +18,56 @@ Decided 2026-12-19 ("yes, as recommended"):
   2. **Approvals**: requests where the viewer is an approver (including job-share and fallback); HR administrators also see requests with no manager; Approve, or Decline with a required reason.
   3. **Who's away**: a unit and date range, listing the unit's people (from replicated placements) with approved and pending leave, marked as such.
   4. **Leave administration** (HR administrator only): leave types (rate, negative limit, active) with revision checks, work arrangements, opening balances and adjustments with a reason, any person's leave, and cancelling any request.
-  A developer-only **Load sample leave** command, adding nothing when rerun, uses Organisation's 25 sample people with the same person ids.
-  It seeds the placement, reporting-line, `HR` designation, work-calendar and identity-link replicas to match the People and Organisation samples.
-  It seeds the calendar replica with working days and holidays for 2026–2028, recorded from Calendar's Australian sample rules.
-  It adds opening balances, a part-timer, a contractor, someone with no manager, a job-shared position, and pending, approved, declined and cancelled requests.
+     A developer-only **Load sample leave** command, adding nothing when rerun, uses Organisation's 25 sample people with the same person ids.
+     It seeds the placement, reporting-line, `HR` designation, work-calendar and identity-link replicas to match the People and Organisation samples.
+     It seeds the calendar replica with working days and holidays for 2026–2028, recorded from Calendar's Australian sample rules.
+     It adds opening balances, a part-timer, a contractor, someone with no manager, a job-shared position, and pending, approved, declined and cancelled requests.
 - **Slice 2, Leave over the broker**: Calendar publishes working days and holidays (it does not yet; see the [Calendar events amendment](calendar-widget.md)), and Leave consumes People, Organisation and Calendar live.
   Targets AC-1's cross-widget part and AC-11.
+  The People and Organisation part (slice 2a) was confirmed by the owner on 2026-12-25 ("yes, confirmed") and developed the same day.
+  The Calendar part is not yet discussed:
+  - Order, decided 2026-12-25: People and Organisation first; Calendar follows.
+    Until then people appear and accrue, but can't request leave unless Leave already holds their calendar.
+  - Counting, decided 2026-12-25: Leave counts accrual from the day it first learns of a person, or their start date if that is later.
+    HR enters an opening balance for anything earned before.
+    ~~Without an opening balance, accrual starts at the first employee period's start.~~
+    Superseded for people learned from People: it would invent years of leave without knowing what was taken, and People publishes only the current employment period.
+  - Opening balance date, decided 2026-12-25: always the day Leave started counting for that person; ~~HR chooses the date~~ HR enters only the hours.
+    This stops months Leave has already posted from being counted twice.
+    A later payroll figure is entered with Adjust balance and a reason.
+  - Re-hire, decided 2026-12-25: the person keeps their balance and history; HR clears paid-out hours with Adjust balance and a reason.
+    They accrue nothing while away.
+    Leave remembers earlier employment periods itself, because People publishes only the current one.
+  - Deletion in People, decided 2026-12-25: Leave hides the person from its lists and stops their accrual.
+    It cancels their pending leave and any approved leave that hasn't finished, returning the hours.
+    Past leave and ledger entries stay, under their name.
+  - Agreed criteria for the People and Organisation part (slice 2a), 2026-12-25:
+    - **S2-1 People.**
+      A person registered in People appears in Leave's Administration list without a sample or restart; name and employment changes follow.
+    - **S2-2 Own leave.**
+      Someone whose login is linked in People sees their own balances in My leave.
+      A link to a person Leave doesn't know yet starts working when that person arrives.
+    - **S2-3 Organisation.**
+      Placements (FTE and unit), reporting lines, `HR` designations, work calendars and unit names follow Organisation: they set accrual, approvers, HR administrators and Who's away.
+    - **S2-4 Counting.**
+      Accrual starts on the day Leave learned of the person, or their start date if later.
+      The opening balance takes only hours and is dated that day.
+    - **S2-5 Departure and re-hire.**
+      A departure cancels leave after the last day.
+      A re-hire keeps the balance and history, earns nothing for the gap, and causes no corrections to earlier months.
+    - **S2-6 Deletion** behaves as decided above.
+    - **S2-7 No calendar yet.**
+      Someone whose calendar Leave doesn't hold sees their balance; a request is refused with a clear message.
+    - **S2-8 Samples.**
+      Once fed by its sources, Leave's sample adds no people, placements, reporting lines, designations or calendars.
+      It adds opening balances for sample people it knows, and reports what it skipped.
+      Sample requests return with the Calendar part.
+    - **S2-9 Existing installations.**
+      A Leave database that already follows People's login links picks up everyone already in People and Organisation, without a reset.
+    - **S2-10 Independence.**
+      Leave works from its copies with People, then Organisation, stopped, and catches up when they return.
+      Repeated or late events change nothing twice.
+  - Agreed test boundaries: `Leave.Domain.Tests` for each rule; `Leave.Tests` for events and snapshots through the consumer with real SQLite; `Leave.Ui.Tests` for the opening balance form; `EventDelivery.EndToEnd` with the real broker for S2-1, S2-3, S2-9 and S2-10; a manual check in the Default scenario in Chrome.
 - **Later platform features**: the Balances and Who's away contribution panels (AC-10), shell context and intents.
   Leave is not complete before then.
 
@@ -38,7 +82,8 @@ It proves composition and dependency loss on a real workflow, which advances the
 Included:
 - Leave types: the Australian National Employment Standards (NES) set, decided by the owner on 2026-12-08.
   That set is annual, personal/carer's (including unpaid carer's), compassionate, family and domestic violence, community service, and unpaid parental leave.
-  ~~Annual, personal/carer's, long service, unpaid, and configurable others.~~ Superseded 2026-12-08.
+  ~~Annual, personal/carer's, long service, unpaid, and configurable others.~~
+  Superseded 2026-12-08.
   The NES types do not all accrue: annual and personal/carer's accrue with ordinary hours, while others are granted per occasion or per year.
   First slice, decided 2026-12-08: only the two accruing types, paid annual leave and paid personal/carer's leave.
   The per-occasion and yearly-allowance types (compassionate, unpaid carer's, family and domestic violence, community service, unpaid parental) come in a later slice.
@@ -49,7 +94,8 @@ Included:
 - Work arrangements, owned by Leave: hours per working day for a person, default 7.6, effective-dated and changed only by the HR administrator.
   They convert leave days into hours; they do not set FTE.
   The person's calendar comes from Organisation's `workCalendar` fact: the calendar of their primary placement's location.
-  ~~A person's calendar owned by Leave.~~ Superseded 2026-12-07 by the location-calendar decision in the [Organisation draft](organisation-widget.md).
+  ~~A person's calendar owned by Leave.~~
+  Superseded 2026-12-07 by the location-calendar decision in the [Organisation draft](organisation-widget.md).
 - Balances as a ledger: opening balances, accruals, deductions for leave taken, and manual adjustments with a reason.
   A balance is the sum of its ledger entries.
   Accrual posting, decided 2026-12-19 ("yes, as recommended"): accrual is calculated daily (that day's FTE × annual rate ÷ days in the year) and posted as one entry per person, type and calendar month, after the month ends.
@@ -162,8 +208,7 @@ Slice 1, decided 2026-12-19 ("yes, as recommended"), with code in `src/Leave/` a
 - `Leave.Ui.Tests`: view-models for the four views.
 - Manual: Leave in the Default scenario with the sample loaded, checked in Chrome and recorded under Verification.
 
-Original proposal:
-Headless capability and event tests.
+Original proposal: Headless capability and event tests.
 Table tests for the deduction and accrual calculations, using the real Calendar rules or recorded fixtures.
 State-machine tests for requests.
 Cross-widget tests for dependency loss.
@@ -171,18 +216,37 @@ View-model tests for my-leave, the approval queue and team views.
 
 ## Open questions
 
-1. ~~Should Calendar publish holiday facts for Leave to replicate (recommended, following the agreed rule), or should Leave call Calendar live?~~ Resolved 2026-12-07: Calendar publishes; Leave replicates.
-2. ~~Is the work-arrangement link from a person to a calendar Leave's (recommended), or Organisation's through locations?~~ Resolved 2026-12-07: Organisation's, through locations.
-3. ~~Which leave types and accrual rules does the first slice need?~~ Resolved 2026-12-08: the NES leave types.
-4. ~~Who may approve, adjust balances and configure types?~~ Resolved 2026-12-08: managers approve their team's requests; the HR administrator role adjusts balances and configures leave types.
+1. ~~Should Calendar publish holiday facts for Leave to replicate (recommended, following the agreed rule), or should Leave call Calendar live?~~
+   Resolved 2026-12-07: Calendar publishes; Leave replicates.
+2. ~~Is the work-arrangement link from a person to a calendar Leave's (recommended), or Organisation's through locations?~~
+   Resolved 2026-12-07: Organisation's, through locations.
+3. ~~Which leave types and accrual rules does the first slice need?~~
+   Resolved 2026-12-08: the NES leave types.
+4. ~~Who may approve, adjust balances and configure types?~~
+   Resolved 2026-12-08: managers approve their team's requests; the HR administrator role adjusts balances and configures leave types.
    The wider role model is still shared with People.
-5. ~~How should non-accruing NES types (per-occasion compassionate leave, a yearly family and domestic violence entitlement, unpaid parental leave) be modelled?~~ Resolved 2026-12-08: deferred; the first slice has only annual and personal/carer's leave, which accrue.
-6. ~~Are casual employees excluded from paid annual and personal/carer's leave, as the NES does?~~ Resolved 2026-12-19 ("yes, as recommended"): people whose employment period is of type employee accrue both types; contractors never accrue and cannot request paid leave, seeing a clear "not eligible" message.
+5. ~~How should non-accruing NES types (per-occasion compassionate leave, a yearly family and domestic violence entitlement, unpaid parental leave) be modelled?~~
+   Resolved 2026-12-08: deferred; the first slice has only annual and personal/carer's leave, which accrue.
+6. ~~Are casual employees excluded from paid annual and personal/carer's leave, as the NES does?~~
+   Resolved 2026-12-19 ("yes, as recommended"): people whose employment period is of type employee accrue both types; contractors never accrue and cannot request paid leave, seeing a clear "not eligible" message.
    People has no casual type yet, so casuals are deferred until it does.
    After a type change (a new employment period), accrual starts from that period's start date; earlier contractor periods earn nothing.
-7. ~~Long service leave comes from state and territory law, not the NES: is it out of the first slice?~~ Resolved 2026-12-19 ("yes, as recommended"): out of slice 1; a later slice adds it with state and territory rules chosen by the person's location, alongside the deferred per-occasion types.
+7. ~~Long service leave comes from state and territory law, not the NES: is it out of the first slice?~~
+   Resolved 2026-12-19 ("yes, as recommended"): out of slice 1; a later slice adds it with state and territory rules chosen by the person's location, alongside the deferred per-occasion types.
 
 ## Verification
+
+Slice 2a, 2026-12-25, Windows 11, .NET 10, written test-first.
+`scripts/Test-LeaveQa.ps1` passed from clean builds: `Leave.Domain.Tests` 129, `Leave.Infrastructure.Tests` 6, `Leave.Tests` 39 and `Leave.Ui.Tests` 35, all passing.
+Organisation's suites, whose snapshot now carries work calendars, also pass: 118, 9 and 36.
+The other end-to-end tests (Calendar, People, Organisation and login links) pass too.
+- S2-1, S2-3 and S2-10: `LeaveFeedTests.Leave_follows_People_and_Organisation_works_while_they_are_stopped_and_catches_up`, with real containers and the real broker.
+- S2-2, S2-7 and S2-8: `FeedTests`, and the renderer and view-model tests.
+- S2-4, S2-5 and S2-6: `PeopleFeedTests`, and for the opening balance's date `FeedTests` too.
+- S2-9: `FeedTests`, and `LeaveFeedTests.An_installation_that_followed_only_login_links_picks_up_everyone_without_a_reset` end to end.
+- 2026-12-25, in the Default scenario with the owner's own data, in headless Chrome: Leave, holding its earlier data, filled itself from People and Organisation (S2-9).
+  Leave administration listed all 30 people who aren't deleted in People, with zero balances because counting started that day.
+- Pending: the owner's own check in Chrome.
 
 Slice 1, 2026-12-19, Windows 11, .NET 10, Node 24.18.0.
 `scripts/Test-LeaveQa.ps1` passed from clean builds (evidence under `TestResults/2026-12-19/leave-qa/`):
@@ -214,7 +278,8 @@ Criteria, slice 1:
 
 How it was built:
 - Domain, infrastructure and UI tests were each seen failing for the behaviour before the code was written.
-- Exception: the HTTP tests went from not compiling straight to passing, because the host was written in the same step; none was seen failing on behaviour. `/api/me`, added later, was.
+- Exception: the HTTP tests went from not compiling straight to passing, because the host was written in the same step; none was seen failing on behaviour.
+  `/api/me`, added later, was.
 - Smoke check, 2026-12-19: the host ran locally with the sample loaded; the page, scripts, styles and bundled SDK were served, and My leave, approvals, units, leave types, people and the request preview returned what the UI reads.
 
 Pending:

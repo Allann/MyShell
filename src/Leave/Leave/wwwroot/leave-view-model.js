@@ -20,6 +20,13 @@ export function requestBody(draft) {
 const asBoolean = (value) => value === true || value === "true" || value === "on";
 const text = (value) => (value === "" || value === undefined ? null : value);
 
+/** Once Leave follows People, the sample adds only opening balances, for the sample people Leave knows; before that, everything. */
+function sampleNotice(skipped) {
+  if (typeof skipped !== "number") return "Sample leave loaded.";
+  const missing = skipped === 1 ? "1 sample person" : `${skipped} sample people`;
+  return `Sample opening balances loaded.${skipped ? ` Skipped ${missing} Leave doesn't know from People.` : ""}`;
+}
+
 export class LeaveViewModel {
   #listeners = new Set();
   #loads = 0;
@@ -124,7 +131,7 @@ export class LeaveViewModel {
       return;
     }
     const drafts = {
-      opening: { type: "ANNUAL", date: today, hours: "", reason: "" },
+      opening: { type: "ANNUAL", hours: "" },
       adjust: { type: "ANNUAL", date: today, hours: "", reason: "" },
       hours: { effective: today, hours: "7.6" },
     };
@@ -185,7 +192,7 @@ export class LeaveViewModel {
         });
         return `Saved ${d.name}.`;
       },
-      opening: async () => (await this.service.openingBalance(personId, { type: d.type, date: d.date, hours: Number(d.hours), reason: text(d.reason) }), "Opening balance recorded."),
+      opening: async () => (await this.service.openingBalance(personId, { type: d.type, hours: Number(d.hours) }), "Opening balance recorded."),
       adjust: async () => (await this.service.adjust(personId, { type: d.type, date: d.date, hours: Number(d.hours), reason: text(d.reason) }), "Adjustment recorded."),
       hours: async () => (await this.service.hoursPerDay(personId, { effective: d.effective, hours: Number(d.hours) }), "Hours per day saved."),
     };
@@ -245,9 +252,9 @@ export class LeaveViewModel {
     }
     if (command === "load-sample-leave") {
       try {
-        await this.service.loadSample();
+        const { skipped } = await this.service.loadSample();
         await this.refresh();
-        this.set({ notice: "Sample leave loaded." });
+        this.set({ notice: sampleNotice(skipped) });
       } catch (error) {
         this.set({ error: error.message });
       }

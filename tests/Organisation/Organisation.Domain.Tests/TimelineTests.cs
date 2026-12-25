@@ -69,11 +69,29 @@ public class TimelineTests
     }
 
     [Fact]
+    public void Work_calendars_agree_with_the_structure_on_every_date_including_after_an_end()
+    {
+        var structure = Accept(Structure.Empty
+            .KnowCalendar(CalendarId.New(), 1, Name.Parse("Aussie")!.Value, isActive: true)
+            .WithSampleOrganisation(Today));
+        var placed = structure.PlacementsAsAt(Today).First(p => structure.WorkCalendarOf(p.Details.Person, Today) is not null);
+        structure = Accept(structure.EndPlacement(placed.Id, placed.Revision, Today.AddDays(5)));
+
+        var calendars = structure.Timelines().WorkCalendars;
+
+        Assert.NotEmpty(calendars);
+        foreach (var day in Days(Today.AddDays(-30), Today.AddDays(30)))
+            foreach (var person in structure.PlacementsAsAt(Today).Select(p => p.Details.Person).Distinct())
+                Assert.Equal(structure.WorkCalendarOf(person, day), calendars.Where(f => f.Person == person && f.Effective <= day).MaxBy(f => f.Effective)?.Calendar);
+    }
+
+    [Fact]
     public void An_empty_organisation_has_empty_timelines()
     {
         var timelines = Structure.Empty.Timelines();
 
         Assert.Empty(timelines.ReportingLines);
         Assert.Empty(timelines.Designations);
+        Assert.Empty(timelines.WorkCalendars);
     }
 }

@@ -66,10 +66,10 @@ public sealed partial class Structure
 public sealed record PublishedFact(long Position, string Type, DateOnly Effective, DateTimeOffset Recorded, string Data);
 
 /// <summary>
-/// The snapshot consumers bootstrap from: the structure, every person's derived reporting-line and designation timeline
-/// (shaped as the published facts; People slice 2), and the outbox position they describe.
+/// The snapshot consumers bootstrap from: the structure, every person's derived reporting-line, designation and work-calendar
+/// timeline (shaped as the published facts; People slice 2, Leave slice 2a), and the outbox position they describe.
 /// </summary>
-public sealed record OrganisationSnapshot(StructureDocument Structure, IReadOnlyList<ReportingLineFact> ReportingLines, IReadOnlyList<DesignationFact> Designations, long Position);
+public sealed record OrganisationSnapshot(StructureDocument Structure, IReadOnlyList<ReportingLineFact> ReportingLines, IReadOnlyList<DesignationFact> Designations, IReadOnlyList<WorkCalendarFact> WorkCalendars, long Position);
 
 /// <summary>Durable storage for the structure, with every accepted change and its facts saved together.</summary>
 public interface IOrganisationStore

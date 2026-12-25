@@ -21,6 +21,7 @@ public static class LeaveJson
         options.Converters.Add(new GuidValue<CalendarId>(g => new(g), v => v.Value));
         options.Converters.Add(new GuidValue<RequestId>(g => new(g), v => v.Value));
         options.Converters.Add(new GuidValue<UnitId>(g => new(g), v => v.Value));
+        options.Converters.Add(new GuidValue<PositionId>(g => new(g), v => v.Value));
         options.Converters.Add(new StringValue<Name>(Name.Parse, v => v.Value));
         options.Converters.Add(new StringValue<LoginSubject>(LoginSubject.Parse, v => v.Value));
         options.Converters.Add(new StringValue<Designation>(Designation.Parse, v => v.Value));

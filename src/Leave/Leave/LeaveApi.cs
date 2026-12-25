@@ -49,7 +49,7 @@ internal static partial class LeaveApi
         var people = api.MapGroup("/people").WithTags("Administration");
         people.MapGet("", ListPeople).WithName("ListPeople").WithSummary("For HR administrators: everyone Leave knows.").Produces(StatusCodes.Status200OK).Rejections();
         people.MapGet("/{id:guid}/leave", GetPersonLeave).WithName("GetPersonLeave").WithSummary("A person's leave, for HR administrators.").Produces(StatusCodes.Status200OK).Rejections();
-        people.MapPost("/{id:guid}/opening-balances", RecordOpeningBalance).WithName("RecordOpeningBalance").WithSummary("An HR administrator records a person's opening balance for a type, once.").Produces(StatusCodes.Status200OK).Rejections();
+        people.MapPost("/{id:guid}/opening-balances", RecordOpeningBalance).WithName("RecordOpeningBalance").WithSummary("An HR administrator records a person's balance on the day Leave started counting for them, once per type.").Produces(StatusCodes.Status200OK).Rejections();
         people.MapPost("/{id:guid}/adjustments", AdjustBalance).WithName("AdjustBalance").WithSummary("An HR administrator adds or removes hours, with a reason.").Produces(StatusCodes.Status200OK).Rejections();
         people.MapPut("/{id:guid}/hours-per-day", SetHoursPerDay).WithName("SetHoursPerDay").WithSummary("An HR administrator sets a person's hours per working day from a date.").Produces(StatusCodes.Status200OK).Rejections();
         return api;

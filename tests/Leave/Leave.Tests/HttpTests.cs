@@ -186,7 +186,7 @@ public class HttpTests
         Assert.Equal("forbidden", await Problem(await host.As("liam.obrien").PostAsJsonAsync($"/api/people/{liamId}/adjustments", adjustment), HttpStatusCode.Forbidden));
         await Ok(await host.As("grace.okafor").PostAsJsonAsync($"/api/people/{liamId}/adjustments", adjustment));
         await Ok(await host.As("grace.okafor").PutAsJsonAsync($"/api/people/{liamId}/hours-per-day", new { effective = "2027-01-01", hours = 8 }));
-        Assert.Equal("opening_balance_exists", await Problem(await host.As("grace.okafor").PostAsJsonAsync($"/api/people/{liamId}/opening-balances", new { type = "ANNUAL", date = "2026-01-01", hours = 10 }), HttpStatusCode.Conflict));
+        Assert.Equal("opening_balance_exists", await Problem(await host.As("grace.okafor").PostAsJsonAsync($"/api/people/{liamId}/opening-balances", new { type = "ANNUAL", hours = 10 }), HttpStatusCode.Conflict));
         var people = await Ok(await host.As("grace.okafor").GetAsync("/api/people"));
         Assert.Contains(people["items"]!.AsArray(), p => p!["id"]!.GetValue<string>() == liamId);
         Assert.Equal(2, (await Ok(await host.As("grace.okafor").GetAsync($"/api/people/{liamId}/leave")))["balances"]!.AsArray().Count);

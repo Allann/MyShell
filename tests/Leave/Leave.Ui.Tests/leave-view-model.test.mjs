@@ -203,7 +203,7 @@ test("selecting a person shows their leave, and balance changes go to that perso
 
   assert.equal(vm.state.person.displayName, "Liam O'Brien");
   assert.deepEqual(service.calls.find(([name]) => name === "adjust"), ["adjust", "liam", { type: "ANNUAL", date: "2026-12-19", hours: -7.6, reason: "Correction" }]);
-  assert.deepEqual(service.calls.find(([name]) => name === "openingBalance"), ["openingBalance", "liam", { type: "ANNUAL", date: "2026-12-19", hours: 40, reason: null }]);
+  assert.deepEqual(service.calls.find(([name]) => name === "openingBalance"), ["openingBalance", "liam", { type: "ANNUAL", hours: 40 }]);
   assert.deepEqual(service.calls.find(([name]) => name === "hoursPerDay"), ["hoursPerDay", "liam", { effective: "2026-12-19", hours: 8 }]);
 });
 
@@ -220,6 +220,19 @@ test("shell commands refresh, start a request and load the sample", async () => 
   await vm.execute("load-sample-leave");
   assert.ok(service.calls.some(([name]) => name === "loadSample"));
   assert.equal(vm.state.notice, "Sample leave loaded.");
+});
+
+test("the sample says which part was loaded when Leave follows People", async () => {
+  const noticeFor = async (skipped) => {
+    const vm = await ready(fakeService({ loadSample: () => ({ position: 120, skipped }) }));
+    await vm.execute("load-sample-leave");
+    return vm.state.notice;
+  };
+
+  assert.equal(await noticeFor(null), "Sample leave loaded.");
+  assert.equal(await noticeFor(0), "Sample opening balances loaded.");
+  assert.equal(await noticeFor(1), "Sample opening balances loaded. Skipped 1 sample person Leave doesn't know from People.");
+  assert.equal(await noticeFor(26), "Sample opening balances loaded. Skipped 26 sample people Leave doesn't know from People.");
 });
 
 test("a failed load shows the error and stops loading", async () => {

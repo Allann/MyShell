@@ -24,13 +24,18 @@ internal sealed record State(
     long LastRequestNumber,
     ImmutableDictionary<PersonId, ImmutableList<Dated<ImmutableList<PersonId>>>> ReportingLines,
     ImmutableDictionary<UnitId, string> Units,
-    bool LoginsFedByPeople = false)
+    bool LoginsFedByPeople = false,
+    bool FedByPeople = false,
+    OrganisationReplica? Organisation = null)
 {
     public static State Empty { get; } = new(LeaveTypes: LeaveType.Nes.ToImmutableDictionary(t => t.Code), [], [], [], [], [], CalendarReplica.Empty, [], [], [], 0, [], []);
 }
 
-/// <summary>People's published profile as Leave needs it: the name and the employment periods.</summary>
-internal sealed record KnownPerson(PersonId Id, string DisplayName, ImmutableList<EmploymentPeriod> Periods);
+/// <summary>
+/// People's published profile as Leave needs it: the name and the employment periods. Once People feeds it, also the version
+/// held, the day Leave learned of the person, and whether People deleted them.
+/// </summary>
+internal sealed record KnownPerson(PersonId Id, string DisplayName, ImmutableList<EmploymentPeriod> Periods, long Version = 0, DateOnly? CountedFrom = null, bool Deleted = false);
 
 /// <summary>
 /// Leave's records: an immutable value. Every change returns a new book or a rejection;

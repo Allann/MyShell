@@ -91,7 +91,7 @@ public sealed partial class LeaveBook
     public Result<LeaveBook> SetHoursPerDay(Access access, PersonId person, DateOnly effective, decimal hours)
     {
         if (!access.IsHrAdministrator) return Rejected(Rejection.Forbidden);
-        if (!state.People.ContainsKey(person)) return Rejected(Rejection.UnknownPerson);
+        if (!IsCurrent(person)) return Rejected(Rejection.UnknownPerson);
         if (hours is <= 0 or > 24) return Rejected(Rejection.InvalidHours);
         return Accepted(state with { HoursPerDay = state.HoursPerDay.SetItem(person, Timeline.Set(state.HoursPerDay.GetValueOrDefault(person), effective, hours)) });
     }
@@ -110,7 +110,7 @@ public sealed partial class LeaveBook
 
     private Hours UnpostedAccrual(PersonId person, LeaveTypeCode type, DateOnly through)
     {
-        if (!state.People.TryGetValue(person, out var known) || TrackingStart(state, known, type) is not { } trackingStart) return Hours.Zero;
+        if (!state.People.TryGetValue(person, out var known) || known.Deleted || TrackingStart(state, known, type) is not { } trackingStart) return Hours.Zero;
         var lastPosted = LedgerOf(person, type).Where(e => e.Kind is LedgerEntryKind.Accrual or LedgerEntryKind.Correction).Select(e => (DateOnly?)e.Date).Max();
         var from = lastPosted is { } posted ? Later(posted.AddDays(1), trackingStart) : trackingStart;
         return from > through ? Hours.Zero : Accrual.ForDays(known.Periods, PlacementsOf(state, person), state.LeaveTypes[type].Settings.AnnualRateAtFullTime, from, through);
@@ -151,7 +151,7 @@ public sealed partial class LeaveBook
     /// <summary>Paid leave is for employees: every day of the request must fall in an employee period.</summary>
     private bool IsEligible(PersonId person, DateOnly from, DateOnly to)
     {
-        if (!state.People.TryGetValue(person, out var known)) return false;
+        if (!state.People.TryGetValue(person, out var known) || known.Deleted) return false;
         for (var date = from; date <= to; date = date.AddDays(1))
             if (!known.Periods.Any(p => p.Type == EmploymentType.Employee && p.Covers(date))) return false;
         return true;

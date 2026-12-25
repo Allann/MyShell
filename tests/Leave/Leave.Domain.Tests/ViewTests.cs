@@ -91,6 +91,6 @@ public class ViewTests
     [Fact]
     public void Units_are_listed_by_name_for_the_whos_away_picker()
     {
-        Assert.Equal(["Payroll", "Sales"], Team().Units.Select(u => u.Name));
+        Assert.Equal(["Payroll", "Sales"], Team().UnitsAsAt(Today).Select(u => u.Name));
     }
 }

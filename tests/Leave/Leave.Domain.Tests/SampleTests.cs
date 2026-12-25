@@ -120,4 +120,35 @@ public class SampleTests
 
         Assert.Equal(30.4m, book.RequestsOf(SamplePerson("Liam O'Brien")).Single(r => r.From == new DateOnly(2027, 12, 24)).Deduction.Value);
     }
+
+    // ---- Slice 2a, S2-8: once fed by its sources, the sample adds only opening balances --------
+
+    private static PersonCopy FromPeople(string name) => new(SamplePerson(name), 1, name, new(EmploymentType.Employee, new(2025, 1, 1), null));
+
+    [Fact]
+    public void Once_fed_it_adds_opening_balances_for_sample_people_it_knows_and_counts_the_rest()
+    {
+        var fed = LeaveBook.Empty.BootstrapPeople([FromPeople("Liam O'Brien"), FromPeople("Kai Nguyen")], SampleDay);
+
+        var book = Accept(fed.WithSampleLeave(SampleDay, out var skipped));
+
+        Assert.Equal(24, skipped);
+        Assert.Equal(SampleDay, Assert.Single(book.Ledger(SamplePerson("Liam O'Brien"), LeaveTypeCode.Annual)).Date);
+        Assert.Null(book.DisplayNameOf(SamplePerson("Olivia Hart")));
+        Assert.Empty(book.UnitsAsAt(SampleDay));
+        Assert.Empty(book.RequestsOf(SamplePerson("Liam O'Brien")));
+        Assert.Empty(Accept(book.WithSampleLeave(SampleDay.AddDays(3), out _)).FactsSince(book));
+    }
+
+    [Fact]
+    public void Fed_by_Organisation_alone_it_adds_no_people()
+    {
+        var fed = LeaveBook.Empty.BootstrapOrganisation(new([], [], [], [], [], []));
+
+        var book = Accept(fed.WithSampleLeave(SampleDay, out var skipped));
+
+        Assert.Equal(26, skipped);
+        Assert.Empty(book.FactsSince(fed));
+        Assert.Null(book.DisplayNameOf(SamplePerson("Olivia Hart")));
+    }
 }

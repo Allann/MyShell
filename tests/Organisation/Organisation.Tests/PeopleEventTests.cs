@@ -122,6 +122,27 @@ public class PeopleEventTests
     }
 
     [Fact]
+    public async Task The_snapshot_carries_every_persons_work_calendar_shaped_as_the_published_fact()
+    {
+        using var host = new OrganisationHost();
+        using var client = host.CreateClient();
+        var calendar = CalendarId.New();
+        await host.Replicate(s => s.KnowCalendar(calendar, 1, Name.Parse("Queensland")!.Value).KnowPerson(new PersonId(Ann), 1, Name.Parse("Ann Lee")!.Value, new DateOnly(2026, 1, 1), null));
+        var at = await Structure(client);
+        var office = Id(await Created(client, "/api/locations", new { code = "TSV", name = "Townsville", type = "site", timeZone = "Australia/Brisbane", calendar = calendar.Value, effectiveFrom = "2026-01-01" }));
+        var unit = (await client.GetFromJsonAsync<JsonArray>("/api/units?asAt=2026-01-01"))!.Single()!.AsObject();
+        Assert.Equal(HttpStatusCode.Created, (await client.PostAsJsonAsync("/api/unit-locations", new { unit = Id(unit), location = office, from = "2026-01-01" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await Place(client, Ann, (at.Position, office))).StatusCode);
+
+        var snapshot = (await client.GetFromJsonAsync<JsonObject>("/api/snapshot"))!;
+
+        var published = (await client.GetFromJsonAsync<JsonArray>("/api/facts?after=0&limit=500"))!.Single(f => f!["type"]!.GetValue<string>() == "workCalendar.changed")!["data"]!;
+        var held = Assert.Single(snapshot["workCalendars"]!.AsArray())!;
+        Assert.Equal(published.ToJsonString(), held.ToJsonString());
+        Assert.Equal(calendar.Value, held["calendar"]!.GetValue<Guid>());
+    }
+
+    [Fact]
     public async Task An_event_type_People_adds_later_is_recorded_and_otherwise_ignored()
     {
         using var host = new OrganisationHost();

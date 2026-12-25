@@ -58,6 +58,20 @@ public sealed class SqliteLeaveStore(string databasePath, TimeProvider clock)
         return result;
     }
 
+    /// <summary>
+    /// Before slice 2a, Leave applied People's snapshot but kept only its login links. Such an installation forgets having
+    /// applied it, so event delivery asks for it once more and Leave gets the people too (S2-9).
+    /// </summary>
+    public async Task AskAgainForPeopleAsync(string peopleSource, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = connection.BeginTransaction(deferred: false);
+        if ((await ReadAsync(connection, transaction, cancellationToken).ConfigureAwait(false)).FedByPeople) return;
+        await SqliteInbox.EnsureAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
+        await ExecuteAsync(connection, transaction, "DELETE FROM event_sources WHERE source = $source", cancellationToken, ("$source", peopleSource)).ConfigureAwait(false);
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>A fact's payload: the published request, or the published balance.</summary>
     public static string Payload(LeaveFact fact) =>
         fact.Request is { } request ? JsonSerializer.Serialize(request, LeaveJson.Options) : JsonSerializer.Serialize(fact.Balance, LeaveJson.Options);

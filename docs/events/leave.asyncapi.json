@@ -3,17 +3,29 @@
   "info": {
     "title": "Leave events",
     "version": "1.0.0",
-    "description": "Facts the Leave widget (`leave`) publishes, for later Rostering, Timesheets or an external payroll system. Request facts carry the whole published request; `leave.balanceChanged` carries a person's balance for one leave type. Each change publishes its facts once, through the outbox. A consumer bootstraps from `GET /api/snapshot`: `{ \"requests\": [<published request>], \"balances\": [<published balance>], \"position\": <outbox position> }`, then follows facts after that position. Slice 1 consumes nothing: its People, Organisation and Calendar replicas are fed by the sample."
+    "description": "Facts the Leave widget (`leave`) publishes, for later Rostering, Timesheets or an external payroll system. Request facts carry the whole published request; `leave.balanceChanged` carries a person's balance for one leave type. Each change publishes its facts once, through the outbox. A consumer bootstraps from `GET /api/snapshot`: `{ \"requests\": [<published request>], \"balances\": [<published balance>], \"position\": <outbox position> }`, then follows facts after that position. Leave follows People and Organisation (`x-consumes`); its Calendar replica is fed only by the sample until Calendar publishes working days."
   },
   "defaultContentType": "application/json",
   "x-consumes": [
     {
       "from": "people",
       "types": [
-        "login.linked",
-        "login.unlinked"
+        "person.*",
+        "login.*"
       ],
-      "description": "Keeps which login belongs to whom; bootstraps from the `logins` of People's snapshot."
+      "description": "Keeps who there is, their name and employment, and which login belongs to whom; bootstraps from the `profiles` and `logins` of People's snapshot."
+    },
+    {
+      "from": "organisation",
+      "types": [
+        "orgUnit.*",
+        "position.*",
+        "placement.*",
+        "reportingLine.changed",
+        "workCalendar.changed",
+        "designation.changed"
+      ],
+      "description": "Keeps FTE, units, approvers, HR administrators and work calendars; bootstraps from the `structure`, `reportingLines`, `designations` and `workCalendars` of Organisation's snapshot."
     }
   ],
   "x-snapshot": {

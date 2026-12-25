@@ -33,6 +33,7 @@ public sealed record LeaveSettings(LoginSubject? Administrator)
 internal static partial class LeaveApi
 {
     private const string NotLinkedMessage = "Your login isn't linked to a person";
+    private const string NotDescribedMessage = "Your login is linked to a person, but Leave hasn't received their details from People yet.";
 
     private static readonly HashSet<Rejection> Conflicts = [Rejection.StaleRevision, Rejection.RequestNotOpen, Rejection.OpeningBalanceExists];
 
@@ -43,7 +44,7 @@ internal static partial class LeaveApi
         [Rejection.LeaveTypeInactive] = "This leave type cannot be requested at the moment.",
         [Rejection.NoWorkCalendar] = "No work calendar applies to you, so working days cannot be counted. Ask HR to check your location.",
         [Rejection.CalendarRetired] = "Your calendar has been retired; new requests wait until Organisation assigns another.",
-        [Rejection.CalendarYearUnknown] = "Leave has no working days for that year yet.",
+        [Rejection.CalendarYearUnknown] = "Leave doesn't have your calendar's working days for that year yet, so leave can't be requested.",
         [Rejection.NoWorkingDays] = "There are no working days in that range.",
         [Rejection.InvalidPartDay] = "A part day is one working day, in quarter hours, less than a full working day.",
         [Rejection.Overlap] = "You already have leave on one of those days.",
@@ -68,6 +69,8 @@ internal static partial class LeaveApi
         {
             Result<PersonLeave>.Accepted { Value: var leave } => Json(new { Linked = true, Leave = leave }),
             Result<PersonLeave>.Rejected { Reason: Rejection.NotLinked } => Json(new { Linked = false, Message = NotLinkedMessage }),
+            // The link arrived before the person did.
+            Result<PersonLeave>.Rejected { Reason: Rejection.UnknownPerson } => Json(new { Linked = false, Waiting = true, Message = NotDescribedMessage }),
             Result<PersonLeave>.Rejected { Reason: var reason } => Rejected(reason),
             _ => Results.StatusCode(500),
         };
@@ -144,7 +147,7 @@ internal static partial class LeaveApi
 
     // ---- Team and administration ---------------------------------------------------------
 
-    private static async Task<IResult> ListUnits(SqliteLeaveStore store, CancellationToken ct) => Json(new { Items = (await store.ReadAsync(ct)).Units });
+    private static async Task<IResult> ListUnits(SqliteLeaveStore store, TimeProvider clock, CancellationToken ct) => Json(new { Items = (await store.ReadAsync(ct)).UnitsAsAt(Today(clock)) });
 
     private static async Task<IResult> WhosAway(Guid? unit, DateOnly? from, DateOnly? to, SqliteLeaveStore store, CancellationToken ct) =>
         unit is { } u && from is { } f && to is { } t && f <= t
@@ -175,10 +178,10 @@ internal static partial class LeaveApi
         return PersonLeaveResult(book, settings.AccessFor(book, http, Today(clock)), new(id));
     }
 
-    private static Task<IResult> RecordOpeningBalance(Guid id, BalanceInput input, HttpContext http, SqliteLeaveStore store, LeaveSettings settings, TimeProvider clock, CancellationToken ct) =>
-        Input.Balance(input) is var (type, date, hours)
-            ? Apply(http, store, settings, clock, (b, a) => b.RecordOpeningBalance(a, new(id), type, date, hours), (b, a) => PersonLeaveResult(b, a, new(id)), ct)
-            : Invalid("type, date and hours are required.");
+    private static Task<IResult> RecordOpeningBalance(Guid id, OpeningInput input, HttpContext http, SqliteLeaveStore store, LeaveSettings settings, TimeProvider clock, CancellationToken ct) =>
+        Input.Opening(input) is var (type, hours)
+            ? Apply(http, store, settings, clock, (b, a) => b.RecordOpeningBalance(a, new(id), type, hours), (b, a) => PersonLeaveResult(b, a, new(id)), ct)
+            : Invalid("type and hours are required.");
 
     private static Task<IResult> AdjustBalance(Guid id, BalanceInput input, HttpContext http, SqliteLeaveStore store, LeaveSettings settings, TimeProvider clock, CancellationToken ct) =>
         Input.Balance(input) is var (type, date, hours) && (input.Reason?.Length ?? 0) <= 500
@@ -212,15 +215,27 @@ internal static partial class LeaveApi
         return Json(new { (await store.SnapshotAsync(ct)).Position });
     }
 
-    private static async Task<IResult> LoadSample(HttpContext http, SqliteLeaveStore store, LeaveSettings settings, TimeProvider clock, CancellationToken ct) =>
-        await store.ChangeAsync(book => http.GetCaller() is Caller.Standalone || settings.AccessFor(book, http, Today(clock)).IsHrAdministrator
-            ? book.WithSampleLeave(Today(clock))
+    /// <summary>Once fed by People or Organisation, the sample adds only opening balances; <c>skipped</c> counts the sample people Leave doesn't know (S2-8).</summary>
+    private static async Task<IResult> LoadSample(HttpContext http, SqliteLeaveStore store, LeaveSettings settings, TimeProvider clock, CancellationToken ct)
+    {
+        int? skipped = null;
+        return await store.ChangeAsync(book => http.GetCaller() is Caller.Standalone || settings.AccessFor(book, http, Today(clock)).IsHrAdministrator
+            ? LoadInto(book)
             : new Result<LeaveBook>.Rejected(Rejection.Forbidden), ct) switch
         {
-            Result<LeaveBook>.Accepted => Json(new { (await store.SnapshotAsync(ct)).Position }),
+            Result<LeaveBook>.Accepted => Json(new { (await store.SnapshotAsync(ct)).Position, Skipped = skipped }),
             Result<LeaveBook>.Rejected { Reason: var reason } => Rejected(reason),
             _ => Results.StatusCode(500),
         };
+
+        // Null when unfed: the whole sample was loaded.
+        Result<LeaveBook> LoadInto(LeaveBook book)
+        {
+            var result = book.WithSampleLeave(Today(clock), out var unknown);
+            skipped = book.FedByPeople || book.FedByOrganisation ? unknown : null;
+            return result;
+        }
+    }
 
     // ---- Mapping -------------------------------------------------------------------------
 

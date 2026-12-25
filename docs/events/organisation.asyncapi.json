@@ -3,7 +3,7 @@
   "info": {
     "title": "Organisation events",
     "version": "1.0.0",
-    "description": "Facts the Organisation widget (`organisation`) publishes. Facts are effective-dated: a future-dated change or a correction is published at once, with the date it takes effect. A consumer bootstraps from `GET /api/snapshot` (see `x-snapshot`): `{ \"structure\": <whole structure>, \"reportingLines\": [ReportingLineFact], \"designations\": [DesignationFact], \"position\": <outbox position> }`; `reportingLines` and `designations` are every person's dated timeline, shaped as the facts, and a consumer of those facts treats them as authoritative. The snapshot is a single page. Organisation consumes Calendar's `calendar.*` and People's `person.*` (see `x-consumes`).\n\nEach message travels as a CloudEvents 1.0 envelope in structured JSON mode (content type application/cloudevents+json): `id` (UUIDv7, also the JetStream message id), `source` (the publishing widget id), `type` (the message name), `time`, `sequence` (the publisher's outbox position, increasing) and `data`, described here as the payload. Delivery is at least once and in order per publisher; consumers apply each id once."
+    "description": "Facts the Organisation widget (`organisation`) publishes. Facts are effective-dated: a future-dated change or a correction is published at once, with the date it takes effect. A consumer bootstraps from `GET /api/snapshot` (see `x-snapshot`): `{ \"structure\": <whole structure>, \"reportingLines\": [ReportingLineFact], \"designations\": [DesignationFact], \"workCalendars\": [WorkCalendarFact], \"position\": <outbox position> }`; `reportingLines`, `designations` and `workCalendars` are every person's dated timeline, shaped as the facts, and a consumer of those facts treats them as authoritative. The snapshot is a single page. Organisation consumes Calendar's `calendar.*` and People's `person.*` (see `x-consumes`).\n\nEach message travels as a CloudEvents 1.0 envelope in structured JSON mode (content type application/cloudevents+json): `id` (UUIDv7, also the JetStream message id), `source` (the publishing widget id), `type` (the message name), `time`, `sequence` (the publisher's outbox position, increasing) and `data`, described here as the payload. Delivery is at least once and in order per publisher; consumers apply each id once."
   },
   "defaultContentType": "application/json",
   "x-consumes": [
@@ -31,6 +31,7 @@
         "structure",
         "reportingLines",
         "designations",
+        "workCalendars",
         "position"
       ],
       "properties": {
@@ -51,6 +52,13 @@
             "$ref": "#/components/schemas/DesignationFact"
           },
           "description": "Every person's designation timeline."
+        },
+        "workCalendars": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/WorkCalendarFact"
+          },
+          "description": "Every person's work-calendar timeline: the effective calendar of their primary placement's location."
         },
         "position": {
           "type": "integer",

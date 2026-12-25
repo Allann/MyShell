@@ -4,7 +4,7 @@ namespace MyShell.LeaveDomain;
 
 public sealed record LoginDocument(LoginSubject Subject, PersonId Person);
 public sealed record DesignationDocument(PersonId Person, Designation Designation, DateOnly Effective, bool Held);
-public sealed record PersonDocument(PersonId Id, string DisplayName, IReadOnlyList<EmploymentPeriod> Periods);
+public sealed record PersonDocument(PersonId Id, string DisplayName, IReadOnlyList<EmploymentPeriod> Periods, long Version = 0, DateOnly? CountedFrom = null, bool Deleted = false);
 public sealed record LedgerDocument(PersonId Person, LeaveTypeCode Type, IReadOnlyList<LedgerEntry> Entries);
 public sealed record HolidayDocument(DateOnly Date, string Name);
 public sealed record CalendarYearDocument(CalendarId Calendar, int Year, IReadOnlyList<DayOfWeek> WorkingWeekdays, IReadOnlyList<HolidayDocument> Holidays);
@@ -28,7 +28,9 @@ public sealed record LeaveDocument(
     long LastRequestNumber,
     IReadOnlyList<ReportingLineDocument> ReportingLines,
     IReadOnlyList<UnitView> Units,
-    bool LoginsFedByPeople = false);
+    bool LoginsFedByPeople = false,
+    bool FedByPeople = false,
+    OrganisationCopy? Organisation = null);
 
 /// <summary>A published fact as recorded in the outbox: its stream position, when it was recorded, and its JSON payload.</summary>
 public sealed record OutboxFact(long Position, string Type, DateTimeOffset Recorded, string Data);
@@ -44,7 +46,7 @@ public sealed partial class LeaveBook
         [.. state.Logins.OrderBy(l => l.Key.Value, StringComparer.Ordinal).Select(l => new LoginDocument(l.Key, l.Value))],
         [.. state.Designations.OrderBy(d => d.Key.Person.Value).ThenBy(d => d.Key.Designation.Value, StringComparer.Ordinal)
             .SelectMany(d => d.Value.Select(v => new DesignationDocument(d.Key.Person, d.Key.Designation, v.Effective, v.Value)))],
-        [.. state.People.Values.OrderBy(p => p.Id.Value).Select(p => new PersonDocument(p.Id, p.DisplayName, p.Periods))],
+        [.. state.People.Values.OrderBy(p => p.Id.Value).Select(p => new PersonDocument(p.Id, p.DisplayName, p.Periods, p.Version, p.CountedFrom, p.Deleted))],
         [.. state.Placements.Values.OrderBy(p => p.Id.Value)],
         [.. state.Ledgers.OrderBy(l => l.Key.Person.Value).ThenBy(l => l.Key.Type.Value, StringComparer.Ordinal).Select(l => new LedgerDocument(l.Key.Person, l.Key.Type, l.Value))],
         [.. state.Calendars.Years.OrderBy(y => y.Calendar.Value).ThenBy(y => y.Year.Year)
@@ -55,8 +57,10 @@ public sealed partial class LeaveBook
         [.. state.Requests.Values.OrderBy(r => r.Number, StringComparer.Ordinal)],
         state.LastRequestNumber,
         [.. state.ReportingLines.OrderBy(l => l.Key.Value).SelectMany(l => l.Value.Select(v => new ReportingLineDocument(l.Key, v.Effective, v.Value)))],
-        Units,
-        state.LoginsFedByPeople);
+        [.. state.Units.OrderBy(u => u.Key.Value).Select(u => new UnitView(u.Key, u.Value))],
+        state.LoginsFedByPeople,
+        state.FedByPeople,
+        Copy(state.Organisation));
 
     /// <summary>Restores a book saved with <see cref="ToDocument"/>. Throws <see cref="InvalidDataException"/> when the document is malformed.</summary>
     public static LeaveBook FromDocument(LeaveDocument document)
@@ -70,7 +74,7 @@ public sealed partial class LeaveBook
         {
             LeaveTypes = document.LeaveTypes.ToImmutableDictionary(t => t.Code),
             Logins = document.Logins.ToImmutableDictionary(l => l.Subject, l => l.Person),
-            People = document.People.ToImmutableDictionary(p => p.Id, p => new KnownPerson(p.Id, p.DisplayName, [.. p.Periods])),
+            People = document.People.ToImmutableDictionary(p => p.Id, p => new KnownPerson(p.Id, p.DisplayName, [.. p.Periods], p.Version, p.CountedFrom, p.Deleted)),
             Placements = document.Placements.ToImmutableDictionary(p => p.Id),
             Ledgers = document.Ledgers.ToImmutableDictionary(l => (l.Person, l.Type), l => l.Entries.ToImmutableList()),
             Calendars = calendars,
@@ -78,6 +82,8 @@ public sealed partial class LeaveBook
             LastRequestNumber = document.LastRequestNumber,
             Units = document.Units.ToImmutableDictionary(u => u.Id, u => u.Name),
             LoginsFedByPeople = document.LoginsFedByPeople,
+            FedByPeople = document.FedByPeople,
+            Organisation = document.Organisation is { } organisation ? Replica(organisation) : null,
         };
         foreach (var d in document.Designations)
             state = state with { Designations = state.Designations.SetItem((d.Person, d.Designation), Timeline.Set(state.Designations.GetValueOrDefault((d.Person, d.Designation)), d.Effective, d.Held)) };

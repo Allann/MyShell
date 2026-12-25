@@ -85,8 +85,16 @@ public sealed partial class LeaveBook
 
     private static CalendarId SampleCalendar => new(SampleGuid("leave-sample:calendar:Aussie"));
 
-    public Result<LeaveBook> WithSampleLeave(DateOnly today)
+    public Result<LeaveBook> WithSampleLeave(DateOnly today) => WithSampleLeave(today, out _);
+
+    /// <summary>
+    /// Once People or Organisation feeds Leave, the sample writes to no copy they feed: it adds only opening balances for the
+    /// sample people Leave knows, and <paramref name="skipped"/> counts the others (S2-8).
+    /// </summary>
+    public Result<LeaveBook> WithSampleLeave(DateOnly today, out int skipped)
     {
+        skipped = 0;
+        if (FedByPeople || FedByOrganisation) return WithSampleBalances(today, out skipped);
         if (state.People.ContainsKey(SamplePerson("Olivia Hart"))) return Accepted(state);
         var baseline = new DateOnly(today.Year - 1, 1, 1);
         var book = this;
@@ -136,8 +144,8 @@ public sealed partial class LeaveBook
 
         foreach (var (name, _) in OrganisationSample)
         {
-            Apply(b => b.RecordOpeningBalance(hr, SamplePerson(name), LeaveTypeCode.Annual, opening, Hours.Of(38m + name.Length % 5 * 7.6m)));
-            Apply(b => b.RecordOpeningBalance(hr, SamplePerson(name), LeaveTypeCode.Personal, opening, Hours.Of(30.4m)));
+            Apply(b => b.RecordOpeningBalance(hr, SamplePerson(name), LeaveTypeCode.Annual, opening, SampleOpening(name, LeaveTypeCode.Annual)));
+            Apply(b => b.RecordOpeningBalance(hr, SamplePerson(name), LeaveTypeCode.Personal, opening, SampleOpening(name, LeaveTypeCode.Personal)));
         }
         book = book.PostAccrual(today);
 
@@ -162,6 +170,24 @@ public sealed partial class LeaveBook
 
         return failure is { } reason ? Rejected(reason) : Accepted(book.state);
     }
+
+    private Result<LeaveBook> WithSampleBalances(DateOnly today, out int skipped)
+    {
+        var names = OrganisationSample.Select(p => p.Name).Append("Kai Nguyen").Where(name => IsCurrent(SamplePerson(name))).ToList();
+        skipped = OrganisationSample.Length + 1 - names.Count;
+        var hr = new Access(null, null, IsHrAdministrator: true, today);
+        var openings = from name in names from type in new[] { LeaveTypeCode.Annual, LeaveTypeCode.Personal }
+                       where LedgerOf(SamplePerson(name), type).All(e => e.Kind != LedgerEntryKind.Opening) select (Name: name, Type: type);
+        Result<LeaveBook> result = Accepted(state);
+        foreach (var (name, type) in openings)
+        {
+            if (result is not Result<LeaveBook>.Accepted { Value: var book }) return result;
+            result = book.RecordOpeningBalance(hr, SamplePerson(name), type, SampleOpening(name, type));
+        }
+        return result;
+    }
+
+    private static Hours SampleOpening(string name, LeaveTypeCode type) => Hours.Of(type == LeaveTypeCode.Annual ? 38m + name.Length % 5 * 7.6m : 30.4m);
 
     private static DateOnly NextMonday(DateOnly date)
     {

@@ -80,7 +80,7 @@ function requestsTable(requests, canCancel) {
 
 function myLeaveView(state) {
   if (!state.mine) return "";
-  if (!state.mine.linked) return `<p class="empty">${e(state.mine.message)}</p><p class="hint">Open People once, so that HR sees you have signed in. When HR has confirmed who you are, your leave appears here.</p>`;
+  if (!state.mine.linked) return `<p class="empty">${e(state.mine.message)}</p>${state.mine.waiting ? "" : `<p class="hint">Open People once, so that HR sees you have signed in. When HR has confirmed who you are, your leave appears here.</p>`}`;
   const { leave } = state.mine;
   const open = (r) => r.status === "requested" || (r.status === "approved" && r.from > state.today);
   return `
@@ -156,8 +156,8 @@ function editor(state) {
       ${field("Negative limit (hours)", "negativeLimit", draft.negativeLimit, "number", 'step="0.01" min="0"')}
       <label>Needs approval <select data-field="requiresApproval">${options([{ value: "true", label: "Yes" }, { value: "false", label: "No" }], String(draft.requiresApproval))}</select></label>
       <label>State <select data-field="isActive">${options([{ value: "true", label: "Active" }, { value: "false", label: "Inactive" }], String(draft.isActive))}</select></label>`,
-    opening: () => balanceForm("Opening balance", draft, false),
-    adjust: () => balanceForm("Adjust balance", draft, true),
+    opening: () => openingForm(draft, state.person?.countedFrom),
+    adjust: () => adjustForm(draft),
     hours: () => `<h2>Hours per working day</h2>${field("From", "effective", draft.effective, "date")} ${field("Hours", "hours", draft.hours, "number", 'step="0.01" min="0.01"')}`,
   };
   return `<form id="editor-form" class="editor">${forms[kind]()}
@@ -173,9 +173,17 @@ export function renderPreview({ preview, previewError }) {
         <dt>Remaining</dt><dd>${hours(preview.remaining)} hours</dd></dl>`;
 }
 
-function balanceForm(title, draft, needsReason) {
-  return `<h2>${e(title)}</h2>
+/** The hours a person had on the day Leave started counting for them; a later payroll figure is an adjustment. */
+function openingForm(draft, countedFrom) {
+  return `<h2>Opening balance</h2>
+    <label>Type <select data-field="type">${typeOptions(draft.type)}</select></label>
+    ${field(`Balance on ${countedFrom} (hours)`, "hours", draft.hours, "number", 'step="0.0001"')}
+    <p class="hint">Leave counts from this day. For a figure on a later date, use Adjust balance.</p>`;
+}
+
+function adjustForm(draft) {
+  return `<h2>Adjust balance</h2>
     <label>Type <select data-field="type">${typeOptions(draft.type)}</select></label>
     ${field("Date", "date", draft.date, "date")} ${field("Hours", "hours", draft.hours, "number", 'step="0.0001"')}
-    ${needsReason ? field("Reason", "reason", draft.reason, "text", "required") : ""}`;
+    ${field("Reason", "reason", draft.reason, "text", "required")}`;
 }

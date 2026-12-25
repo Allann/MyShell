@@ -145,16 +145,16 @@ public sealed partial class Structure
 }
 
 /// <summary>
-/// Every person's dated reporting line and designations, as the facts a consumer that knows nothing needs: the
-/// snapshot's derived sections (People slice 2), computed exactly as the published facts are.
+/// Every person's dated reporting line, designations and work calendar, as the facts a consumer that knows nothing needs: the
+/// snapshot's derived sections (People slice 2, Leave slice 2a), computed exactly as the published facts are.
 /// </summary>
-public sealed record Timelines(IReadOnlyList<ReportingLineFact> ReportingLines, IReadOnlyList<DesignationFact> Designations);
+public sealed record Timelines(IReadOnlyList<ReportingLineFact> ReportingLines, IReadOnlyList<DesignationFact> Designations, IReadOnlyList<WorkCalendarFact> WorkCalendars);
 
 public sealed partial class Structure
 {
     public Timelines Timelines()
     {
         var facts = DerivedFacts(Empty);
-        return new([.. facts.OfType<ReportingLineFact>()], [.. facts.OfType<DesignationFact>()]);
+        return new([.. facts.OfType<ReportingLineFact>()], [.. facts.OfType<DesignationFact>()], [.. facts.OfType<WorkCalendarFact>()]);
     }
 }

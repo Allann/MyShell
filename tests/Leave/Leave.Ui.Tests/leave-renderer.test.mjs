@@ -37,6 +37,13 @@ test("requests can be cancelled while pending or before approved leave starts", 
   assert.doesNotMatch(html, /data-action="cancel" data-id="4"/);
 });
 
+test("a linked person People has not described yet is not told to sign in to People again", () => {
+  const html = renderLeave({ ...base, mine: { linked: false, waiting: true, message: "Details not received yet." } });
+
+  assert.match(html, /Details not received yet\./);
+  assert.doesNotMatch(html, /Open People once/);
+});
+
 test("an unlinked login sees the message, not an error", () => {
   const html = renderLeave({ ...base, mine: { linked: false, message: "Your login isn't linked to a person" } });
 
@@ -94,6 +101,18 @@ test("leave administration is for HR administrators only", () => {
   assert.match(hr, /data-action="open-editor" data-kind="adjust"/);
   assert.match(hr, /data-action="open-editor" data-kind="hours"/);
   assert.match(hr, /data-action="cancel" data-id="4"/);
+});
+
+test("the opening balance form asks for hours on the day counting started, not for a date", () => {
+  const state = { ...base, view: "administration", me: grace, personId: "liam", person: { ...leave, countedFrom: "2026-12-21" } };
+
+  const opening = renderLeave({ ...state, editor: { kind: "opening", draft: { type: "ANNUAL", hours: "" } } });
+  const adjust = renderLeave({ ...state, editor: { kind: "adjust", draft: { type: "ANNUAL", date: "2026-12-25", hours: "", reason: "" } } });
+
+  assert.match(opening, /Balance on 2026-12-21/);
+  assert.match(opening, /data-field="hours"/);
+  assert.doesNotMatch(opening, /type="date"/);
+  assert.match(adjust, /data-field="date"/);
 });
 
 test("the viewer, errors and notices are shown, and the current view is marked", () => {

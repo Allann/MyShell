@@ -127,6 +127,13 @@ public readonly record struct RequestId(Guid Value)
     public override string ToString() => Value.ToString();
 }
 
+/// <summary>Entity id of a position, owned by Organisation.</summary>
+public readonly record struct PositionId(Guid Value)
+{
+    public static PositionId New() => new(Guid.CreateVersion7());
+    public override string ToString() => Value.ToString();
+}
+
 /// <summary>Entity id of an organisation unit, owned by Organisation.</summary>
 public readonly record struct UnitId(Guid Value)
 {
