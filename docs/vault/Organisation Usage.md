@@ -150,6 +150,8 @@ When the runtime gives Organisation broker settings, it does the following:
 - On first start it asks the runtime for Calendar's snapshot and makes its copy exactly that.
   While Calendar isn't installed or ready it waits and asks again.
 - A calendar a location still uses but that is missing from the snapshot is kept by name and marked retired.
+- After Calendar is reset or reinstalled it takes the snapshot again (2026-12-26).
+  Locations keep the old calendar, marked retired, until you choose another: Organisation never switches to one with the same name by itself.
 - From then on it applies `calendar.created`, `calendar.changed` and `calendar.retired` once each, in order.
   It skips any event the snapshot already covered.
 - It publishes its own facts (see the [agreement](../features/organisation-widget.md)) through the same broker.

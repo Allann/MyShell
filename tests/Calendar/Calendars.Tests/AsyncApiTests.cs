@@ -45,7 +45,7 @@ public class AsyncApiTests
         await using var connection = new SqliteConnection($"Data Source={host.DatabasePath};Pooling=False");
         await connection.OpenAsync();
         var sent = await SqliteOutbox.PendingAsync(connection, 100);
-        Assert.Equal(["calendar.created", "calendar.changed", "calendar.retired"], sent.Select(e => e.Type));
+        Assert.Equal(["calendar.changed", "calendar.created", "calendar.retired", "calendar.workingYearChanged"], sent.Select(e => e.Type).Distinct().Order());
         foreach (var fact in sent)
             Assert.Equal(messages[fact.Type], JsonNode.Parse(fact.Data)!.AsObject().Select(p => p.Key).Order().ToArray());
     }

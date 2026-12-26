@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_date: 2026-12-09
+status_date: 2026-12-26
 ---
 # Calendar Widget
 
@@ -25,6 +25,7 @@ Full non-organisation scope is confirmed; the [feature agreement](../features/ca
   Agreed 2026-12-09 in the [event-delivery agreement](../features/event-delivery.md): Calendar publishes `calendar.created`, `calendar.changed` and `calendar.retired` (id, name, active state, version) and serves a snapshot; **Retire** replaces **Delete** for calendars; working days and holidays are not published in that slice.
   Developed 2026-12-09: retire, **Show retired**, the transactional outbox of calendar facts and `/api/snapshot` are built and tested (see [[Calendar Usage]]). Publishing to the broker is not built yet, and the browser check is outstanding.
   Gap 2026-12-07: the agreed [[Identifiers]] rules require UUIDv7 entity ids; Calendar issues random (v4) GUIDs today, and aligning it is pending. Agreed 2026-12-09: new records get UUIDv7 ids in the event-delivery slice; existing ids are kept.
+  Developed 2026-12-26: working days and holidays per calendar and year are published for this year and the next two (`calendar.workingYearChanged`), for [[Leave Usage|Leave]].
   Agreed 2026-12-07: the location-to-calendar link lives in the [Organisation widget](../features/organisation-widget.md), so Calendar stays unaware of organisations; see [[HR Shared Data]].
 - Jurisdiction and public-holiday rule management, date generation/preview and calendar presentation based on the reference's non-organisation concepts.
 - Use the current [[Widget Contract]], bundled [[Widget SDK]], MVVM presentation and [[Backend Engineering Standards]].

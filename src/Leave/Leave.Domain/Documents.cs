@@ -30,7 +30,8 @@ public sealed record LeaveDocument(
     IReadOnlyList<UnitView> Units,
     bool LoginsFedByPeople = false,
     bool FedByPeople = false,
-    OrganisationCopy? Organisation = null);
+    OrganisationCopy? Organisation = null,
+    IReadOnlyList<CalendarId>? KnownCalendars = null);
 
 /// <summary>A published fact as recorded in the outbox: its stream position, when it was recorded, and its JSON payload.</summary>
 public sealed record OutboxFact(long Position, string Type, DateTimeOffset Recorded, string Data);
@@ -60,7 +61,8 @@ public sealed partial class LeaveBook
         [.. state.Units.OrderBy(u => u.Key.Value).Select(u => new UnitView(u.Key, u.Value))],
         state.LoginsFedByPeople,
         state.FedByPeople,
-        Copy(state.Organisation));
+        Copy(state.Organisation),
+        state.Calendars.Known is { } known ? [.. known.OrderBy(c => c.Value)] : null);
 
     /// <summary>Restores a book saved with <see cref="ToDocument"/>. Throws <see cref="InvalidDataException"/> when the document is malformed.</summary>
     public static LeaveBook FromDocument(LeaveDocument document)
@@ -69,7 +71,9 @@ public sealed partial class LeaveBook
         var calendars = CalendarReplica.Empty;
         foreach (var year in document.CalendarYears)
             calendars = calendars.Know(year.Calendar, new(year.Year, year.WorkingWeekdays, year.Holidays.ToDictionary(h => h.Date, h => h.Name)));
-        foreach (var retired in document.RetiredCalendars) calendars = calendars.Retire(retired);
+        calendars = document.KnownCalendars is { } known
+            ? calendars.HoldExactly(known, document.RetiredCalendars)
+            : document.RetiredCalendars.Aggregate(calendars, (all, retired) => all.Retire(retired));
         var state = State.Empty with
         {
             LeaveTypes = document.LeaveTypes.ToImmutableDictionary(t => t.Code),

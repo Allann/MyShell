@@ -46,7 +46,9 @@ Data isn't upgraded in place.
 That would need runtime support that doesn't exist yet.
 
 A reset widget's earlier events stay in the broker.
-For example, after Calendar is reinstalled, Organisation may still list a calendar from the earlier installation.
+~~For example, after Calendar is reinstalled, Organisation may still list a calendar from the earlier installation.~~
+Since 2026-12-26 Organisation and Leave notice that Calendar was reset and copy it again (see [[Events Usage]]).
+After People or Organisation is reset, the widgets following them can still show data from the earlier installation.
 
 ## After a reboot
 

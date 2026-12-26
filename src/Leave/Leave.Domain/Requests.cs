@@ -77,6 +77,36 @@ public sealed partial class LeaveBook
     /// <summary>Applies Calendar's <c>calendar.retired</c>: copied years are kept, but no new request may use the calendar.</summary>
     public LeaveBook RetireCalendar(CalendarId calendar) => new(state with { Calendars = state.Calendars.Retire(calendar) });
 
+    /// <summary>
+    /// Applies Calendar's snapshot, which is authoritative: a calendar it lacks counts as retired. Each year it holds replaces
+    /// Leave's copy and recalculates open requests; years of calendars that are gone are kept, for the leave already counted.
+    /// </summary>
+    public LeaveBook BootstrapCalendars(CalendarCopy copy) =>
+        copy.Years.Aggregate(new LeaveBook(state with { Calendars = state.Calendars.HoldExactly(copy.Calendars, copy.Retired) }), (book, y) => book.KnowCalendarYear(y.Calendar, y.Year));
+
+    /// <summary>Applies Calendar's <c>calendar.created</c> or <c>calendar.changed</c>: the calendar exists.</summary>
+    public LeaveBook KnowCalendar(CalendarId calendar) => new(state with { Calendars = state.Calendars.Know(calendar) });
+
+    /// <summary>
+    /// Why the person can request leave for no day from <paramref name="today"/> on, whatever dates they choose; null when some
+    /// calendar assigned from today on has working days. The reason is that of today's calendar, or of the first one after it (S2-14).
+    /// </summary>
+    public Rejection? RequestsBlockedBecause(PersonId person, DateOnly today)
+    {
+        var timeline = state.WorkCalendars.GetValueOrDefault(person) ?? [];
+        var reasons = timeline
+            .Select((assigned, i) => (assigned.Value, From: Later(assigned.Effective, today), To: i + 1 < timeline.Count ? timeline[i + 1].Effective.AddDays(-1) : DateOnly.MaxValue))
+            .Where(assigned => assigned.To >= assigned.From)
+            .Select(assigned => NothingCountedBecause(assigned.Value, assigned.From, assigned.To)).ToList();
+        return reasons.Count == 0 ? Rejection.NoWorkCalendar : reasons.Contains(null) ? null : reasons[0];
+    }
+
+    private Rejection? NothingCountedBecause(CalendarId? assigned, DateOnly from, DateOnly to) =>
+        assigned is not { } calendar ? Rejection.NoWorkCalendar
+        : state.Calendars.IsRetired(calendar) ? Rejection.CalendarRetired
+        : state.Calendars.Covers(calendar, from.Year, to.Year) ? null
+        : Rejection.CalendarYearUnknown;
+
     /// <summary>Applies Organisation's <c>workCalendar.changed</c>: from <paramref name="effective"/>, the person's calendar, or none.</summary>
     public LeaveBook KnowWorkCalendar(PersonId person, DateOnly effective, CalendarId? calendar) =>
         new(state with { WorkCalendars = state.WorkCalendars.SetItem(person, Timeline.Set(state.WorkCalendars.GetValueOrDefault(person), effective, calendar)) });

@@ -9,8 +9,8 @@ namespace MyShell.Organisation;
 
 /// <summary>
 /// What Organisation consumes: Calendar's calendar events, which keep its calendar copy in step, and People's person and
-/// login events, which keep its person copy and login links in step (People slice 2); each copy is bootstrapped once from its source's snapshot. Each event
-/// is applied in the consumer's transaction, with the facts it causes.
+/// login events, which keep its person copy and login links in step (People slice 2); each copy is bootstrapped once from its source's snapshot,
+/// and the calendar copy again after Calendar was reset. Each event is applied in the consumer's transaction, with the facts it causes.
 /// </summary>
 public sealed class OrganisationEvents
 {
@@ -24,6 +24,7 @@ public sealed class OrganisationEvents
         Calendars = new EventConsumer(CalendarSource, OrganisationDefinition.Manifest.Id, () => SqliteOrganisationStore.Connect(databasePath), ApplyCalendarAsync)
         {
             Bootstrap = BootstrapCalendarsAsync,
+            FollowsResets = true,
         };
         People = new EventConsumer(PeopleSource, OrganisationDefinition.Manifest.Id, () => SqliteOrganisationStore.Connect(databasePath), ApplyPersonAsync)
         {

@@ -10,6 +10,8 @@ public sealed record HolidayOccurrence(Guid? DefinitionId, Guid? CalendarHoliday
 {
     /// <summary>Whether this holiday is held on the date: its observed date, or its calculated date when that stays a holiday.</summary>
     public bool HeldOn(DateOnly date) => ObservedDate == date || (CalculatedDate == date && (!IsSubstitute || IsAdditional));
+    /// <summary>Whether the calendar does not work on the date because of this holiday. Descendant jurisdictions' and optional holidays do not decide it.</summary>
+    public bool IsDayOff(DateOnly date) => Source != "subdivision" && HolidayType != "optionalHoliday" && HeldOn(date);
 }
 public sealed record HolidayConflict(DateOnly Date, IReadOnlyList<string> Names);
 public abstract record GenerationResult;

@@ -152,7 +152,20 @@ Amendment from the [event-delivery agreement](event-delivery.md), confirmed by t
 - Calendar publishes `calendar.created`, `calendar.changed` (name or active state) and `calendar.retired`, each with the calendar's id, name, `isActive` and version, and serves `/api/snapshot` with its outbox position.
 - **Retire** replaces **Delete** for calendars only: confirmed, final, keeping holidays and date queries; retired calendars are hidden unless **Show retired** is ticked. Other collections stay deletable.
 - New records of every kind get UUIDv7 ids; existing ids are kept.
-- Working days and holidays are not published in this slice.
+- ~~Working days and holidays are not published in this slice.~~
+  Superseded 2026-12-26 by the amendment below.
+
+## Working days for other widgets — agreed 2026-12-26
+
+Amendment from [Leave slice 2b](leave-widget.md), criteria S2-11 and S2-13, confirmed by the owner ("yes, confirmed, write the specs and start building"):
+- Calendar publishes `calendar.workingYearChanged` for every calendar that isn't retired, active or not, for the current year and the next two: `{ calendar, year, workingWeekdays, holidays: [{ date, name }] }`.
+- Holidays are the dates the calendar doesn't work because of one, by the same rule as its date queries: subdivisions' and optional holidays are left out.
+  An additional day's name ends in "(additional)"; several holidays on one date are joined by commas.
+- A year is published again only when it changes: with the edit that changes it, before Calendar's first request after an update, and hourly, so each January adds a year.
+- A year whose holidays can't be calculated is left out, because publishing it without them would count holidays as working days.
+- `/api/snapshot` adds `workingYears` and `origin`, the permanent id of Calendar's database.
+  Every event carries the same `origin`, so a consumer notices that Calendar was reset or reinstalled (see [event delivery](event-delivery.md)).
+- Tests: `WorkingYearTests` (rules, checked against holidays recorded independently on 2026-12-19) and `WorkingYearPublishingTests` (HTTP and storage).
 
 ## Calculation compatibility and corrections
 

@@ -15,6 +15,7 @@ public static class SqliteInbox
         command.CommandText = """
             CREATE TABLE IF NOT EXISTS event_inbox (id TEXT PRIMARY KEY, source TEXT NOT NULL, sequence INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS event_sources (source TEXT PRIMARY KEY, position INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS event_source_origins (source TEXT PRIMARY KEY, origin TEXT NOT NULL);
             """;
         await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
@@ -49,6 +50,26 @@ public static class SqliteInbox
         command.CommandText = "SELECT EXISTS (SELECT 1 FROM event_sources WHERE source = $source)";
         command.Parameters.AddWithValue("$source", source);
         return (long)(await command.ExecuteScalarAsync(ct).ConfigureAwait(false))! == 1;
+    }
+
+    /// <summary>The publisher database the source's copy was taken from; null when its snapshot named none.</summary>
+    public static async Task<Guid?> OriginAsync(SqliteConnection connection, SqliteTransaction? transaction, string source, CancellationToken ct = default)
+    {
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "SELECT origin FROM event_source_origins WHERE source = $source";
+        command.Parameters.AddWithValue("$source", source);
+        return await command.ExecuteScalarAsync(ct).ConfigureAwait(false) is string origin ? Guid.Parse(origin) : null;
+    }
+
+    public static async Task SetOriginAsync(SqliteConnection connection, SqliteTransaction transaction, string source, Guid origin, CancellationToken ct = default)
+    {
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "INSERT INTO event_source_origins(source, origin) VALUES ($source, $origin) ON CONFLICT(source) DO UPDATE SET origin = excluded.origin";
+        command.Parameters.AddWithValue("$source", source);
+        command.Parameters.AddWithValue("$origin", origin.ToString());
+        await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 
     public static async Task SetPositionAsync(SqliteConnection connection, SqliteTransaction transaction, string source, long position, CancellationToken ct = default)

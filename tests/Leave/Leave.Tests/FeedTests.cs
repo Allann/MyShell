@@ -34,6 +34,7 @@ public sealed class FeedTests : IDisposable
 
     private WebApplicationFactory<Program> Platform => platform ??= host.InThePlatform(Hr);
     private EventConsumer People => Platform.Services.GetRequiredService<LeaveEvents>().People;
+    private EventConsumer Calendars => Platform.Services.GetRequiredService<LeaveEvents>().Calendars;
     private EventConsumer Organisation => Platform.Services.GetRequiredService<LeaveEvents>().Organisation;
 
     private static object Profile(Guid id, long version, string name, string start = "2019-07-01", string? end = null, bool deleted = false, string type = "employee") => new
@@ -158,6 +159,82 @@ public sealed class FeedTests : IDisposable
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Contains("calendar", (await response.Content.ReadFromJsonAsync<JsonObject>())!["title"]!.GetValue<string>(), StringComparison.Ordinal);
+    }
+
+    // ---- Slice 2b: Calendar's working days -----------------------------------------------------
+
+    private static readonly DateOnly Monday = Today.AddDays(14 + (8 - (int)Today.DayOfWeek) % 7);
+
+    private static object WorkingYear(Guid calendar, int year, params DateOnly[] holidays) => new
+    {
+        calendar, year, workingWeekdays = new[] { "monday", "tuesday", "wednesday", "thursday", "friday" },
+        holidays = holidays.Where(h => h.Year == year).Select(date => new { date, name = "Shutdown" }),
+    };
+
+    private static byte[] CalendarSnapshot(Guid[] calendars, object[] workingYears, Guid? origin = null) => JsonSerializer.SerializeToUtf8Bytes(new
+    {
+        origin = origin ?? Guid.NewGuid(), position = 3,
+        calendars = calendars.Select(id => new { id, name = "Aussie", isActive = true, isRetired = false, version = 1 }), workingYears,
+    });
+
+    private static object[] Years(Guid calendar, params DateOnly[] holidays) => [.. Enumerable.Range(Today.Year, 3).Select(year => WorkingYear(calendar, year, holidays))];
+
+    private Task<bool> FromCalendar(long sequence, string type, object data) => Calendars.ApplyAsync(Event("calendars", sequence, type, data), CancellationToken.None);
+
+    private async Task AnnWorksOnAsync(Guid? calendar)
+    {
+        await People.ApplySnapshotAsync(PeoplePage([Profile(ann, 1, "Ann Lee")], [new { subject = "ann", person = ann }]), CancellationToken.None);
+        await Organisation.ApplySnapshotAsync(OrganisationSnapshot(calendar), CancellationToken.None);
+        using var hr = Platform.SignedIn(Hr);
+        (await hr.PostAsJsonAsync($"/api/people/{ann}/opening-balances", new { type = "ANNUAL", hours = 80 })).EnsureSuccessStatusCode();
+    }
+
+    private async Task<string?> BlockedAsync() => (await GetAsync("ann", "/api/my-leave"))["requestsBlocked"]?.GetValue<string>();
+
+    [Fact]
+    public async Task With_Calendars_working_days_leave_is_requested_and_a_later_holiday_recalculates_it()
+    {
+        var calendar = Guid.CreateVersion7();
+        await AnnWorksOnAsync(calendar);
+        await Calendars.ApplySnapshotAsync(CalendarSnapshot([calendar], Years(calendar, Monday.AddDays(1))), CancellationToken.None);
+        Assert.Null(await BlockedAsync());
+        using var client = Platform.SignedIn("ann");
+
+        using var response = await client.PostAsJsonAsync("/api/requests", new { type = "ANNUAL", from = Monday, to = Monday.AddDays(6) });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal(30.4m, (await response.Content.ReadFromJsonAsync<JsonObject>())!["deduction"]!.GetValue<decimal>());
+
+        var holiday = Monday.AddDays(2);
+        Assert.True(await FromCalendar(4, "calendar.workingYearChanged", WorkingYear(calendar, holiday.Year, Monday.AddDays(1), holiday)));
+
+        Assert.Equal(22.8m, (await GetAsync("ann", "/api/my-leave"))["leave"]!["requests"]![0]!["deduction"]!.GetValue<decimal>());
+    }
+
+    [Fact]
+    public async Task My_leave_says_why_no_leave_can_be_requested_until_it_can()
+    {
+        var (calendar, gone) = (Guid.CreateVersion7(), Guid.CreateVersion7());
+        await AnnWorksOnAsync(null);
+        Assert.Equal("No work calendar applies to you. Ask HR to check your location.", await BlockedAsync());
+
+        await Calendars.ApplySnapshotAsync(CalendarSnapshot([calendar], Years(calendar)), CancellationToken.None);
+        await AssignAsync(10, gone);
+        Assert.Equal("Your calendar has been retired or no longer exists. Ask HR to choose a new calendar for your location.", await BlockedAsync());
+
+        var added = Guid.CreateVersion7();
+        await FromCalendar(4, "calendar.created", new { id = added, name = "New", isActive = true, version = 1 });
+        await AssignAsync(11, added);
+        Assert.Equal("Leave is waiting for working days from Calendar.", await BlockedAsync());
+
+        await FromCalendar(5, "calendar.workingYearChanged", WorkingYear(added, Today.Year));
+        Assert.Null(await BlockedAsync());
+
+        await FromCalendar(6, "calendar.retired", new { id = added, name = "New", isActive = true, version = 2 });
+        Assert.StartsWith("Your calendar has been retired", await BlockedAsync(), StringComparison.Ordinal);
+
+        Task<bool> AssignAsync(long sequence, Guid to) =>
+            FromOrganisation(sequence, "workCalendar.changed", new { type = "workCalendar.changed", effective = Today.ToString("yyyy-MM-dd"), person = ann, calendar = to });
     }
 
     [Fact]

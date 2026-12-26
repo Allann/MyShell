@@ -3,7 +3,7 @@
   "info": {
     "title": "Leave events",
     "version": "1.0.0",
-    "description": "Facts the Leave widget (`leave`) publishes, for later Rostering, Timesheets or an external payroll system. Request facts carry the whole published request; `leave.balanceChanged` carries a person's balance for one leave type. Each change publishes its facts once, through the outbox. A consumer bootstraps from `GET /api/snapshot`: `{ \"requests\": [<published request>], \"balances\": [<published balance>], \"position\": <outbox position> }`, then follows facts after that position. Leave follows People and Organisation (`x-consumes`); its Calendar replica is fed only by the sample until Calendar publishes working days."
+    "description": "Facts the Leave widget (`leave`) publishes, for later Rostering, Timesheets or an external payroll system. Request facts carry the whole published request; `leave.balanceChanged` carries a person's balance for one leave type. Each change publishes its facts once, through the outbox. A consumer bootstraps from `GET /api/snapshot`: `{ \"requests\": [<published request>], \"balances\": [<published balance>], \"position\": <outbox position> }`, then follows facts after that position. Leave follows People, Organisation and Calendar (`x-consumes`)."
   },
   "defaultContentType": "application/json",
   "x-consumes": [
@@ -26,6 +26,13 @@
         "designation.changed"
       ],
       "description": "Keeps FTE, units, approvers, HR administrators and work calendars; bootstraps from the `structure`, `reportingLines`, `designations` and `workCalendars` of Organisation's snapshot."
+    },
+    {
+      "from": "calendars",
+      "types": [
+        "calendar.*"
+      ],
+      "description": "Keeps the working weekdays and holidays leave is counted in, and which calendars are retired; bootstraps from the `calendars` and `workingYears` of Calendar's snapshot, and again after Calendar was reset (its `origin` changed)."
     }
   ],
   "x-snapshot": {

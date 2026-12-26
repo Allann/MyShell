@@ -15,7 +15,8 @@ public static class CalendarEndpoints
     {
         static string DatabasePath(IServiceProvider provider) => provider.GetRequiredService<IConfiguration>()["CALENDARS_DATA_PATH"] ?? Path.Combine(AppContext.BaseDirectory, "artifacts", "calendars.db");
         return services
-            .AddScoped<ICalendarCatalog>(provider => new SqliteCalendarCatalog(DatabasePath(provider)))
+            .AddScoped<ICalendarCatalog>(provider => new SqliteCalendarCatalog(DatabasePath(provider), provider.GetService<TimeProvider>()))
+            .AddHostedService<WorkingYearPublisher>()
             .AddEventDelivery(CalendarDefinition.Manifest.Id, provider => () => SqliteCalendarCatalog.Connect(DatabasePath(provider)));
     }
     public static WebApplication MapCalendars(this WebApplication app)
@@ -32,8 +33,8 @@ public static class CalendarEndpoints
         api.MapCalculations();
         api.MapGet("/api/snapshot", async (ICalendarCatalog catalog, CancellationToken cancellationToken) =>
         {
-            var (snapshot, position) = await catalog.ReadPublishedAsync(cancellationToken);
-            return Results.Ok(new { position, calendars = snapshot.Entries.OfType<CalendarEntry>().Select(c => new { id = c.Id.Value, name = c.Name.Value, isActive = c.IsActive, isRetired = c.IsRetired, version = c.Version.Value }) });
+            var (snapshot, years, position, origin) = await catalog.ReadPublishedAsync(cancellationToken);
+            return Results.Ok(new { origin, position, calendars = snapshot.Entries.OfType<CalendarEntry>().Select(c => new { id = c.Id.Value, name = c.Name.Value, isActive = c.IsActive, isRetired = c.IsRetired, version = c.Version.Value }), workingYears = years.Select(y => JsonSerializer.Deserialize<JsonElement>(y.Data)) });
         }).ForTheRuntimeOnly();
         api.MapPost("/api/calendars/{id:guid}/retire", async (Guid id, RetireInput input, ICalendarCatalog catalog, CancellationToken cancellationToken) =>
             CatalogId.Parse(id) is { } typed ? Map(await catalog.ChangeAsync(s => CatalogRules.Retire(s, typed, input.Version), cancellationToken)) : Problem(new("validation_failed", "Invalid identity")));

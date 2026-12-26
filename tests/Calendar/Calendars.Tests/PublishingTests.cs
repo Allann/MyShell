@@ -104,6 +104,8 @@ public class PublishingTests
 
         var facts = await Outbox(host);
 
+        // Working years are published with them; WorkingYearPublishingTests covers those.
+        facts = [.. facts.Where(f => f.Type != "calendar.workingYearChanged")];
         Assert.Equal(["calendar.created", "calendar.changed", "calendar.changed", "calendar.retired"], facts.Select(f => f.Type));
         Assert.Equal([1L, 2, 4, 5], facts.Select(f => Data(f)["version"]!.GetValue<long>()));
         Assert.Equal("Renamed", Data(facts[1])["name"]!.GetValue<string>());
@@ -139,7 +141,9 @@ public class PublishingTests
         (await client.PostAsync("/api/samples/australian-holidays", null)).EnsureSuccessStatusCode();
         (await client.PostAsync("/api/samples/australian-holidays", null)).EnsureSuccessStatusCode();
 
-        var fact = Assert.Single(await Outbox(host));
+        var facts = await Outbox(host);
+        Assert.Equal(3, facts.Count(f => f.Type == "calendar.workingYearChanged"));
+        var fact = Assert.Single(facts, f => f.Type != "calendar.workingYearChanged");
         Assert.Equal(("calendar.created", "Aussie"), (fact.Type, Data(fact)["name"]!.GetValue<string>()));
     }
 
@@ -151,7 +155,7 @@ public class PublishingTests
         var manifest = (await client.GetFromJsonAsync<JsonObject>("/widget.json"))!;
 
         Assert.Equal(2, manifest["contractVersion"]!.GetValue<int>());
-        Assert.Equal(["calendar.created", "calendar.changed", "calendar.retired"], manifest["events"]!["publishes"]!.AsArray().Select(t => t!.GetValue<string>()));
+        Assert.Equal(["calendar.created", "calendar.changed", "calendar.retired", "calendar.workingYearChanged"], manifest["events"]!["publishes"]!.AsArray().Select(t => t!.GetValue<string>()));
         Assert.Empty(manifest["events"]!["consumes"]!.AsArray());
         Assert.Equal("/api/snapshot", manifest["events"]!["snapshot"]!.GetValue<string>());
         Assert.Empty(MyShell.WidgetContracts.WidgetContractValidation.ValidateManifest(MyShell.Calendars.CalendarDefinition.Manifest));

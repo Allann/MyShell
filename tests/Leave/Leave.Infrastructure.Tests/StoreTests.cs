@@ -29,14 +29,14 @@ public class StoreTests
 
     private static LeaveBook Ok(Result<LeaveBook> result) => Assert.IsType<Result<LeaveBook>.Accepted>(result).Value;
 
-    /// <summary>The sample, plus the records it does not make: a retired calendar, a work arrangement and a calendar removed from a person.</summary>
+    /// <summary>The sample, plus the records it does not make: Calendar's calendars, one of them retired, a work arrangement and a calendar removed from a person.</summary>
     private static LeaveBook Rich()
     {
         var book = Ok(LeaveBook.Empty.WithSampleLeave(Today));
         var liam = book.AccessFor(LoginSubject.Parse("liam.obrien"), Admin, Today).Self!.Value;
         var grace = book.AccessFor(LoginSubject.Parse("grace.okafor"), Admin, Today);
         book = Ok(book.SetHoursPerDay(grace, liam, Today.AddDays(30), 8m));
-        return book.RetireCalendar(CalendarId.New()).KnowWorkCalendar(liam, Today.AddYears(1), null);
+        return book.BootstrapCalendars(new([CalendarId.New()], [CalendarId.New()], [])).KnowWorkCalendar(liam, Today.AddYears(1), null);
     }
 
     private static string Json(LeaveBook book) => JsonSerializer.Serialize(book.ToDocument(), LeaveJson.Options);

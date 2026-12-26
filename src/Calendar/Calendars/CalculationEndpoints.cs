@@ -43,7 +43,7 @@ public static class CalculationEndpoints
             {
                 var date = from.AddDays(offset); var holidays = complete.Items.Where(i => i.ObservedDate == date || i.CalculatedDate == date).ToArray();
                 // Holidays of descendant jurisdictions are shown but do not decide this calendar's working days.
-                return new { date, isWorkingDay = calendar.IsActive && calendar.Working.Includes(date) && !holidays.Any(i => i.Source != "subdivision" && i.HeldOn(date) && i.HolidayType != "optionalHoliday"), workingDayStart = calendar.Working.Start, workingDayEnd = calendar.Working.End, holidays };
+                return new { date, isWorkingDay = calendar.IsActive && calendar.Working.Includes(date) && !holidays.Any(i => i.IsDayOff(date)), workingDayStart = calendar.Working.Start, workingDayEnd = calendar.Working.End, holidays };
             });
             return Results.Ok(new { calendar = CatalogJson.ToDocument(calendar), items, conflicts = complete.Conflicts });
         });

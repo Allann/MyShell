@@ -3,7 +3,7 @@
   "info": {
     "title": "Calendar events",
     "version": "1.0.0",
-    "description": "Events the Calendar widget (`calendars`) publishes. Only what consumers hold is published: a calendar's id, name, active state and version. Other edits advance the version silently. A consumer bootstraps from `GET /api/snapshot`, relayed by the runtime: `{ \"position\": <outbox position>, \"calendars\": [Calendar + \"isRetired\"] }`.\n\nEach message travels as a CloudEvents 1.0 envelope in structured JSON mode (content type application/cloudevents+json): `id` (UUIDv7, also the JetStream message id), `source` (the publishing widget id), `type` (the message name), `time`, `sequence` (the publisher's outbox position, increasing) and `data`, described here as the payload. Delivery is at least once and in order per publisher; consumers apply each id once."
+    "description": "Events the Calendar widget (`calendars`) publishes. Only what consumers hold is published: a calendar's id, name, active state and version. Other edits advance the version silently. The working weekdays and holidays of each calendar that is not retired are published for the current year and the next two. A consumer bootstraps from `GET /api/snapshot`, relayed by the runtime: `{ \"origin\": <id of the publishing database>, \"position\": <outbox position>, \"calendars\": [Calendar + \"isRetired\"], \"workingYears\": [WorkingYear] }`.\n\nEach message travels as a CloudEvents 1.0 envelope in structured JSON mode (content type application/cloudevents+json): `id` (UUIDv7, also the JetStream message id), `source` (the publishing widget id), `type` (the message name), `time`, `sequence` (the publisher's outbox position, increasing), `origin` (the id of the publishing database: after a reset or reinstall it changes and `sequence` starts over) and `data`, described here as the payload. Delivery is at least once and in order per publisher; consumers apply each id once."
   },
   "defaultContentType": "application/json",
   "channels": {
@@ -28,6 +28,14 @@
       "messages": {
         "calendarRetired": {
           "$ref": "#/components/messages/calendarRetired"
+        }
+      }
+    },
+    "calendarWorkingYearChanged": {
+      "address": "calendars.calendar.workingYearChanged",
+      "messages": {
+        "calendarWorkingYearChanged": {
+          "$ref": "#/components/messages/calendarWorkingYearChanged"
         }
       }
     }
@@ -65,6 +73,17 @@
           "$ref": "#/channels/calendarRetired/messages/calendarRetired"
         }
       ]
+    },
+    "sendCalendarWorkingYearChanged": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/calendarWorkingYearChanged"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/calendarWorkingYearChanged/messages/calendarWorkingYearChanged"
+        }
+      ]
     }
   },
   "components": {
@@ -94,6 +113,15 @@
         "contentType": "application/json",
         "payload": {
           "$ref": "#/components/schemas/Calendar"
+        }
+      },
+      "calendarWorkingYearChanged": {
+        "name": "calendar.workingYearChanged",
+        "title": "calendar.workingYearChanged",
+        "summary": "A calendar's working weekdays or holidays for a year were published for the first time or changed. It replaces the whole year.",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "#/components/schemas/WorkingYear"
         }
       }
     },
@@ -125,6 +153,65 @@
             "type": "integer",
             "minimum": 1,
             "description": "Increases with every change; consumers ignore a version at or below the one they hold."
+          }
+        }
+      },
+      "WorkingYear": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "calendar",
+          "year",
+          "workingWeekdays",
+          "holidays"
+        ],
+        "properties": {
+          "calendar": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The calendar id."
+          },
+          "year": {
+            "type": "integer"
+          },
+          "workingWeekdays": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": [
+                "monday",
+                "tuesday",
+                "wednesday",
+                "thursday",
+                "friday",
+                "saturday",
+                "sunday"
+              ]
+            }
+          },
+          "holidays": {
+            "type": "array",
+            "description": "The dates not worked because of a holiday, in date order, weekends included. Optional holidays and those of part of the jurisdiction only are left out.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "date",
+                "name"
+              ],
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Every holiday held on the date; an additional day ends in \"(additional)\"."
+                }
+              }
+            }
           }
         }
       }

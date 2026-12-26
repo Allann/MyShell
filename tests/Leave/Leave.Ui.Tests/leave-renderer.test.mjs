@@ -28,6 +28,14 @@ test("my leave shows balances to two places, the ledger and requests, escaping t
   assert.match(html, /data-action="new-request"/);
 });
 
+test("new request is disabled with the reason beside it when no day could be counted", () => {
+  const blocked = renderLeave({ ...base, mine: { linked: true, leave, requestsBlocked: "Ask HR to check your <location>." } });
+
+  assert.match(blocked, /<button[^>]*data-action="new-request"[^>]*disabled[^>]*aria-describedby="requests-blocked"/);
+  assert.match(blocked, /id="requests-blocked"[^>]*>Ask HR to check your &lt;location&gt;\./);
+  assert.doesNotMatch(renderLeave(base), /requests-blocked|disabled/);
+});
+
 test("requests can be cancelled while pending or before approved leave starts", () => {
   const html = renderLeave(base);
 

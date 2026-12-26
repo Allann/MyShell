@@ -35,6 +35,9 @@ internal static partial class LeaveApi
     private const string NotLinkedMessage = "Your login isn't linked to a person";
     private const string NotDescribedMessage = "Your login is linked to a person, but Leave hasn't received their details from People yet.";
 
+    private const string NoCalendarMessage = "No work calendar applies to you. Ask HR to check your location.";
+    private const string RetiredMessage = "Your calendar has been retired or no longer exists. Ask HR to choose a new calendar for your location.";
+
     private static readonly HashSet<Rejection> Conflicts = [Rejection.StaleRevision, Rejection.RequestNotOpen, Rejection.OpeningBalanceExists];
 
     private static readonly Dictionary<Rejection, string> Messages = new()
@@ -42,14 +45,22 @@ internal static partial class LeaveApi
         [Rejection.NotLinked] = NotLinkedMessage,
         [Rejection.NotEligible] = "Not eligible: paid leave is for employees, for days of their employment.",
         [Rejection.LeaveTypeInactive] = "This leave type cannot be requested at the moment.",
-        [Rejection.NoWorkCalendar] = "No work calendar applies to you, so working days cannot be counted. Ask HR to check your location.",
-        [Rejection.CalendarRetired] = "Your calendar has been retired; new requests wait until Organisation assigns another.",
-        [Rejection.CalendarYearUnknown] = "Leave doesn't have your calendar's working days for that year yet, so leave can't be requested.",
+        [Rejection.NoWorkCalendar] = NoCalendarMessage,
+        [Rejection.CalendarRetired] = RetiredMessage,
+        [Rejection.CalendarYearUnknown] = "Leave doesn't have your calendar's working days for those dates. Calendar supplies this year and the next two.",
         [Rejection.NoWorkingDays] = "There are no working days in that range.",
         [Rejection.InvalidPartDay] = "A part day is one working day, in quarter hours, less than a full working day.",
         [Rejection.Overlap] = "You already have leave on one of those days.",
         [Rejection.ExceedsLimit] = "This would take the projected balance below the leave type's limit.",
         [Rejection.ReasonRequired] = "A reason is required.",
+    };
+
+    /// <summary>Why New request is unavailable, whatever dates are chosen (S2-14).</summary>
+    private static readonly Dictionary<Rejection, string> BlockedMessages = new()
+    {
+        [Rejection.NoWorkCalendar] = NoCalendarMessage,
+        [Rejection.CalendarRetired] = RetiredMessage,
+        [Rejection.CalendarYearUnknown] = "Leave is waiting for working days from Calendar.",
     };
 
     // ---- My leave and requests -----------------------------------------------------------
@@ -65,9 +76,10 @@ internal static partial class LeaveApi
     private static async Task<IResult> GetMyLeave(HttpContext http, SqliteLeaveStore store, LeaveSettings settings, TimeProvider clock, CancellationToken ct)
     {
         var book = await store.ReadAsync(ct);
-        return book.MyLeave(settings.AccessFor(book, http, Today(clock))) switch
+        var today = Today(clock);
+        return book.MyLeave(settings.AccessFor(book, http, today)) switch
         {
-            Result<PersonLeave>.Accepted { Value: var leave } => Json(new { Linked = true, Leave = leave }),
+            Result<PersonLeave>.Accepted { Value: var leave } => Json(new { Linked = true, Leave = leave, RequestsBlocked = book.RequestsBlockedBecause(leave.Person, today) is { } reason ? BlockedMessages[reason] : null }),
             Result<PersonLeave>.Rejected { Reason: Rejection.NotLinked } => Json(new { Linked = false, Message = NotLinkedMessage }),
             // The link arrived before the person did.
             Result<PersonLeave>.Rejected { Reason: Rejection.UnknownPerson } => Json(new { Linked = false, Waiting = true, Message = NotDescribedMessage }),
@@ -215,7 +227,7 @@ internal static partial class LeaveApi
         return Json(new { (await store.SnapshotAsync(ct)).Position });
     }
 
-    /// <summary>Once fed by People or Organisation, the sample adds only opening balances; <c>skipped</c> counts the sample people Leave doesn't know (S2-8).</summary>
+    /// <summary>Once fed by People or Organisation, the sample adds only opening balances and requests; <c>skipped</c> counts the sample people Leave doesn't know (S2-8).</summary>
     private static async Task<IResult> LoadSample(HttpContext http, SqliteLeaveStore store, LeaveSettings settings, TimeProvider clock, CancellationToken ct)
     {
         int? skipped = null;

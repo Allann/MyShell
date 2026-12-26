@@ -20,11 +20,11 @@ export function requestBody(draft) {
 const asBoolean = (value) => value === true || value === "true" || value === "on";
 const text = (value) => (value === "" || value === undefined ? null : value);
 
-/** Once Leave follows People, the sample adds only opening balances, for the sample people Leave knows; before that, everything. */
+/** Once Leave follows People, the sample adds only opening balances and requests, for the sample people Leave knows; before that, everything. */
 function sampleNotice(skipped) {
   if (typeof skipped !== "number") return "Sample leave loaded.";
   const missing = skipped === 1 ? "1 sample person" : `${skipped} sample people`;
-  return `Sample opening balances loaded.${skipped ? ` Skipped ${missing} Leave doesn't know from People.` : ""}`;
+  return `Sample opening balances loaded, and sample requests where working days are known.${skipped ? ` Skipped ${missing} Leave doesn't know from People.` : ""}`;
 }
 
 export class LeaveViewModel {
@@ -115,6 +115,15 @@ export class LeaveViewModel {
   newRequest() {
     const { today } = this.state;
     this.set({ editor: { kind: "request", draft: { type: "ANNUAL", from: today, to: today, partDayHours: "" } }, preview: null, previewError: null, notice: null });
+  }
+
+  /** The shell can't disable its command, so it says why no request can be made instead; a stale reason is checked again first. */
+  async #newRequestFromShell() {
+    const unavailable = () => (this.state.mine?.linked === false ? this.state.mine.message : this.state.mine?.requestsBlocked);
+    if (!this.state.mine || unavailable()) await this.refresh();
+    if (!this.state.mine) return;
+    if (unavailable()) return this.set({ editor: null, notice: unavailable() });
+    return this.newRequest();
   }
 
   openDecline(id) {
@@ -248,7 +257,7 @@ export class LeaveViewModel {
   async execute(command) {
     if (command === "new-leave-request") {
       if (this.state.view !== "my-leave") await this.navigate("my-leave");
-      return this.newRequest();
+      return this.#newRequestFromShell();
     }
     if (command === "load-sample-leave") {
       try {

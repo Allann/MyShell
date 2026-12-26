@@ -19,7 +19,10 @@ public sealed class SqliteCalendarCatalog(string databasePath, TimeProvider? clo
     {
         var connection = Connect(databasePath);
         await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
-        await using var command = connection.CreateCommand(); command.CommandText = "CREATE TABLE IF NOT EXISTS catalog (collection TEXT NOT NULL,id TEXT PRIMARY KEY,version INTEGER NOT NULL,data TEXT NOT NULL)";
+        await using var command = connection.CreateCommand(); command.CommandText = """
+            CREATE TABLE IF NOT EXISTS catalog (collection TEXT NOT NULL,id TEXT PRIMARY KEY,version INTEGER NOT NULL,data TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS working_years (calendar TEXT NOT NULL,year INTEGER NOT NULL,data TEXT NOT NULL,PRIMARY KEY(calendar,year));
+            """;
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         await SqliteOutbox.EnsureAsync(connection, null, cancellationToken).ConfigureAwait(false);
         return connection;
@@ -29,13 +32,48 @@ public sealed class SqliteCalendarCatalog(string databasePath, TimeProvider? clo
         await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
         return await ReadAsync(connection, null, cancellationToken).ConfigureAwait(false);
     }
-    public async Task<(CatalogSnapshot Catalog, long Position)> ReadPublishedAsync(CancellationToken cancellationToken = default)
+    public async Task<PublishedCatalog> ReadPublishedAsync(CancellationToken cancellationToken = default)
     {
         await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
-        // One transaction: the catalog and the position describe the same moment.
+        // One transaction: the catalog, the years and the position describe the same moment.
         using var transaction = connection.BeginTransaction(deferred: true);
         var catalog = await ReadAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
-        return (catalog, await SqliteOutbox.PositionAsync(connection, transaction, cancellationToken).ConfigureAwait(false));
+        var years = await ReadWorkingYearsAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
+        return new(catalog, years, await SqliteOutbox.PositionAsync(connection, transaction, cancellationToken).ConfigureAwait(false),
+            await SqliteOutbox.OriginAsync(connection, transaction, cancellationToken).ConfigureAwait(false));
+    }
+    public async Task PublishWorkingYearsAsync(CancellationToken cancellationToken = default)
+    {
+        await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        using var transaction = connection.BeginTransaction(deferred: false);
+        await PublishWorkingYearsAsync(connection, transaction, await ReadAsync(connection, transaction, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+    }
+    /// <summary>Publishes the years that differ from those last published, and remembers them as what a snapshot serves.</summary>
+    private async Task PublishWorkingYearsAsync(SqliteConnection connection, SqliteTransaction transaction, CatalogSnapshot catalog, CancellationToken cancellationToken)
+    {
+        var now = _clock.GetUtcNow();
+        var published = await ReadWorkingYearsAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
+        var current = WorkingYears.Of(catalog, DateOnly.FromDateTime(now.UtcDateTime), cancellationToken);
+        if (current.ToHashSet().SetEquals(published)) return;
+        await using var command = connection.CreateCommand(); command.Transaction = transaction;
+        command.CommandText = "DELETE FROM working_years"; await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        command.CommandText = "INSERT INTO working_years(calendar,year,data) VALUES($calendar,$year,$data)";
+        foreach (var year in current)
+        {
+            command.Parameters.Clear(); command.Parameters.AddWithValue("$calendar", year.Calendar.ToString()); command.Parameters.AddWithValue("$year", year.Year); command.Parameters.AddWithValue("$data", year.Data);
+            await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+        foreach (var year in current.Except(published))
+            await SqliteOutbox.AppendAsync(connection, transaction, WorkingYears.FactType, year.Data, now, cancellationToken).ConfigureAwait(false);
+    }
+    private static async Task<IReadOnlyList<WorkingYear>> ReadWorkingYearsAsync(SqliteConnection connection, SqliteTransaction transaction, CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand(); command.Transaction = transaction; command.CommandText = "SELECT calendar,year,data FROM working_years ORDER BY calendar,year";
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        var years = new List<WorkingYear>();
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false)) years.Add(new(CatalogId.Parse(Guid.Parse(reader.GetString(0)))!.Value, reader.GetInt32(1), reader.GetString(2)));
+        return years;
     }
     public async Task<CatalogResult> ChangeAsync(Func<CatalogSnapshot, CatalogChange> change, CancellationToken cancellationToken = default)
     {
@@ -59,6 +97,7 @@ public sealed class SqliteCalendarCatalog(string databasePath, TimeProvider? clo
         var now = _clock.GetUtcNow();
         foreach (var fact in CalendarFacts.Between(before, result.Snapshot))
             await SqliteOutbox.AppendAsync(connection, transaction, fact.Type, fact.Data, now, cancellationToken).ConfigureAwait(false);
+        await PublishWorkingYearsAsync(connection, transaction, result.Snapshot, cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested(); await transaction.CommitAsync(cancellationToken).ConfigureAwait(false); return result.Result;
     }
     private static async Task<CatalogSnapshot> ReadAsync(SqliteConnection connection, SqliteTransaction? transaction, CancellationToken cancellationToken)

@@ -11,12 +11,14 @@ namespace MyShell.Leave;
 /// What Leave consumes (slice 2a): People's person and login events, which say who there is, when they are employed and whose
 /// leave a login may see; and Organisation's units, positions, placements, reporting lines, designations and work calendars,
 /// which set accrual, approvers and HR administrators. Each copy is bootstrapped once from its source's snapshot, and each event
-/// is applied in the consumer's transaction, with the facts it causes. Calendar follows in a later slice.
+/// is applied in the consumer's transaction, with the facts it causes. From Calendar (slice 2b) come the working days requests are
+/// counted in; that copy is taken again after Calendar was reset.
 /// </summary>
 public sealed class LeaveEvents
 {
     public const string PeopleSource = "people";
     public const string OrganisationSource = "organisation";
+    public const string CalendarSource = "calendars";
 
     /// <summary>What an event does to the book.</summary>
     private delegate LeaveBook Change(LeaveBook book);
@@ -41,11 +43,14 @@ public sealed class LeaveEvents
         store = new SqliteLeaveStore(databasePath, clock);
         People = new EventConsumer(PeopleSource, LeaveDefinition.Manifest.Id, () => SqliteLeaveStore.Connect(databasePath), Apply(PeopleChange)) { Bootstrap = BootstrapPeopleAsync };
         Organisation = new EventConsumer(OrganisationSource, LeaveDefinition.Manifest.Id, () => SqliteLeaveStore.Connect(databasePath), Apply(OrganisationChange)) { Bootstrap = BootstrapOrganisationAsync };
+        Calendars = new EventConsumer(CalendarSource, LeaveDefinition.Manifest.Id, () => SqliteLeaveStore.Connect(databasePath), Apply(CalendarChange)) { Bootstrap = BootstrapCalendarsAsync, FollowsResets = true };
     }
 
     public EventConsumer People { get; }
 
     public EventConsumer Organisation { get; }
+
+    public EventConsumer Calendars { get; }
 
     private DateOnly Today => DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
 
@@ -192,6 +197,37 @@ public sealed class LeaveEvents
     private static WorkCalendarDocument WorkCalendar(JsonElement data) => new(
         new PersonId(data.GetProperty("person").GetGuid()), Date(data, "effective"),
         data.GetProperty("calendar") is { ValueKind: not JsonValueKind.Null } calendar ? new CalendarId(calendar.GetGuid()) : null);
+
+    // ---- Calendar ----------------------------------------------------------------------------
+
+    private static Change? CalendarChange(CloudEvent received) => received.Type switch
+    {
+        "calendar.created" or "calendar.changed" => Known(new(received.Data.GetProperty("id").GetGuid())),
+        "calendar.retired" => Retired(new(received.Data.GetProperty("id").GetGuid())),
+        "calendar.workingYearChanged" => Counted(WorkingYear(received.Data)),
+        _ => null,
+    };
+
+    private static Change Known(CalendarId calendar) => book => book.KnowCalendar(calendar);
+
+    private static Change Retired(CalendarId calendar) => book => book.RetireCalendar(calendar);
+
+    private static Change Counted((CalendarId Calendar, CalendarYear Year) working) => book => book.KnowCalendarYear(working.Calendar, working.Year);
+
+    private Task BootstrapCalendarsAsync(SqliteConnection connection, SqliteTransaction transaction, IReadOnlyList<JsonElement> pages, CancellationToken ct)
+    {
+        var calendars = pages.SelectMany(page => Items(page, "calendars")).Select(c => (Id: new CalendarId(c.GetProperty("id").GetGuid()), IsRetired: c.GetProperty("isRetired").GetBoolean())).ToList();
+        var copy = new CalendarCopy([.. calendars.Select(c => c.Id)], [.. calendars.Where(c => c.IsRetired).Select(c => c.Id)], [.. pages.SelectMany(page => Items(page, "workingYears")).Select(WorkingYear)]);
+        return SaveAsync(connection, transaction, book => book.BootstrapCalendars(copy), ct);
+    }
+
+    /// <summary>A calendar's published working weekdays and holidays for one year.</summary>
+    private static (CalendarId Calendar, CalendarYear Year) WorkingYear(JsonElement data) => (
+        new CalendarId(data.GetProperty("calendar").GetGuid()),
+        new CalendarYear(
+            data.GetProperty("year").GetInt32(),
+            [.. Items(data, "workingWeekdays").Select(day => Enum.Parse<DayOfWeek>(day.GetString()!, ignoreCase: true))],
+            Items(data, "holidays").ToDictionary(h => Date(h, "date"), h => h.GetProperty("name").GetString() ?? throw new FormatException("A holiday has no name."))));
 
     // ---- Reading JSON ------------------------------------------------------------------------
 

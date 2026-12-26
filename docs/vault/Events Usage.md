@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_date: 2026-12-12
+status_date: 2026-12-26
 ---
 # Events Usage
 
@@ -46,6 +46,9 @@ Copy-Item -LiteralPath artifacts/events-scenario/releases/organisation -Destinat
 - **Organisation uninstalled.**
   Its login and its queue of waiting events are removed.
   Calendar keeps publishing.
+- **Calendar reset or reinstalled** (2026-12-26).
+  Organisation and Leave notice from the first event of the new installation, or at once when they have a copy from before this was added, and take Calendar's snapshot again.
+  A calendar that is gone stays on the locations using it, marked **Needs attention: calendar retired**; unused ones disappear.
 - **Broker down.**
   Both widgets keep working.
   Their `/health` reports `"events": "disconnected"`, and waiting events are delivered in order once the broker is back.
@@ -56,6 +59,7 @@ Run them together in the [[Default Scenario Usage|Default scenario]].
 - **People follows Organisation's** `reportingLine.changed` and `designation.changed`: manager visibility and HR rights (see [[People Usage]]).
 - **Organisation follows People's** `person.*`: names, dates, departures and deletions (see [[Organisation Usage]]).
 - **Leave follows both** (2026-12-25): People's `person.*`, and Organisation's units, positions, placements, reporting lines, work calendars and designations (see [[Leave Usage]]).
+- **Leave follows Calendar's** `calendar.*` (2026-12-26): each calendar's working days and holidays for this year and the next two (see [[Leave Usage]]).
 - **Leave and Organisation follow People's** `login.linked` and `login.unlinked`: which login is whose (2026-12-24; see [[Authentication Usage]]).
 - **Either order.**
   Whichever installs second bootstraps from the other's snapshot.
@@ -75,6 +79,7 @@ Each publisher's events and payloads are described in AsyncAPI 3.0:
 - [Calendar](../events/calendars.asyncapi.json)
 - [Organisation](../events/organisation.asyncapi.json)
 - [People](../events/people.asyncapi.json)
+- [Leave](../events/leave.asyncapi.json)
 
 Each document also declares what the widget consumes (`x-consumes`) and the snapshot it serves (`x-snapshot`).
 
@@ -94,6 +99,8 @@ It keeps the evidence under `TestResults/<date>/events-qa`.
 
 - Not yet checked by hand in the shell in Chrome, and the shell's browser tests can't run on this machine (Chrome isn't installed).
 - People doesn't exist yet, so Organisation's people still come from its sample.
+- Only Calendar's resets are noticed.
+  After People or Organisation is reset, the widgets following them can keep old data.
 - The record of applied events in each widget grows without pruning.
 - Events published while the runtime is stopped are delivered, but developer tools only show events seen since the runtime started.
 

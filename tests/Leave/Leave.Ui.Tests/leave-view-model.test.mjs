@@ -222,6 +222,31 @@ test("shell commands refresh, start a request and load the sample", async () => 
   assert.equal(vm.state.notice, "Sample leave loaded.");
 });
 
+test("the shell's new request says why none can be made, and opens the form once it can", async () => {
+  let requestsBlocked = "Leave is waiting for working days from Calendar.";
+  const vm = await ready(fakeService({ myLeave: () => ({ linked: true, leave: liamLeave, requestsBlocked }) }), { view: "approvals" });
+
+  await vm.execute("new-leave-request");
+  assert.equal(vm.state.editor, null);
+  assert.equal(vm.state.notice, "Leave is waiting for working days from Calendar.");
+
+  requestsBlocked = null;
+  await vm.execute("new-leave-request");
+  assert.equal(vm.state.editor.kind, "request");
+  assert.equal(vm.state.notice, null);
+});
+
+test("the shell's new request tells someone who isn't linked why, or why their leave could not load", async () => {
+  const unlinked = await ready(fakeService({ myLeave: () => ({ linked: false, message: "Your login isn't linked to a person" }) }));
+  const failing = await ready(fakeService({ myLeave: () => { throw new Error("Leave service unavailable."); } }));
+
+  await unlinked.execute("new-leave-request");
+  await failing.execute("new-leave-request");
+
+  assert.deepEqual([unlinked.state.editor, unlinked.state.notice], [null, "Your login isn't linked to a person"]);
+  assert.deepEqual([failing.state.editor, failing.state.error], [null, "Leave service unavailable."]);
+});
+
 test("the sample says which part was loaded when Leave follows People", async () => {
   const noticeFor = async (skipped) => {
     const vm = await ready(fakeService({ loadSample: () => ({ position: 120, skipped }) }));
@@ -230,9 +255,9 @@ test("the sample says which part was loaded when Leave follows People", async ()
   };
 
   assert.equal(await noticeFor(null), "Sample leave loaded.");
-  assert.equal(await noticeFor(0), "Sample opening balances loaded.");
-  assert.equal(await noticeFor(1), "Sample opening balances loaded. Skipped 1 sample person Leave doesn't know from People.");
-  assert.equal(await noticeFor(26), "Sample opening balances loaded. Skipped 26 sample people Leave doesn't know from People.");
+  assert.equal(await noticeFor(0), "Sample opening balances loaded, and sample requests where working days are known.");
+  assert.equal(await noticeFor(1), "Sample opening balances loaded, and sample requests where working days are known. Skipped 1 sample person Leave doesn't know from People.");
+  assert.equal(await noticeFor(26), "Sample opening balances loaded, and sample requests where working days are known. Skipped 26 sample people Leave doesn't know from People.");
 });
 
 test("a failed load shows the error and stops loading", async () => {

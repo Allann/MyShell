@@ -169,6 +169,12 @@ These details were chosen while building. They are not separate decisions by the
   - The runtime replies with the header `MyShell-Snapshot: waiting` when the source is not installed or not ready, declares no snapshot, or fails to serve it. Nothing answers while the runtime is down.
   - In both cases the consumer asks again after its retry delay, and consumes no events until the snapshot is applied.
   - The runtime starts serving with itself, waits for the broker to run, and connects afresh when the connection is lost, because a restarted broker may publish a new loopback port.
+- **Resets (2026-12-26, [Leave slice 2b](leave-widget.md)):** every outbox database has a permanent random id, sent with each event as the CloudEvents extension attribute `origin`.
+  - After a reset or reinstall a publisher's positions start over, so a consumer that only compares positions would skip its new events.
+  - A consumer that sets `FollowsResets` records the origin its snapshot named. An event from another origin makes it read the snapshot again: if the snapshot is from a new origin it replaces the copy, otherwise the event is a leftover of an earlier installation and is ignored.
+  - A copy taken before origins existed is taken once more.
+  - Organisation and Leave follow Calendar's resets. People's and Organisation's snapshots name no origin yet, so consumers of those behave as before.
+  - Tests: `PublisherResetTests`, against a real broker.
 - **Bootstrap once:** a consumer counts as bootstrapped once its inbox records a position for the source, even position 0. It applies the snapshot and records the position in one transaction.
 - **Consumer transactions** are immediate (`BEGIN IMMEDIATE`). An applier reads, then writes, and must not fail to upgrade its lock behind another writer.
 - **Organisation's outbox:** Organisation's facts move to the shared `event_outbox`.

@@ -141,6 +141,27 @@ public class SampleTests
     }
 
     [Fact]
+    public void Once_the_people_have_calendars_with_working_days_their_sample_requests_are_added_once()
+    {
+        var calendar = CalendarId.New();
+        DayOfWeek[] week = [DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday];
+        string[] names = ["Jack Wilson", "Hannah Scott", "Zara Ahmed", "Mia Robinson", "Olivia Hart"];
+        var fed = LeaveBook.Empty.BootstrapPeople([.. names.Select(FromPeople)], SampleDay)
+            .BootstrapOrganisation(new([], [], [], [new(SamplePerson("Zara Ahmed"), new(2025, 1, 1), [SamplePerson("Hannah Scott")])], [],
+                [.. names.Except(["Olivia Hart"]).Select(name => new WorkCalendarDocument(SamplePerson(name), new(2025, 1, 1), calendar))]))
+            // The 29th, ten days after the sample is loaded, is a holiday.
+            .BootstrapCalendars(new([calendar], [], [(calendar, new(2026, week, new Dictionary<DateOnly, string> { [new(2026, 12, 29)] = "Local holiday" })), (calendar, new(2027, week, new Dictionary<DateOnly, string>()))]));
+
+        var book = Accept(fed.WithSampleLeave(SampleDay, out _));
+
+        Assert.Equal(RequestStatus.Requested, Assert.Single(book.RequestsOf(SamplePerson("Jack Wilson"))).Status);
+        Assert.Equal(RequestStatus.Approved, Assert.Single(book.RequestsOf(SamplePerson("Zara Ahmed"))).Status);
+        Assert.Equal(new DateOnly(2026, 12, 30), Assert.Single(book.RequestsOf(SamplePerson("Mia Robinson"))).From);
+        Assert.Empty(book.RequestsOf(SamplePerson("Olivia Hart")));
+        Assert.Empty(Accept(book.WithSampleLeave(SampleDay.AddDays(3), out _)).FactsSince(book));
+    }
+
+    [Fact]
     public void Fed_by_Organisation_alone_it_adds_no_people()
     {
         var fed = LeaveBook.Empty.BootstrapOrganisation(new([], [], [], [], [], []));

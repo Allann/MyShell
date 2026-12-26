@@ -1,14 +1,13 @@
 ---
 status: in-progress
-status_date: 2026-12-25
+status_date: 2026-12-26
 ---
 # Leave Usage
 
 The [Leave widget](../features/leave-widget.md) owns leave: leave types, balances kept as ledgers, accrual, requests and approvals.
 It refers to people, units and calendars by id and keeps its own copies of what it needs, so it keeps working when People, Organisation or Calendar is stopped (see [[HR Shared Data]] and the [[Project Goal]]).
 
-This guide covers slice 1, Leave standalone, and slice 2a, following People and Organisation (2026-12-25).
-The Calendar part of slice 2 is still to come.
+This guide covers slice 1, Leave standalone, slice 2a, following People and Organisation (2026-12-25), and slice 2b, following Calendar (2026-12-26).
 The domain, storage, API and views pass their automated tests (2026-12-19).
 In the [[Default Scenario Usage|Default scenario]] the runtime installs it and its sample loads through the shell's ingress (2026-12-19).
 Not yet checked: use inside the shell in Chrome.
@@ -41,8 +40,9 @@ Settings:
 Once People and Organisation are installed, Leave follows them; you load no sample and enter no people in Leave.
 - **From People:** who there is, their name and employment, and which login is whose.
 - **From Organisation:** units, placements (which set FTE), managers, `HR` designations and work calendars.
+- **From Calendar** (2026-12-26): working weekdays and holidays, for this year and the next two.
 - **Either order:** Leave starts from the other widget's snapshot, then follows its events.
-- **Stopped:** Leave works from its copies while People or Organisation is stopped, and catches up afterwards.
+- **Stopped:** Leave works from its copies while People, Organisation or Calendar is stopped, and catches up afterwards.
 
 What that means for a person:
 - **They need a placement to earn leave.**
@@ -55,8 +55,23 @@ What that means for a person:
   HR clears hours that were paid out with **Adjust balance**.
 - **Deletion in People** hides the person and stops accrual.
   Pending leave, and approved leave that hasn't finished, is cancelled and the hours returned; past leave stays under their name.
-- **Leave can't be requested yet**, because Calendar doesn't publish working days.
-  The request is refused with that reason; balances still show.
+- ~~**Leave can't be requested yet**, because Calendar doesn't publish working days.~~
+  Developed 2026-12-26.
+- **They need a work calendar to request leave**: that of the location of their primary placement, or of the nearest location above it that has one.
+
+### When New request is disabled
+
+**New request** is disabled, with the reason beside it, when Leave couldn't count any day whatever dates you chose:
+
+| Reason shown | What to do |
+| --- | --- |
+| No work calendar applies to you | In Organisation, give the person a primary placement at a location, and choose a calendar for that location or one above it. |
+| Your calendar has been retired or no longer exists | In Organisation, the location shows **Needs attention: calendar retired**; edit it and choose a new calendar. This happens after Calendar is reset. |
+| Leave is waiting for working days from Calendar | Start Calendar and wait a few seconds. If it stays, see "Working days for other widgets" in [[Calendar Usage]]. |
+
+Press **Refresh** once it is fixed.
+The shell's **New request** command shows the same reason instead of opening the form.
+A problem with particular dates, such as only holidays or a year Calendar hasn't published, shows in the form.
 
 ## Who you are
 
@@ -87,9 +102,11 @@ curl.exe -H "X-MyShell-Subject: liam.obrien" http://localhost:5000/api/my-leave
 Use **Load sample leave** in My leave's developer tools in the shell, or send `POST /api/sample`.
 Loading again adds and changes nothing.
 
-Once Leave follows People or Organisation (2026-12-25), the sample adds only opening balances, for the sample people Leave knows, and says how many it skipped.
-Load People's and Organisation's samples first.
-The sample requests return with the Calendar part.
+Once Leave follows People or Organisation (2026-12-25), the sample adds only opening balances and requests, for the sample people Leave knows, and says how many people it skipped.
+Load the samples in this order: Calendar, People, Organisation, then Leave.
+~~The sample requests return with the Calendar part.~~
+Since 2026-12-26 it also adds the requests listed below, for people whose working days Leave has.
+A request Leave would refuse, for example because Olivia Hart has no calendar, is left out.
 
 ~~Until slice 2 connects Leave to the broker,~~ When Leave runs without People and Organisation, the sample also seeds Leave's copies of People, Organisation and Calendar:
 - **Organisation's 25 sample people**, with the same ids and logins such as `liam.obrien` and `grace.okafor`, their units and reporting lines.
@@ -158,6 +175,7 @@ Leave publishes `leave.requested`, `leave.approved`, `leave.declined`, `leave.ca
 - ~~Slice 1 consumes nothing.~~
   ~~Leave consumes People's `login.linked` and `login.unlinked` since 2026-12-24.~~
   Since 2026-12-25 Leave consumes People's `person.*` and `login.*`, and Organisation's units, positions, placements, reporting lines, work calendars and designations.
+  Since 2026-12-26 it also consumes Calendar's `calendar.*`.
 
 ## Test it
 
@@ -176,7 +194,7 @@ Add `-Package` to also publish, containerise and export the release.
   Fixed 2026-12-24.
 - ~~People, Organisation and Calendar data come from the sample and tests, not events (slice 2).~~
   ~~Only login links come live, from People (2026-12-24).~~
-  People and Organisation arrive live since 2026-12-25; Calendar's working days don't yet, so leave can't be requested for people who came from People.
+  People and Organisation arrive live since 2026-12-25, and Calendar's working days since 2026-12-26.
 - People publishes only the current employment period, so a correction HR makes to an earlier period doesn't reach Leave.
 - If Organisation is reinstalled and starts empty, Leave can still show units and placements from before (see [[Default Scenario Usage]]).
 - No Balances or Who's away panels in People and Organisation, and no shell context or intents (later).

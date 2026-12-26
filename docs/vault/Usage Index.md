@@ -13,7 +13,7 @@ status_date: 2026-12-09
 - [[Calendar Usage]] — standalone Calendar management, calculation and calendar retirement; integration verification in progress.
 - [[Events Usage]] — Calendar → Organisation and People ↔ Organisation event delivery through the runtime's broker, with paged snapshots; end-to-end tests pass (2026-12-12), check inside the shell pending.
 - [[Organisation Usage]] — effective-dated organisation structure, with people from People (People slice 2, 2026-12-12); automated and end-to-end checks pass, check inside the shell pending.
-- [[Leave Usage]] — Leave, following People and Organisation (slice 2a, 2026-12-25; requests wait for Calendar's working days): leave types, ledgers and accrual, requests, approvals and who's away, with the sample (2026-12-19); automated checks pass and it runs in the Default scenario; check inside the shell in Chrome pending.
+- [[Leave Usage]] — Leave, following People and Organisation (slice 2a, 2026-12-25) and Calendar's working days (slice 2b, 2026-12-26): leave types, ledgers and accrual, requests, approvals and who's away, with the sample (2026-12-19); automated checks pass and it runs in the Default scenario; check inside the shell in Chrome pending.
 - [[People Usage]] — People: records, employment, requests, visibility by viewer and published facts (slice 1), following Organisation's reporting lines and HR (slice 2, 2026-12-12); automated and end-to-end checks pass; check inside the shell in Chrome pending.
 - [[Podman Spike Usage]] — native per-user feasibility harness.
 - [[Browser Runtime Spike Usage]] — verified local HTTPS browser/runtime slice.

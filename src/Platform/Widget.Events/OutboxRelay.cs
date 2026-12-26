@@ -17,12 +17,13 @@ public sealed class OutboxRelay(string source, Func<SqliteConnection> open)
         await using var connection = open();
         await connection.OpenAsync(ct).ConfigureAwait(false);
         await SqliteOutbox.EnsureAsync(connection, null, ct).ConfigureAwait(false);
+        var origin = await SqliteOutbox.OriginAsync(connection, null, ct).ConfigureAwait(false);
         var published = 0;
         while (await SqliteOutbox.PendingAsync(connection, Batch, ct).ConfigureAwait(false) is { Count: > 0 } pending)
         {
             foreach (var outbox in pending)
             {
-                var ack = await js.PublishAsync(MyShell.WidgetContracts.EventNaming.Subject(source, outbox.Type), CloudEvent.Serialize(outbox, source),
+                var ack = await js.PublishAsync(MyShell.WidgetContracts.EventNaming.Subject(source, outbox.Type), CloudEvent.Serialize(outbox, source, origin),
                     opts: new NatsJSPubOpts { MsgId = outbox.Id.ToString() }, cancellationToken: ct).ConfigureAwait(false);
                 // A duplicate means JetStream already stored this event (a resend after a crash): it is delivered.
                 if (!ack.Duplicate) ack.EnsureSuccess();

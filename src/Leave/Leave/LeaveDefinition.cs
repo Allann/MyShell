@@ -9,13 +9,14 @@ public static class LeaveDefinition
 
     /// <summary>
     /// The facts Leave publishes (see the Leave agreement's "Publishes"). Leave follows People's people and login
-    /// links, and Organisation's structure; its Calendar copy is fed only by the sample until Calendar publishes working days.
+    /// links, Organisation's structure, and Calendar's working days and holidays.
     /// </summary>
     public static WidgetEvents Events { get; } = new(
         ReadOnly("leave.requested", "leave.approved", "leave.declined", "leave.cancelled", "leave.balanceChanged"),
         ReadOnly(
             new EventSubscription("people", ReadOnly("person.*", "login.*")),
-            new EventSubscription("organisation", ReadOnly("orgUnit.*", "position.*", "placement.*", "reportingLine.changed", "workCalendar.changed", "designation.changed"))),
+            new EventSubscription("organisation", ReadOnly("orgUnit.*", "position.*", "placement.*", "reportingLine.changed", "workCalendar.changed", "designation.changed")),
+            new EventSubscription("calendars", ReadOnly("calendar.*"))),
         "/api/snapshot");
 
     public static WidgetManifest Manifest { get; } = new(2, "leave", "Leave", "1.0.0", ReadOnly(

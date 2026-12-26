@@ -42,7 +42,10 @@ public sealed record WorkingPattern
     public int End { get; }
     private WorkingPattern(int days, int start, int end) => (Days, Start, End) = (days, start, end);
     public static WorkingPattern? Parse(int days, int start, int end) => days is < 1 or > 127 || start is < 0 or > 23 || end is < 1 or > 24 || start >= end ? null : new(days, start, end);
-    public bool Includes(DateOnly date) => (Days & (1 << (((int)date.DayOfWeek + 6) % 7))) != 0;
+    public bool Includes(DateOnly date) => Includes(date.DayOfWeek);
+    /// <summary>The working weekdays, Monday first.</summary>
+    public IEnumerable<DayOfWeek> Weekdays => Enumerable.Range(1, 7).Select(day => (DayOfWeek)(day % 7)).Where(Includes);
+    private bool Includes(DayOfWeek day) => (Days & (1 << (((int)day + 6) % 7))) != 0;
 }
 public enum JurisdictionKind { Federal, State, Territory, Local, Regional, Special }
 public enum HolidayKind { PublicHoliday, BankHoliday, RestrictedTradingDay, Custom, OptionalHoliday }
@@ -159,12 +162,16 @@ public sealed record CatalogDeleted : CatalogResult;
 public sealed record CatalogLoaded(int Created) : CatalogResult;
 public sealed record CatalogRejected(CalendarError Error) : CatalogResult;
 public sealed record CatalogChange(CatalogSnapshot Snapshot, CatalogResult Result);
+/// <summary>The catalog, its published working years, the position of the latest published fact and the origin its positions belong to.</summary>
+public sealed record PublishedCatalog(CatalogSnapshot Catalog, IReadOnlyList<WorkingYear> WorkingYears, long Position, Guid Origin);
 public interface ICalendarCatalog
 {
     Task<CatalogSnapshot> ReadAsync(CancellationToken cancellationToken = default);
     Task<CatalogResult> ChangeAsync(Func<CatalogSnapshot, CatalogChange> change, CancellationToken cancellationToken = default);
-    /// <summary>The catalog and the position of the latest published fact, read together so a consumer can follow facts from there.</summary>
-    Task<(CatalogSnapshot Catalog, long Position)> ReadPublishedAsync(CancellationToken cancellationToken = default);
+    /// <summary>Publishes every working year that differs from the one last published (a new year, a new installation).</summary>
+    Task PublishWorkingYearsAsync(CancellationToken cancellationToken = default);
+    /// <summary>What a consumer starts from, read at one moment so it can follow facts from there.</summary>
+    Task<PublishedCatalog> ReadPublishedAsync(CancellationToken cancellationToken = default);
 }
 public static class CatalogJson
 {

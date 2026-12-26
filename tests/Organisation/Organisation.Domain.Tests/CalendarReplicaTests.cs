@@ -60,6 +60,17 @@ public class CalendarReplicaTests
     }
 
     [Fact]
+    public void Bootstrapping_replaces_what_is_known_even_by_an_older_version_that_is_not_retired()
+    {
+        // Calendar was reset, which retired the calendar in the copy, and then its earlier data was put back.
+        var s = Structure.Empty.ApplyCalendar(Copy(Aussie, 7, "Aussie later", retired: true));
+
+        s = s.BootstrapCalendars([Copy(Aussie, 2, "Aussie")]);
+
+        Assert.Equal(("Aussie", false), (s.Calendar(Aussie)!.Name.Value, s.Calendar(Aussie)!.IsRetired));
+    }
+
+    [Fact]
     public void Bootstrapping_drops_calendars_no_location_uses_that_the_snapshot_does_not_hold()
     {
         var s = Structure.Empty.ApplyCalendar(Copy(Gone, 1, "Gone")).BootstrapCalendars([Copy(Aussie, 1, "Aussie")]);

@@ -16,9 +16,9 @@ public static class LeaveEndpoints
         services.AddHostedService(provider => new PeopleCatchUp(new SqliteLeaveStore(DatabasePath(provider), provider.GetRequiredService<TimeProvider>())));
         services.AddHostedService(provider => new AccrualPosting(new SqliteLeaveStore(DatabasePath(provider), provider.GetRequiredService<TimeProvider>()), provider.GetRequiredService<TimeProvider>()));
         services.AddSingleton(provider => new LeaveEvents(DatabasePath(provider), provider.GetRequiredService<TimeProvider>()));
-        // Publishes Leave's facts from its outbox and follows People and Organisation; standalone without a broker.
+        // Publishes Leave's facts from its outbox and follows People, Organisation and Calendar; standalone without a broker.
         return services.AddEventDelivery(LeaveDefinition.Manifest.Id, provider => () => SqliteLeaveStore.Connect(DatabasePath(provider)),
-            (provider, _) => [provider.GetRequiredService<LeaveEvents>().People, provider.GetRequiredService<LeaveEvents>().Organisation]);
+            (provider, _) => [provider.GetRequiredService<LeaveEvents>().People, provider.GetRequiredService<LeaveEvents>().Organisation, provider.GetRequiredService<LeaveEvents>().Calendars]);
     }
 
     private static string DatabasePath(IServiceProvider provider) =>

@@ -89,7 +89,7 @@ public sealed partial class LeaveBook
 
     /// <summary>
     /// Once People or Organisation feeds Leave, the sample writes to no copy they feed: it adds only opening balances for the
-    /// sample people Leave knows, and <paramref name="skipped"/> counts the others (S2-8).
+    /// sample people Leave knows and, for those whose working days it has, their requests (S2-16), and <paramref name="skipped"/> counts the others (S2-8).
     /// </summary>
     public Result<LeaveBook> WithSampleLeave(DateOnly today, out int skipped)
     {
@@ -149,26 +149,39 @@ public sealed partial class LeaveBook
         }
         book = book.PostAccrual(today);
 
+        return failure is { } reason ? Rejected(reason) : Accepted(WithSampleRequests(book, today).state);
+    }
+
+    /// <summary>
+    /// Adds the sample people's requests, once each. One that Leave refuses, because a person is unknown, has no calendar or already
+    /// has leave then, or whose approver has changed, is left out: the people and their structure may no longer be the sample's.
+    /// </summary>
+    private static LeaveBook WithSampleRequests(LeaveBook book, DateOnly today)
+    {
         Access As(string name) => new(LoginSubject.Parse(SampleLogin(name)), SamplePerson(name), false, today);
-        LeaveRequest Last(string name) => book.RequestsOf(SamplePerson(name)).Last();
-        void Submit(string name, DateOnly from, DateOnly to, Hours? partDay = null) =>
-            Apply(b => b.Submit(As(name), new(SampleGuid("leave-sample:request:" + name)), LeaveTypeCode.Annual, from, to, partDay));
+        void Try(Func<LeaveBook, Result<LeaveBook>> change)
+        {
+            if (change(book) is Result<LeaveBook>.Accepted accepted) book = accepted.Value;
+        }
+        void Submit(string name, DateOnly from, DateOnly to, Hours? partDay = null, Func<LeaveBook, LeaveRequest, Result<LeaveBook>>? then = null)
+        {
+            var id = new RequestId(SampleGuid("leave-sample:request:" + name));
+            if (book.Request(id) is not null) return;
+            Try(b => b.Submit(As(name), id, LeaveTypeCode.Annual, from, to, partDay));
+            if (then is not null && book.Request(id) is { } request) Try(b => then(b, request));
+        }
 
         var inTwoWeeks = NextMonday(today.AddDays(14));
         Submit("Jack Wilson", inTwoWeeks, inTwoWeeks.AddDays(4));
         var inThreeWeeks = NextMonday(today.AddDays(21));
-        Submit("Zara Ahmed", inThreeWeeks, inThreeWeeks.AddDays(2));
-        Apply(b => b.Approve(As("Hannah Scott"), Last("Zara Ahmed").Id, Last("Zara Ahmed").Revision));
-        Submit("Mei Chen", inThreeWeeks, inThreeWeeks.AddDays(1));
-        Apply(b => b.Decline(As("Liam O'Brien"), Last("Mei Chen").Id, Last("Mei Chen").Revision, "Sample: month-end close that week."));
-        Submit("Oliver Green", inTwoWeeks, inTwoWeeks);
-        Apply(b => b.Cancel(As("Oliver Green"), Last("Oliver Green").Id, Last("Oliver Green").Revision));
+        Submit("Zara Ahmed", inThreeWeeks, inThreeWeeks.AddDays(2), then: (b, r) => b.Approve(As("Hannah Scott"), r.Id, r.Revision));
+        Submit("Mei Chen", inThreeWeeks, inThreeWeeks.AddDays(1), then: (b, r) => b.Decline(As("Liam O'Brien"), r.Id, r.Revision, "Sample: month-end close that week."));
+        Submit("Oliver Green", inTwoWeeks, inTwoWeeks, then: (b, r) => b.Cancel(As("Oliver Green"), r.Id, r.Revision));
         var inFiveWeeks = NextMonday(today.AddDays(35));
         Submit("Olivia Hart", inFiveWeeks, inFiveWeeks.AddDays(4));
-        var partDay = NextWorkingDay(book, today.AddDays(10));
+        var partDay = NextWorkingDay(book, SamplePerson("Mia Robinson"), today.AddDays(10));
         Submit("Mia Robinson", partDay, partDay, Hours.Of(3.5m));
-
-        return failure is { } reason ? Rejected(reason) : Accepted(book.state);
+        return book;
     }
 
     private Result<LeaveBook> WithSampleBalances(DateOnly today, out int skipped)
@@ -184,7 +197,7 @@ public sealed partial class LeaveBook
             if (result is not Result<LeaveBook>.Accepted { Value: var book }) return result;
             result = book.RecordOpeningBalance(hr, SamplePerson(name), type, SampleOpening(name, type));
         }
-        return result;
+        return result is Result<LeaveBook>.Accepted { Value: var opened } ? Accepted(WithSampleRequests(opened, today).state) : result;
     }
 
     private static Hours SampleOpening(string name, LeaveTypeCode type) => Hours.Of(type == LeaveTypeCode.Annual ? 38m + name.Length % 5 * 7.6m : 30.4m);
@@ -195,9 +208,9 @@ public sealed partial class LeaveBook
         return date;
     }
 
-    private static DateOnly NextWorkingDay(LeaveBook book, DateOnly date)
+    private static DateOnly NextWorkingDay(LeaveBook book, PersonId person, DateOnly date)
     {
-        while (book.state.Calendars.NotWorkedBecause(SampleCalendar, date) is not null) date = date.AddDays(1);
+        while (book.NotWorkedBecause(person, date) is not null) date = date.AddDays(1);
         return date;
     }
 

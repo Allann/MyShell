@@ -130,15 +130,16 @@ public sealed partial class Structure
     }
 
     /// <summary>
-    /// Makes the copy exactly Calendar's snapshot. A calendar a location uses that the snapshot no longer holds
-    /// is kept, marked retired, so its locations are flagged; other calendars missing from it are dropped.
+    /// Makes the copy exactly Calendar's snapshot, whatever versions were known: after Calendar was reset they start over. A calendar
+    /// a location uses that the snapshot no longer holds is kept, marked retired, so its locations are flagged; other calendars
+    /// missing from it are dropped.
     /// </summary>
     public Structure BootstrapCalendars(IEnumerable<CalendarCopy> snapshot)
     {
         var copies = snapshot.ToDictionary(c => c.Id);
         var used = locations.Values.SelectMany(l => l.Versions).Select(v => v.Details.Calendar).OfType<CalendarId>().ToHashSet();
-        var calendars = state.Calendars.Where(c => copies.ContainsKey(c.Key) || used.Contains(c.Key))
-            .ToImmutableDictionary(c => c.Key, c => copies.ContainsKey(c.Key) ? c.Value : c.Value with { IsRetired = true });
+        var calendars = state.Calendars.Where(c => !copies.ContainsKey(c.Key) && used.Contains(c.Key))
+            .ToImmutableDictionary(c => c.Key, c => c.Value with { IsRetired = true });
         return copies.Values.Aggregate(new Structure(state with { Calendars = calendars }), (s, copy) => s.ApplyCalendar(copy));
     }
 

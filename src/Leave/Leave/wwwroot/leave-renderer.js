@@ -81,11 +81,11 @@ function requestsTable(requests, canCancel) {
 function myLeaveView(state) {
   if (!state.mine) return "";
   if (!state.mine.linked) return `<p class="empty">${e(state.mine.message)}</p>${state.mine.waiting ? "" : `<p class="hint">Open People once, so that HR sees you have signed in. When HR has confirmed who you are, your leave appears here.</p>`}`;
-  const { leave } = state.mine;
+  const { leave, requestsBlocked } = state.mine;
   const open = (r) => r.status === "requested" || (r.status === "approved" && r.from > state.today);
   return `
     <p class="subtitle">Leave for ${e(leave.displayName)}</p>
-    <div class="actions">${button("new-request", "New request")}</div>
+    <div class="actions">${button("new-request", "New request", requestsBlocked ? 'disabled aria-describedby="requests-blocked"' : "")}${requestsBlocked ? ` <span class="hint" id="requests-blocked">${e(requestsBlocked)}</span>` : ""}</div>
     <h2>Balances</h2>${balancesTable(leave.balances)}${ledgers(leave.balances)}
     <h2>My requests</h2>${requestsTable(leave.requests, open)}`;
 }

@@ -25,10 +25,20 @@ public sealed class EventConsumer(string source, string consumer, Func<SqliteCon
     /// <summary>Test seam: runs after the commit and before the acknowledgement, the window a crash can fall into.</summary>
     internal Func<CloudEvent, Task>? BeforeAcknowledge { get; init; }
 
+    /// <summary>Origins found to be earlier installations of the source, so each costs one snapshot read.</summary>
+    private readonly HashSet<Guid> gone = [];
+
     public TimeSpan RetryDelay { get; init; } = TimeSpan.FromSeconds(5);
 
     /// <summary>Applies the source's snapshot before the first event; null when the copy starts empty.</summary>
     public SnapshotApplier? Bootstrap { get; init; }
+
+    /// <summary>
+    /// Whether to notice that the source was reset or reinstalled: its positions then start over, so an event from another
+    /// origin than the copy's makes the consumer apply the snapshot again. The snapshot must carry the source's
+    /// <c>origin</c>. A copy taken before origins existed is taken once more.
+    /// </summary>
+    public bool FollowsResets { get; init; }
 
     /// <summary>
     /// Asks the runtime for the source's snapshot until it is applied, unless one was applied before. The snapshot and its
@@ -105,7 +115,44 @@ public sealed class EventConsumer(string source, string consumer, Func<SqliteCon
         await SqliteInbox.EnsureAsync(connection, transaction, ct).ConfigureAwait(false);
         await bootstrap(connection, transaction, pages, ct).ConfigureAwait(false);
         await SqliteInbox.SetPositionAsync(connection, transaction, Source, position, ct).ConfigureAwait(false);
+        // Pages from two installations are not one snapshot: Single fails, and it is read again.
+        if (pages.Select(OriginOf).Distinct().Single() is { } origin)
+            await SqliteInbox.SetOriginAsync(connection, transaction, Source, origin, ct).ConfigureAwait(false);
         await transaction.CommitAsync(ct).ConfigureAwait(false);
+    }
+
+    private static Guid? OriginOf(JsonElement page) => page.TryGetProperty("origin", out var origin) ? origin.GetGuid() : null;
+
+    private static Guid? OriginOf(byte[] body)
+    {
+        using var document = JsonDocument.Parse(body);
+        return OriginOf(document.RootElement);
+    }
+
+    private async Task<Guid?> CopiedOriginAsync(CancellationToken ct)
+    {
+        await using var connection = open();
+        await connection.OpenAsync(ct).ConfigureAwait(false);
+        await SqliteInbox.EnsureAsync(connection, null, ct).ConfigureAwait(false);
+        return await SqliteInbox.OriginAsync(connection, null, Source, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Whether the event comes from the installation the copy was taken from. One from another origin is either a leftover of
+    /// an earlier installation or the first sign of a new one; the source's snapshot tells which, and a new one is copied.
+    /// Throws while the snapshot is unavailable, so the event is delivered again.
+    /// </summary>
+    private async Task<bool> IsFromCopiedOriginAsync(INatsConnection connection, CloudEvent received, CancellationToken ct)
+    {
+        var copied = await CopiedOriginAsync(ct).ConfigureAwait(false);
+        if (received.Origin == copied) return true;
+        if (received.Origin is not { } origin || gone.Contains(origin)) return false;
+        var pages = await ReadPagesAsync(connection, ct).ConfigureAwait(false) ?? throw new InvalidOperationException($"The snapshot of '{Source}' is not available.");
+        var current = OriginOf(pages[0]);
+        if (current != copied) await ApplySnapshotAsync(pages, ct).ConfigureAwait(false);
+        if (current == origin) return true;
+        gone.Add(origin);
+        return false;
     }
 
     private async Task<bool> IsBootstrappedAsync(CancellationToken ct)
@@ -113,7 +160,8 @@ public sealed class EventConsumer(string source, string consumer, Func<SqliteCon
         await using var connection = open();
         await connection.OpenAsync(ct).ConfigureAwait(false);
         await SqliteInbox.EnsureAsync(connection, null, ct).ConfigureAwait(false);
-        return await SqliteInbox.IsBootstrappedAsync(connection, null, Source, ct).ConfigureAwait(false);
+        return await SqliteInbox.IsBootstrappedAsync(connection, null, Source, ct).ConfigureAwait(false)
+            && (!FollowsResets || await SqliteInbox.OriginAsync(connection, null, Source, ct).ConfigureAwait(false) is not null);
     }
 
     public async Task<bool> ApplyAsync(CloudEvent received, CancellationToken ct)
@@ -161,7 +209,7 @@ public sealed class EventConsumer(string source, string consumer, Func<SqliteCon
                 {
                     var durable = await js.GetConsumerAsync(Source, consumer, ct).ConfigureAwait(false);
                     await foreach (var message in durable.ConsumeAsync<byte[]>(cancellationToken: ct).ConfigureAwait(false))
-                        await HandleAsync(message, ct).ConfigureAwait(false);
+                        await HandleAsync(js.Connection, message, ct).ConfigureAwait(false);
                 }
                 catch (NatsException) { await Task.Delay(RetryDelay, ct).ConfigureAwait(false); }
             }
@@ -169,7 +217,7 @@ public sealed class EventConsumer(string source, string consumer, Func<SqliteCon
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
     }
 
-    private async Task HandleAsync(INatsJSMsg<byte[]> message, CancellationToken ct)
+    private async Task HandleAsync(INatsConnection connection, INatsJSMsg<byte[]> message, CancellationToken ct)
     {
         CloudEvent received;
         try { received = CloudEvent.Parse(message.Data); }
@@ -179,7 +227,10 @@ public sealed class EventConsumer(string source, string consumer, Func<SqliteCon
             await message.AckTerminateAsync(cancellationToken: ct).ConfigureAwait(false);
             return;
         }
-        try { await ApplyAsync(received, ct).ConfigureAwait(false); }
+        try
+        {
+            if (!FollowsResets || await IsFromCopiedOriginAsync(connection, received, ct).ConfigureAwait(false)) await ApplyAsync(received, ct).ConfigureAwait(false);
+        }
         catch (Exception error) when (error is not OperationCanceledException)
         {
             await message.NakAsync(delay: RetryDelay, cancellationToken: ct).ConfigureAwait(false);

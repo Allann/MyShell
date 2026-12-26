@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_date: 2026-12-24
+status_date: 2026-12-26
 ---
 # Calendar Usage
 
@@ -106,6 +106,18 @@ are still deleted once nothing references them.
 
 Verified 2026-12-09 by the HTTP, acceptance and view-model tests. Not yet checked in
 a browser.
+
+## Working days for other widgets
+
+Developed 2026-12-26.
+Calendar publishes each calendar's working weekdays and holidays for this year and the next two, so [[Leave Usage|Leave]] can count leave while Calendar is stopped.
+- There is nothing to press: saving a calendar, a holiday or a rule publishes the years it changes, and each January adds a year.
+- Retired calendars are no longer published; inactive ones are.
+- State holidays, and holidays of type Optional, don't count as days off.
+- If a holiday rule can't be calculated for a year, that year isn't published.
+  **Generate holidays** for that year shows the reason.
+- After you reset or reinstall Calendar, its calendars are new ones, even with the same name.
+  Locations that used the old ones show **Needs attention** in [[Organisation Usage|Organisation]], where HR chooses the new calendar.
 
 ## Storage and removal
 

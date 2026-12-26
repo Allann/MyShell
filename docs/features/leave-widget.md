@@ -1,6 +1,6 @@
 # Leave widget
 
-Status: Agreed, 2026-12-19; slice 2a (People and Organisation) developed 2026-12-25, its automated and end-to-end checks pass, check in Chrome pending; the Calendar part of slice 2 is not yet discussed; slice 1 developed 2026-12-19, its automated checks pass; runs in the Default scenario; check in Chrome inside the shell pending.
+Status: Agreed, 2026-12-19; slice 2a (People and Organisation) developed 2026-12-25, its automated and end-to-end checks pass, check in Chrome pending; the Calendar part (slice 2b) agreed and developed 2026-12-26, its automated checks pass and it runs in the Default scenario with its earlier data kept, check in Chrome pending; slice 1 developed 2026-12-19, its automated checks pass; runs in the Default scenario; check in Chrome inside the shell pending.
 ~~Agreed, 2026-12-19; slice 1 in progress.~~
 ~~Draft proposal, 2026-12-07; not agreed.~~
 The owner confirmed shared understanding of slice 1 ("yes, confirmed") on 2026-12-19, after ten questions, each answered "yes, as recommended".
@@ -22,12 +22,35 @@ Decided 2026-12-19 ("yes, as recommended"):
      It seeds the placement, reporting-line, `HR` designation, work-calendar and identity-link replicas to match the People and Organisation samples.
      It seeds the calendar replica with working days and holidays for 2026–2028, recorded from Calendar's Australian sample rules.
      It adds opening balances, a part-timer, a contractor, someone with no manager, a job-shared position, and pending, approved, declined and cancelled requests.
-- **Slice 2, Leave over the broker**: Calendar publishes working days and holidays (it does not yet; see the [Calendar events amendment](calendar-widget.md)), and Leave consumes People, Organisation and Calendar live.
+- **Slice 2, Leave over the broker**: Calendar publishes working days and holidays (~~it does not yet~~ since 2026-12-26; see the [Calendar amendment](calendar-widget.md)), and Leave consumes People, Organisation and Calendar live.
   Targets AC-1's cross-widget part and AC-11.
   The People and Organisation part (slice 2a) was confirmed by the owner on 2026-12-25 ("yes, confirmed") and developed the same day.
-  The Calendar part is not yet discussed:
+  The Calendar part (slice 2b) was discussed and confirmed on 2026-12-26:
   - Order, decided 2026-12-25: People and Organisation first; Calendar follows.
     Until then people appear and accrue, but can't request leave unless Leave already holds their calendar.
+  - Years, decided 2026-12-26 ("yes"): Calendar publishes each calendar's working weekdays and holidays for the current year and the next two, adding a year each January.
+    A request beyond those years is refused with a clear message.
+  - Calendars Calendar no longer has, decided 2026-12-26 ("yes, flag it and let HR choose"): after Calendar is reset or reinstalled, Organisation compares its copy with Calendar's again.
+    A location using a calendar that is gone is flagged as needing attention, and HR chooses the new one; unused ones disappear.
+    Organisation never switches a location to another calendar by name.
+  - New request, decided 2026-12-26 (raised by the owner): **New request** is disabled when Leave lacks the calendar data to complete any request for that person.
+  - Agreed criteria for the Calendar part (slice 2b), confirmed by the owner 2026-12-26 ("yes, confirmed, write the specs and start building"):
+    - **S2-11 Working days published.**
+      Calendar publishes each unretired calendar's working weekdays and holidays, as `calendar.workingYearChanged`, for the current year and the next two; it adds a year each January and publishes a year again when it changes (see the [Calendar specification](calendar-widget.md)).
+    - **S2-12 Leave's copy.**
+      Leave keeps its own copy, so requests work while Calendar is stopped.
+      A holiday change recalculates open requests (AC-8).
+    - **S2-13 Calendar reset.**
+      After Calendar is reset or reinstalled, Organisation compares its copy with Calendar's again: a location using a calendar that is gone is flagged as needing attention, and unused ones disappear.
+      Leave treats a calendar Calendar doesn't have as retired.
+    - **S2-14 New request.**
+      **New request** is disabled, with the reason beside it, when no day from today onwards could be counted for the person: no calendar assigned, the calendar is retired or gone, or its working days have not arrived.
+      The shell's **New request** command shows the same reason instead of opening the form.
+      Refresh enables it once the data is there.
+      The server still checks every save; a problem with particular dates still shows in the form.
+    - **S2-15 Existing installations** catch up without a reset.
+    - **S2-16 Sample requests** return once Leave has the sample people's calendars.
+  - Agreed test boundaries for slice 2b: each widget's domain, HTTP/event and UI suites, `Widget.Events.Tests` against a real broker, and `EventDelivery.EndToEnd` with real containers.
   - Counting, decided 2026-12-25: Leave counts accrual from the day it first learns of a person, or their start date if that is later.
     HR enters an opening balance for anything earned before.
     ~~Without an opening balance, accrual starts at the first employee period's start.~~
@@ -235,6 +258,28 @@ View-model tests for my-leave, the approval queue and team views.
    Resolved 2026-12-19 ("yes, as recommended"): out of slice 1; a later slice adds it with state and territory rules chosen by the person's location, alongside the deferred per-occasion types.
 
 ## Verification
+
+Slice 2b, 2026-12-26, Windows 11, .NET 10, written test-first.
+The new domain, event, storage and UI tests were seen failing before the code was written.
+Two were not: the check that Calendar's snapshot holds the published years, and the end-to-end test, which was written last and passed on its first run.
+
+| Suite | Result |
+| --- | --- |
+| `Widget.Events.Tests` (real broker) | 28 of 28 |
+| `Calendars.Domain.Tests`, `Calendars.Tests` | 118 of 118, 73 of 73 |
+| `Calendars.Acceptance` | 136 of 139; the other three are browser scenarios that need `artifacts/calendar-qa-prepared`, which wasn't prepared |
+| `Organisation.Domain.Tests`, `Organisation.Tests` | 119 of 119, 36 of 36 |
+| `Leave.Domain.Tests`, `Leave.Tests`, `Leave.Infrastructure.Tests` | 136 of 136, 41 of 41, 6 of 6 |
+| UI tests of Calendar, People, Leave and Organisation | 152 of 152 |
+
+- S2-11: `WorkingYearTests`, `WorkingYearPublishingTests`.
+- S2-12: `CalendarFeedTests`, `FeedTests`, and with Calendar stopped `WorkingDaysTests`.
+- S2-13: `PublisherResetTests`, `CalendarReplicaTests`, `CalendarFeedTests`, and with Calendar reinstalled `WorkingDaysTests`.
+- S2-14: `CalendarFeedTests`, `FeedTests.My_leave_says_why_no_leave_can_be_requested_until_it_can`, and the renderer and view-model tests.
+- S2-15: `PublisherResetTests.A_consumer_from_before_origins_copies_its_source_once_more` and `WorkingYearPublishingTests.An_installation_from_before_working_years_publishes_them_when_it_starts`.
+  Seen on the Default scenario 2026-12-26 with its earlier data restored: Calendar published 2026–2028, Leave copied them, and Organisation marked the calendar that no longer exists as retired and dropped the unused one.
+- S2-16: `SampleTests`, `WorkingDaysTests`.
+- `WorkingDaysTests` in `EventDelivery.EndToEnd` runs all four widgets in real containers with the real broker.
 
 Slice 2a, 2026-12-25, Windows 11, .NET 10, written test-first.
 `scripts/Test-LeaveQa.ps1` passed from clean builds: `Leave.Domain.Tests` 129, `Leave.Infrastructure.Tests` 6, `Leave.Tests` 39 and `Leave.Ui.Tests` 35, all passing.

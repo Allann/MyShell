@@ -24,9 +24,24 @@ public static class SqliteOutbox
                 type TEXT NOT NULL,
                 time TEXT NOT NULL,
                 data TEXT NOT NULL,
-                sent INTEGER NOT NULL DEFAULT 0)
+                sent INTEGER NOT NULL DEFAULT 0);
+            CREATE TABLE IF NOT EXISTS event_origin (only INTEGER PRIMARY KEY CHECK (only = 1), id TEXT NOT NULL);
+            SELECT EXISTS (SELECT 1 FROM event_origin)
             """;
+        // Looked up first: an insert takes the write lock even when it changes nothing, and the relay comes here often.
+        if ((long)(await command.ExecuteScalarAsync(ct).ConfigureAwait(false))! == 1) return;
+        command.CommandText = "INSERT INTO event_origin(only, id) VALUES (1, $id) ON CONFLICT DO NOTHING";
+        command.Parameters.AddWithValue("$id", Guid.NewGuid().ToString());
         await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+    }
+
+    /// <summary>The permanent id of this database: positions are comparable only between events of one origin.</summary>
+    public static async Task<Guid> OriginAsync(SqliteConnection connection, SqliteTransaction? transaction, CancellationToken ct = default)
+    {
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "SELECT id FROM event_origin";
+        return Guid.Parse((string)(await command.ExecuteScalarAsync(ct).ConfigureAwait(false))!);
     }
 
     /// <summary>Appends an event inside the caller's transaction and returns its position.</summary>
