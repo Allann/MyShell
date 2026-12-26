@@ -16,6 +16,7 @@ status_date: 2026-12-05
 - Keep domain behavior independent of UI structure so a presentation can change without rewriting its domain functionality. This supports independent widgets and headless verification in [[Project Goal]].
 - MVVM here defines responsibilities, not a choice of UI framework. Settle these responsibilities before command transport/declaration details.
 - Agreed direction 2026-12-05: widgets use a shared widget SDK for the bridge; the shell supplies theme as injected CSS variables. See [[Third-Party Widgets]] and [[Prior Art]]. The bridge part is developed: [[Widget SDK]].
+- Until the shell supplies a theme, the shell and every widget are light, whatever the computer prefers. Corrected 2026-12-26: Calendar turned dark on its own when Windows was in dark mode, and other widgets got dark scrollbars.
 - Open: presentation ownership contracts and cross-widget aggregation behavior.
 
 [[Ecosystem Map]] · [[Widgets]] · [[Shell Contributions]] · [[Widget Connections]] · [[Widget Composition]] · [[Widget Cooperation]]

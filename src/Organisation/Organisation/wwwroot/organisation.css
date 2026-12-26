@@ -1,5 +1,5 @@
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   font: 14px/1.5 system-ui, sans-serif;
   color: var(--shell-text, #24332e);
   background: var(--shell-background, #f4f6f2);

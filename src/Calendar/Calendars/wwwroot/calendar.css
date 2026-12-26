@@ -1,5 +1,5 @@
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   font:
     14px/1.5 system-ui,
     sans-serif;
@@ -447,34 +447,6 @@ legend {
   }
   .row-actions {
     min-width: 150px;
-  }
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --shell-text: #deebe1;
-    --shell-background: #15241c;
-    --shell-surface: #203329;
-    --line: #3c5143;
-    --muted: #adbdaf;
-    --accent: #438765;
-  }
-  th,
-  .observation,
-  .day.empty-day {
-    background: #263c2d;
-  }
-  .day.working,
-  .day-heading {
-    background: #314937;
-  }
-  button:hover,
-  button[aria-pressed="true"] {
-    background: #365440;
-  }
-  .status,
-  .tag {
-    background: #365440;
-    color: #c8dece;
   }
 }
 :root {
