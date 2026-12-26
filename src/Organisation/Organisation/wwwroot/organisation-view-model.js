@@ -50,6 +50,16 @@ export function structureTree(units, positions, placements, people) {
 /** A calendar's name as shown, marking one Calendar has deactivated. */
 export const calendarLabel = (calendar) => (calendar.isActive === false ? `${calendar.name} (inactive)` : calendar.name);
 
+/** Each location's full path by id, largest place first, because a name such as "Level 10" can occur in many buildings. */
+export function locationPaths(locations) {
+  const byId = new Map(locations.map((l) => [l.id, l]));
+  const path = ({ details }) => {
+    const parent = byId.get(details.parent);
+    return parent ? `${path(parent)} › ${details.name}` : details.name;
+  };
+  return new Map(locations.map((l) => [l.id, path(l)]));
+}
+
 /** Locations nested by parent, with the calendar in force and whether it is inherited. */
 export function locationTree(locations, calendars, unitNames) {
   const calendarNames = new Map(calendars.map((c) => [c.id, calendarLabel(c)]));
@@ -187,7 +197,7 @@ export class OrganisationViewModel {
     const node = unitId ? find(tree) : null;
     if (!node) return null;
     const positionIds = new Set(node.positions.map((p) => p.id));
-    const locationNames = new Map(data.locations.map((l) => [l.id, l.details.name]));
+    const paths = locationPaths(data.locations);
     return {
       ...node,
       parent: data.units.find((u) => u.id === unitId)?.details.parent ?? null,
@@ -195,7 +205,7 @@ export class OrganisationViewModel {
       links: data.links.filter((l) => l.unit === unitId),
       locations: data.links
         .filter((l) => l.unit === unitId)
-        .map((l) => locationNames.get(l.location) ?? "Unknown location")
+        .map((l) => paths.get(l.location) ?? "Unknown location")
         .sort(),
     };
   }

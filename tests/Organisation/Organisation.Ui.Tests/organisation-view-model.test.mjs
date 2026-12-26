@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   OrganisationViewModel,
   structureTree,
+  locationPaths,
   locationTree,
   stepLabel,
 } from "../../../src/Organisation/Organisation/wwwroot/organisation-view-model.js";
@@ -93,6 +94,39 @@ function fakeService(overrides = {}) {
 const people = new Map(data.people.map((p) => [p.id, p.name]));
 
 // ---- Pure presentation logic ---------------------------------------------------------------
+
+test("a location's path names every place above it, largest first", () => {
+  const place = (id, name, parent) => ({ id, details: { name, parent } });
+
+  const paths = locationPaths([place("l10", "Level 10", "t1"), place("bne", "Brisbane", null), place("t1", "Tower One", "bne")]);
+
+  assert.equal(paths.get("l10"), "Brisbane › Tower One › Level 10");
+  assert.equal(paths.get("bne"), "Brisbane");
+});
+
+test("a location's path starts at the highest place open on the date", () => {
+  const paths = locationPaths([
+    { id: "l10", details: { name: "Level 10", parent: "t1" } },
+    { id: "t1", details: { name: "Tower One", parent: "closed" } },
+  ]);
+
+  assert.equal(paths.get("l10"), "Tower One › Level 10");
+});
+
+test("an open unit names its locations by their full path", async () => {
+  const service = fakeService({
+    async list(resource) {
+      if (resource === "unit-locations") return [{ unit: "team", location: "f1", from: "2026-01-01", to: null }];
+      return structuredClone(data[resource]);
+    },
+  });
+  const vm = new OrganisationViewModel(service, { today: "2026-12-09" });
+  vm.set({ unitId: "team" });
+
+  await vm.refresh();
+
+  assert.deepEqual(vm.state.unit.locations, ["Brisbane › Floor 1"]);
+});
 
 test("the structure tree nests units and lists heads first with job shares, acting cover and vacancies", () => {
   const [company] = structureTree(data.units, data.positions, data.placements, people);

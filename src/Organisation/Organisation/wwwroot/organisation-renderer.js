@@ -1,5 +1,5 @@
 // Pure HTML rendering of view-model state; every action is a data-action, every input a data-field.
-import { calendarLabel, stepLabel } from "./organisation-view-model.js";
+import { calendarLabel, locationPaths, stepLabel } from "./organisation-view-model.js";
 
 export const escapeHtml = (value) =>
   String(value ?? "")
@@ -86,7 +86,7 @@ function unitView(state) {
   if (!unit) return `<p class="empty">Choose a unit in the Structure view. If you chose one, it is not open on ${e(state.asAt)}.</p>`;
   const people = new Map(state.people.map((p) => [p.id, p.name]));
   const positions = new Map(state.positions.map((p) => [p.id, p.details.code]));
-  const locations = new Map(state.locations.map((l) => [l.id, l.details.name]));
+  const locations = locationPaths(state.locations);
   const record = (resource, id) => `data-resource="${resource}" data-id="${e(id)}"`;
   return `
     <div class="unit-summary">
@@ -211,7 +211,10 @@ function resourceFields(state, resource, draft, mode) {
   const effective = mode === "change" ? [dateField("effectiveFrom", "Effective from", draft.effectiveFrom)] : [];
   const units = state.units.map((u) => [u.id, `${u.details.name} (${u.details.code})`]);
   const positions = state.positions.map((p) => [p.id, `${p.details.title} (${p.details.code})`]);
-  const locations = state.locations.map((l) => [l.id, `${l.details.name} (${l.details.code})`]);
+  const paths = locationPaths(state.locations);
+  const locations = [...state.locations]
+    .sort((a, b) => paths.get(a.id).localeCompare(paths.get(b.id)))
+    .map((l) => [l.id, `${paths.get(l.id)} (${l.details.code})`]);
   // New placements only for people People knows; a placement being changed keeps the person it already names.
   const people = state.people.filter((p) => (p.standing ?? "known") === "known" || p.id === draft.person).map((p) => [p.id, p.name]);
   switch (resource) {

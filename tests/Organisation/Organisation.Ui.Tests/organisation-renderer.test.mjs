@@ -119,3 +119,43 @@ test("a reader sees every view without a way to change it", () => {
     assert.match(renderOrganisation({ ...base, ...shown }), changes);
   }
 });
+
+// Two buildings each have a Level 10, so the name alone does not say which.
+const buildings = [
+  { id: "t2-10", details: { code: "T2-10", name: "Level 10", parent: "t2" } },
+  { id: "t1-10", details: { code: "T1-10", name: "Level <10>", parent: "t1" } },
+  { id: "t2", details: { code: "T2", name: "Tower Two", parent: "bne" } },
+  { id: "t1", details: { code: "T1", name: "Tower One", parent: "bne" } },
+  { id: "bne", details: { code: "BNE", name: "Brisbane", parent: null } },
+];
+
+test("the unit view shows the full path of linked locations and of each placement's location", () => {
+  const unit = {
+    id: "co", code: "CO", name: "Co", type: "company", designation: null, children: [], positions: [],
+    placements: [{ id: "p1", start: "2026-01-01", end: null, details: { person: "bob", position: "lead", location: "t2-10", fte: 1, type: "substantive", isPrimary: true } }],
+    links: [{ unit: "co", location: "t1-10", from: "2025-01-01", to: null }],
+  };
+
+  const html = renderOrganisation({ ...base, view: "unit", unit, locations: buildings });
+
+  assert.match(html, /<li>Brisbane › Tower One › Level &lt;10&gt; from 2025-01-01/);
+  assert.match(html, /<td>Brisbane › Tower Two › Level 10<\/td>/);
+});
+
+test("every location choice shows the full path and code, sorted by path", () => {
+  const drafts = { placements: "location", "unit-locations": "location", locations: "parent" };
+
+  for (const [resource, field] of Object.entries(drafts)) {
+    const html = renderOrganisation({ ...base, locations: buildings, editor: { resource, mode: "create", draft: {}, error: null } });
+    const select = html.match(new RegExp(`<select data-field="${field}"[\\s\\S]*?</select>`))[0];
+    const choices = [...select.matchAll(/<option value="[^"]+"[^>]*>([^<]*)</g)].map((match) => match[1]);
+
+    assert.deepEqual(choices, [
+      "Brisbane (BNE)",
+      "Brisbane › Tower One (T1)",
+      "Brisbane › Tower One › Level &lt;10&gt; (T1-10)",
+      "Brisbane › Tower Two (T2)",
+      "Brisbane › Tower Two › Level 10 (T2-10)",
+    ], resource);
+  }
+});

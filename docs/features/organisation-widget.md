@@ -139,6 +139,10 @@ Changing who fills or acts in a position publishes `reportingLine.changed` for i
   the FTE shares of a position's substantive placements on any date must not exceed the position's FTE, and each substantive placement is covered by at most one acting placement at a time.
 - AC-4a: Create, rename, move and close locations with revision checks, rejecting cycles.
   A location cannot be closed while open placements or unit links use it.
+- AC-4e (added 2026-12-26, "yes, show the full location path everywhere"): Outside the Locations tree, a location is shown by its full path, largest place first: "Brisbane › Tower One › Level 10".
+  This covers a unit's linked locations, the Placements table, the location and parent-location choices, and the unit's location names in the view state.
+  Choices end with the location's code and are sorted by path.
+  The path uses the names and parents in force on the As at date, and starts at the highest location open on that date.
 - AC-4b: A unit can be linked to several locations and a location to several units, including a unit with no placements yet.
   A placement whose location is not linked to its position's unit on the placement's dates is rejected.
   A unit–location link cannot be removed while open placements depend on it.
@@ -252,6 +256,10 @@ Not yet verified:
 - AC-10 ~~and AC-11~~.
 
 People slice 2 (2026-12-12): Organisation follows People's `person.*` events and paged snapshot. AC-8 (departure ends placements) and AC-11 (People stopped) are verified end to end, with the [People widget verification](people-widget.md#verification) listing the tests.
+
+AC-4e (2026-12-26): five UI tests, seen failing first, cover the paths, a parent not open on the date, the unit view, the choices and the unit's location names.
+`Organisation.Ui.Tests` passes 37 of 37; the domain, infrastructure and HTTP suites pass 118, 9 and 36.
+Installed in the Default scenario the same day, with the owner's data put back unchanged; not yet looked at in the shell.
 
 ## Usage guide
 

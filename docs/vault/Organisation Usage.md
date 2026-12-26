@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_date: 2026-12-24
+status_date: 2026-12-26
 ---
 # Organisation Usage
 
@@ -100,6 +100,8 @@ Change the date to see the structure on any past or future day.
   From here you can change, correct or close the unit, its positions and placements.
   **Place someone** on a position starts a placement in it.
   **Link a location** and **End link** manage where the unit operates.
+  Since 2026-12-26 a location shows its full path, as in "Brisbane › Tower One › Level 10", here and in every location choice.
+  Choices also show the code and are sorted by path.
 - **Locations**: the location tree with each location's calendar, marked *(inherited)* when it comes from an ancestor, plus its zone, address and units.
   **Needs attention: calendar retired** flags a location whose calendar is retired.
   A calendar Calendar has deactivated shows as "Name (inactive)".
