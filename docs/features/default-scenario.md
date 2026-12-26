@@ -38,6 +38,11 @@ Decided 2026-12-11 ("yes, as recommended"):
 - Only widgets whose build changed are reset: an unchanged widget keeps its approved folder, is resumed and keeps its data; a changed widget gets a new folder, the old one is removed, and the runtime reinstalls it at start.
 - ~~Each approved folder is named `<release>-<image id, first 12 hex>`.~~ Corrected 2026-12-11 during implementation, keeping the decision's intent: Podman image ids are not stable for unchanged code (see Verification), so each folder is named `<release>-<build id, first 12 hex>`, where the build id is a SHA-256 of the image's inputs, the published folder's file paths and contents plus the Containerfile, ignoring timestamps (`scripts/Get-BuildId.ps1`). A changed base image is not detected; it is picked up when the widget next changes.
 
+Decided 2026-12-26 ("yes, make F5 start the stopped widget containers"):
+- Preparation starts this scenario's stopped widget containers, because a reboot stops them all and the runtime leaves a stopped container stopped.
+- The runtime's rule is unchanged.
+  Accepted consequence: a widget stopped on purpose also comes back on the next F5.
+
 Open questions: none. Criteria and test boundaries confirmed 2026-12-11 ("yes, confirmed").
 
 ## Acceptance criteria (agreed 2026-12-11)
@@ -49,6 +54,9 @@ Open questions: none. Criteria and test boundaries confirmed 2026-12-11 ("yes, c
 - **AC-4 Running runtime.** If a runtime started from this workspace is running, the script stops before changing anything and says to stop it first.
 - **AC-5 In the shell.** After F5 the shell lists Calculator, Calendar, Organisation and People as ready, Organisation shows Calendar's calendars, and People's sample loads. A second F5 with no code change keeps People's and Organisation's data; after a People change, only People starts empty.
 - **AC-6 Guides.** The Calendar, Organisation, People and Shell usage guides point to the Default scenario as described in the scope above.
+- **AC-7 After a reboot** (added 2026-12-26). Preparation starts every stopped widget container of this scenario, keeping the container and so its data.
+  It recognises them by the runtime's installation label together with the name `<resource prefix>-<installation id>`; any other container is left as it is.
+  A container that can't be started gives a warning, and the others still start.
 
 ## Test boundaries (agreed 2026-12-11)
 
@@ -56,6 +64,7 @@ Open questions: none. Criteria and test boundaries confirmed 2026-12-11 ("yes, c
 - AC-3: the approval step is its own script, `scripts/Sync-ApprovedReleases.ps1 -Releases <dir> -Approved <dir>`, which reads each release's build id from a `build-id` file the preparation writes beside it (so the step needs no Podman); the build id comes from `scripts/Get-BuildId.ps1 -Published <dir> -Containerfile <file>`, tested the same way (repeatable, timestamps ignored, content, renames, additions and Containerfile changes detected), tested from `Runtime.Tests` by running Windows PowerShell against temporary folders with fake releases: first approval, unchanged, changed, other folders untouched, `release.json` written last.
 - AC-4 and AC-5: manual check in Chrome, recorded under Verification with what was observed, including whether unchanged widgets keep their folders.
 - AC-6: review of content and links.
+- AC-7: starting is its own script, `scripts/Start-ScenarioContainers.ps1 -Podman <exe> -Connection <name> -ResourcePrefix <prefix>`, tested from `Runtime.Tests` against real Podman with containers under a unique prefix; `StartupConfigurationTests` checks the Default scenario calls it.
 
 ## Verification
 
@@ -74,6 +83,15 @@ Open questions: none. Criteria and test boundaries confirmed 2026-12-11 ("yes, c
 - The fix changed every build id one last time.
   The owner's widget databases were copied out, the widgets reinstalled, and the databases put back with the widgets stopped.
   People, Organisation and Calendar then held exactly the same data as before, and preparing again reported all five "Unchanged".
+
+2026-12-26, AC-7:
+- Found when a reboot had stopped all five widget containers: F5 started the runtime, but every widget stayed unavailable.
+- `ScenarioContainerStartTests` (5, real Podman) and the wiring test in `StartupConfigurationTests` pass; the tests for the new behaviour were seen failing first.
+- `Runtime.Tests` passed 149 of 150 while other containers were being exercised alongside.
+  The failure was `RuntimeLoopTests.ANotificationTicksOnceAfterTheDebounceWithoutWaitingForTheInterval`, the load-sensitive test noted above; its class passed when rerun alone.
+- Widgets now start before the broker.
+  Checked with a throwaway People container and broker: the widget stayed up without a broker and connected within 3 seconds of it starting.
+- Pending: a full F5 after a reboot.
 
 ## Usage guide
 

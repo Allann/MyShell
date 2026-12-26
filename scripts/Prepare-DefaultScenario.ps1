@@ -60,5 +60,6 @@ foreach ($release in $inputs.Keys) {
     Set-Content -LiteralPath (Join-Path $releases "$release/build-id") -Value $id
 }
 & (Join-Path $PSScriptRoot 'Sync-ApprovedReleases.ps1') -Releases $releases -Approved (Join-Path $ScenarioRoot 'approved')
+& (Join-Path $PSScriptRoot 'Start-ScenarioContainers.ps1') -Podman $podmanExecutable -Connection $Connection -ResourcePrefix $ResourcePrefix
 Write-Host "Prepared the Default scenario: $ScenarioRoot"
 Write-Host 'F5 starts the shell with Calculator, Calendar, Organisation, People and Leave installed.'

@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_date: 2026-12-25
+status_date: 2026-12-26
 ---
 # Default Scenario Usage
 
@@ -47,6 +47,22 @@ That would need runtime support that doesn't exist yet.
 
 A reset widget's earlier events stay in the broker.
 For example, after Calendar is reinstalled, Organisation may still list a calendar from the earlier installation.
+
+## After a reboot
+
+A reboot stops every widget container, and the runtime leaves a stopped container stopped (see [[Shell Usage]]).
+Since 2026-12-26 preparation starts this scenario's stopped widget containers, so F5 brings the widgets back with their data.
+A widget you stopped on purpose comes back too.
+If one can't be started, preparation prints `Could not start <container>` and that widget shows as unavailable.
+
+To start them while the runtime is already running, from the repository root:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/Start-ScenarioContainers.ps1 -Podman podman.exe -Connection myshell-spike -ResourcePrefix myshell-default
+```
+
+The debugger may print `has no published port … yet` exceptions while a widget's container is stopped.
+The runtime handles them; they mean the widget is unavailable, not that the runtime failed.
 
 ## Sample data
 

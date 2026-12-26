@@ -57,6 +57,14 @@ public class StartupConfigurationTests
     }
 
     [Fact]
+    public void TheDefaultScenarioStartsItsStoppedWidgetContainersOnceReleasesAreApproved()
+    {
+        var source = File.ReadAllText(FindWorkspaceFile("scripts/Prepare-DefaultScenario.ps1"));
+
+        Assert.Matches(@"(?s)& \(Join-Path \$PSScriptRoot 'Sync-ApprovedReleases\.ps1'\).*& \(Join-Path \$PSScriptRoot 'Start-ScenarioContainers\.ps1'\)[^\r\n]*-ResourcePrefix \$ResourcePrefix", source);
+    }
+
+    [Fact]
     public void CalendarPreparationCanJoinAPreparedShell()
     {
         var source = File.ReadAllText(FindWorkspaceFile("scripts/Prepare-CalendarScenario.ps1"));
